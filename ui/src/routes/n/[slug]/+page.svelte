@@ -255,6 +255,25 @@
 		}
 	}
 
+	/**
+	 * Adds the pages found for a research question, then asks for a report that
+	 * answers that question. The dialog closes when the writing starts; the
+	 * draft pane carries the writing to its saved note.
+	 */
+	async function research(links: string[], question: string) {
+		for (const link of links) {
+			const problem = await additions.url(link);
+			if (problem) throw new Error(problem);
+		}
+		const instructions = [
+			`Research question: ${question}`,
+			'',
+			'Write a report answering the research question using only the sources selected for this task.',
+			'Compare what the sources agree on and where they disagree, name what remains unclear, and cite every statement.'
+		].join('\n');
+		await reports.write('custom', question, instructions);
+	}
+
 	async function exclude(changed: Source[], excluded: boolean) {
 		try {
 			let next = notebook;
@@ -571,6 +590,7 @@
 	onurl={additions.url}
 	ontext={additions.text}
 	onfind={(question) => api.research(slug, question).catch((e) => describe(e))}
+onresearch={research}
 />
 <StudyDialog
 	bind:this={studyDialog}

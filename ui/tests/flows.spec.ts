@@ -201,6 +201,54 @@ test('links pasted together are all added even if the dialog closes first', asyn
 	await expect(dialog.getByLabel('Title')).toHaveValue('Typed while the links load');
 });
 
+test('a research question adds the selected pages and writes a report', async ({ page, request }) => {
+	const question = 'How did the Peace of Westphalia change diplomacy?';
+	const slug = await notebook(request, 'Research');
+	const added: string[] = [];
+	let reportBody: Record<string, string> | null = null;
+
+	await page.route('**/research', (route) =>
+		route.fulfill({
+			json: {
+				queries: [question],
+				results: [
+					{ title: 'Westphalian diplomacy', url: 'https://example.org/westphalia', snippet: 'How the peace treaty worked.', already: null },
+					{ title: 'After the treaty', url: 'https://example.org/after', snippet: 'What changed afterwards.', already: null }
+				]
+			}
+		})
+	);
+	await page.route('**/sources/url', async (route) => {
+		const body = route.request().postDataJSON();
+		added.push(body.url);
+		const current = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+		await route.fulfill({ json: current });
+	});
+	await page.route('**/reports', async (route) => {
+		reportBody = route.request().postDataJSON();
+		await route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'text/event-stream' },
+			body: 'event: note\ndata: {"title":"Report: Research"}\n\nevent: done\ndata: {"title":"Report: Research","id":"note-1"}\n\n'
+		});
+	});
+
+	await open(page, slug);
+	const dialog = page.getByRole('dialog', { name: 'Add sources' });
+	await page.getByRole('complementary', { name: 'Contents' }).getByRole('button', { name: 'Add sources' }).click();
+	await dialog.getByText('Find sources on the web').click();
+	await dialog.getByLabel('What do you want to read about?').fill(question);
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await expect(dialog.locator('.found li')).toHaveCount(2);
+
+	await dialog.getByRole('button', { name: 'Research & write report' }).click();
+	await expect.poll(() => added).toEqual(['https://example.org/westphalia', 'https://example.org/after']);
+	await expect.poll(() => reportBody).not.toBeNull();
+	expect(reportBody).toMatchObject({ kind: 'custom', topic: question });
+	expect(reportBody?.instructions).toContain(question);
+	await expect.poll(() => page.locator('p[role="status"]').last().textContent()).resolves.toContain('Report ready.');
+});
+
 test('a report whose connection drops says so instead of writing on forever', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Report'));
 	// A stream that ends with neither the note nor an error, as when a proxy cuts it.

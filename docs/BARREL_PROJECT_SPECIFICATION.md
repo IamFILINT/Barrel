@@ -720,11 +720,12 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 | Citation and quote verification | Documented upstream and supported by core code | Planned to preserve |
 | Basic streamed chat | SSE in `crates/server/src/chats.rs` | Upstream implemented; Barrel integration unknown |
 | JSONL conversation persistence | Upstream chat reader/writer code | Planned for Barrel |
-| Concurrent Chat | Upstream composer blocks submit while busy | Planned; not implemented/verified in Barrel |
+| Concurrent Chat | Per-request UI state, independent streams, retry/stop, serialized final append | Implemented in Barrel; tested |
 | Notebook Deep Search | Outline-based section selection documented upstream | Upstream capability; not equivalent to Barrel Deep Research |
-| Web source discovery | Multiple upstream search providers documented | Upstream capability; Barrel integration unknown |
+| Web source discovery | Multiple upstream search providers documented | Upstream capability; integrated into Barrel `AddSources` and tested |
+| Research-to-report chain | Add Sources web search, selected page imports, cited report note | Implemented in Barrel for this focused chain; not full Deep Research |
 | On-device Browser/WebView research | Not established by inspected evidence | Planned; implementation unknown |
-| Deep Research workflow | Not established as described in Barrel discussions | Planned; not verified |
+| Deep Research workflow | Not established as described in Barrel discussions | Planned beyond the focused research-to-report chain; not verified |
 | Notes | Markdown notes documented upstream | Planned inheritance |
 | Reports and study materials | Documented upstream | Planned for Barrel |
 | Document Studio | No Barrel-specific implementation evidence | Planned |
