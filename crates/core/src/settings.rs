@@ -12,7 +12,7 @@ use crate::search::SearchSettings;
 use crate::{Error, Result};
 use std::sync::Arc;
 
-use crate::secrets::{self, SecretStore};
+use crate::secrets::{self, SecretStore, SecretStoreArc};
 
 /// Overrides where settings live, e.g. for tests.
 pub const CONFIG_ENV: &str = "BOWERBIRD_CONFIG";
@@ -83,8 +83,8 @@ pub struct Settings {
     /// Not serialized; keys are kept in the secure store instead.
     #[serde(default, skip_serializing)]
     pub keys: BTreeMap<String, String>,
-    #[serde(skip_serializing, default = "secrets::default_store")]
-    pub secret_store: Arc<dyn SecretStore>,
+    #[serde(skip)]
+    pub secret_store: SecretStoreArc,
     /// How web searches for new sources run.
     #[serde(default)]
     pub search: SearchSettings,
@@ -104,7 +104,7 @@ impl Default for Settings {
             profiles: Vec::new(),
             ocr_script: OcrScript::default(),
             keys: BTreeMap::new(),
-            secret_store: secrets::default_store(),
+            secret_store: SecretStoreArc(secrets::default_store()),
             search: SearchSettings::default(),
             model_server: None,
         }
@@ -174,7 +174,7 @@ impl Settings {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
             Err(e) => return Err(e.into()),
         };
-        settings.secret_store = secrets::store_for(path);
+        settings.secret_store = SecretStoreArc(secrets::store_for(path));
         let store = settings.secret_store.clone();
         let legacy = std::mem::take(&mut settings.keys);
         let mut envs: Vec<&str> = providers().into_iter().map(|(_, e)| e).collect();

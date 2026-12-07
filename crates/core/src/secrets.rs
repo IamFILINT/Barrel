@@ -156,6 +156,25 @@ impl MemoryStore {
     }
 }
 
+/// Wrapper around `Arc<dyn SecretStore>` that implements `Default` and
+/// `Clone` so it can be used in a `#[serde(skip)]` field without needing the
+/// trait object itself to implement those traits.
+#[derive(Clone)]
+pub struct SecretStoreArc(pub Arc<dyn SecretStore>);
+
+impl Default for SecretStoreArc {
+    fn default() -> Self {
+        Self(default_store())
+    }
+}
+
+impl std::ops::Deref for SecretStoreArc {
+    type Target = Arc<dyn SecretStore>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl SecretStore for MemoryStore {
     fn get(&self, name: &str) -> Result<Option<String>> {
         Ok(self.map.lock().unwrap().get(name).cloned())
