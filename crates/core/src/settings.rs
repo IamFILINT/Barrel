@@ -83,7 +83,7 @@ pub struct Settings {
     /// Not serialized; keys are kept in the secure store instead.
     #[serde(default, skip_serializing)]
     pub keys: BTreeMap<String, String>,
-    #[serde(skip)]
+    #[serde(skip_serializing, default = "secrets::default_store")]
     pub secret_store: Arc<dyn SecretStore>,
     /// How web searches for new sources run.
     #[serde(default)]

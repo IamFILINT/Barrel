@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use crate::{Error, Result};
-use keyring_core::{Entry, Result as KeyringResult};
+#[cfg(target_os = "android")]
+use keyring_core::Entry;
 
 /// Trait for a store of long-lived secrets.
 pub trait SecretStore: Send + Sync {
