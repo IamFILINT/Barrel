@@ -152,9 +152,11 @@ async fn settings_take_keys_but_never_send_them_back() {
         read.contains(r#""key_env":"ANTHROPIC_API_KEY","has_key":false,"saved":false"#),
         "{read}"
     );
-    assert!(!std::fs::read_to_string(dir.join("secrets.toml"))
-        .unwrap()
-        .contains("sk-test-secret"));
+    assert!(
+        !std::fs::read_to_string(dir.join("secrets.toml"))
+            .unwrap()
+            .contains("sk-test-secret")
+    );
     let unknown = call(
         addr,
         "PUT",

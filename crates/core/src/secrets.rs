@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use keyring_core::{Entry, Result as KeyringResult};
 use crate::{Error, Result};
+use keyring_core::{Entry, Result as KeyringResult};
 
 /// Trait for a store of long-lived secrets.
 pub trait SecretStore: Send + Sync {

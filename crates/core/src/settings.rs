@@ -299,8 +299,10 @@ mod tests {
 
     #[test]
     fn legacy_keys_move_into_the_private_store() {
-        let dir = std::env::temp_dir()
-            .join(format!("bowerbird-settings-migration-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "bowerbird-settings-migration-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.toml");
