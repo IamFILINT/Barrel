@@ -388,6 +388,8 @@ export const api = {
 		send<Note>('PUT', `${nb(slug)}/notes/${encodeURIComponent(id)}`, { title, body }),
 	deleteNote: (slug: string, id: string) =>
 		request<void>(`${nb(slug)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+	mergeNotes: (slug: string, id: string, from: string[]) =>
+		post<Note>(`${nb(slug)}/notes/${encodeURIComponent(id)}/merge`, { from }),
 	noteToSource: (slug: string, id: string) => post<Notebook>(`${nb(slug)}/notes/${encodeURIComponent(id)}/source`, {}),
 	studio: (slug: string) => request<StudySummary[]>(`${nb(slug)}/studio`),
 	study: (slug: string, id: string) => request<StudySet>(`${nb(slug)}/studio/${encodeURIComponent(id)}`),

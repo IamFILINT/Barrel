@@ -26,6 +26,7 @@
 	import DropZone from '#lib/components/DropZone.svelte';
 	import Guide from '#lib/components/Guide.svelte';
 	import DraftPane from '#lib/components/DraftPane.svelte';
+	import MergeNotesDialog from '#lib/components/MergeNotesDialog.svelte';
 	import NotebookHeading from '#lib/components/NotebookHeading.svelte';
 	import NotePane from '#lib/components/NotePane.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
@@ -46,6 +47,8 @@
 	let notebook = $state<Notebook | null>(null);
 	let error = $state<string | null>(null);
 	let notes = $state<NoteSummary[]>([]);
+	/** Bumped after a merge, so the open note reloads the joined text. */
+	let noteVersion = $state(0);
 	let profiles = $state<ModelProfile[]>([]);
 	let defaultModel = $state('');
 	/** Name of the saved profile picked for the next question, or '' for the notebook's own. */
@@ -56,6 +59,7 @@
 
 	let contentsOpen = $state(false);
 	let addDialog: AddSources;
+	let mergeDialog: MergeNotesDialog;
 	let studyDialog: StudyDialog;
 	let styleDialog: StyleDialog;
 	let reportDialog: ReportDialog;
@@ -234,6 +238,12 @@
 		} catch (e) {
 			notices.failed(e);
 		}
+	}
+
+	/** Asks which notes to fold into the open one. */
+	function openMerge() {
+		const pane = sheet.pane;
+		if (pane && 'noteId' in pane) mergeDialog.show(pane.noteId);
 	}
 
 	async function saveStyle(style: ChatStyle): Promise<string | null> {
@@ -484,7 +494,7 @@
 			onopen={sheet.openFromSheet}
 		/>
 	{:else if sheet.pane && 'noteId' in sheet.pane}
-		{#key sheet.pane.noteId}
+		{#key `${sheet.pane.noteId}:${noteVersion}`}
 			<NotePane
 				{slug}
 				id={sheet.pane.noteId}
@@ -503,6 +513,7 @@
 					updateNotebook(next);
 					notices.say(next.already?.length ? `Already a source, as ${next.already[0]}.` : 'Added the note as a source.');
 				}}
+				onmerge={openMerge}
 			/>
 		{/key}
 	{:else if sheet.pane && 'studyId' in sheet.pane}
@@ -568,6 +579,15 @@
 <StyleDialog bind:this={styleDialog} {profiles} {defaultModel} onsave={saveStyle} />
 <ReportDialog bind:this={reportDialog} oncreate={reports.write} />
 <TableDialog bind:this={tableDialog} oncreate={(collect, topic) => studio.create('table', 1, 'medium', topic, collect)} />
+<MergeNotesDialog
+	bind:this={mergeDialog}
+	{slug}
+	{notes}
+	onmerged={() => {
+		noteVersion += 1;
+		refreshNotes();
+	}}
+/>
 
 <style>
 	/* A centered spread: sources | text | margin. The margin column stays

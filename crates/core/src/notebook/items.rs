@@ -137,6 +137,42 @@ impl Notebook {
         std::fs::rename(tmp, path)?;
         Ok(())
     }
+
+    /// Merges the notes in `from` into the note `into`. Each merged note
+    /// becomes a `##` heading over its body, appended after the target's own
+    /// text. The merged notes are deleted. Returns an error if `into` is among
+    /// `from` or if `from` is empty.
+    pub fn merge_notes(&self, into: &str, from: &[String]) -> Result<()> {
+        if from.is_empty() {
+            return Err(Error::Invalid(
+                "Choose another note to merge into this one.".into(),
+            ));
+        }
+        if from.iter().any(|id| id == into) {
+            return Err(Error::Invalid("A note can't be merged into itself.".into()));
+        }
+        let (title, body) = self.read_note(into)?;
+        let mut parts = vec![body.trim_end().to_string()];
+        for id in from {
+            let (merged_title, merged_body) = self.read_note(id)?;
+            let heading = if merged_title.is_empty() {
+                "Untitled note"
+            } else {
+                &merged_title
+            };
+            let section = if merged_body.trim().is_empty() {
+                format!("## {heading}")
+            } else {
+                format!("## {heading}\n\n{}", merged_body.trim_end())
+            };
+            parts.push(section);
+        }
+        self.write_note(into, &title, &parts.join("\n\n"))?;
+        for id in from {
+            self.delete_item("notes", id, "md")?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -166,5 +202,50 @@ mod tests {
         assert!(nb.read_note("missing").is_err());
         nb.delete_item("notes", &id, "md").unwrap();
         assert!(nb.items("notes", "md").unwrap().is_empty());
+    }
+
+    #[test]
+    fn merging_notes_joins_them_under_their_titles_and_removes_them() {
+        let dir = std::env::temp_dir().join(format!("bowerbird-merge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb = Notebook::open_or_create(&dir, "History").unwrap();
+        nb.write_note("a", "Causes", "The war began over religion.")
+            .unwrap();
+        nb.write_note("b", "Dates", "It ended in 1648 [[A0|1648]].")
+            .unwrap();
+        std::fs::write(
+            nb.item_path("notes", "c", "md").unwrap(),
+            "No heading here.\n",
+        )
+        .unwrap();
+
+        // A bad id changes nothing, not even the notes read before it.
+        assert!(
+            nb.merge_notes("a", &["b".into(), "missing".into()])
+                .is_err()
+        );
+        assert_eq!(
+            nb.read_note("a").unwrap().1,
+            "The war began over religion.\n"
+        );
+        assert!(nb.merge_notes("a", &["a".into()]).is_err());
+        assert!(nb.merge_notes("a", &[]).is_err());
+
+        nb.merge_notes("a", &["b".into(), "c".into()]).unwrap();
+        assert_eq!(
+            nb.read_note("a").unwrap(),
+            (
+                "Causes".to_string(),
+                "The war began over religion.\n\n## Dates\n\nIt ended in 1648 [[A0|1648]].\n\n## Untitled note\n\nNo heading here.\n".to_string()
+            )
+        );
+        let listed: Vec<String> = nb
+            .items("notes", "md")
+            .unwrap()
+            .into_iter()
+            .map(|i| i.id)
+            .collect();
+        assert_eq!(listed, vec!["a".to_string()]);
+        assert!(nb.read_note("b").is_err());
     }
 }

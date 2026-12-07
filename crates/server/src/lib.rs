@@ -167,6 +167,10 @@ pub fn router(config: Config) -> Router {
                 .delete(notes::delete_note),
         )
         .route(
+            "/notebooks/{slug}/notes/{id}/merge",
+            post(notes::merge_note),
+        )
+        .route(
             "/notebooks/{slug}/notes/{id}/source",
             post(notes::note_to_source),
         )

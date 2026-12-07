@@ -328,6 +328,87 @@ async fn notes_check_their_citations_against_the_sources() {
 }
 
 #[tokio::test]
+async fn merging_notes_joins_them_and_removes_the_others() {
+    let (addr, _) = history_notebook("merge").await;
+    let t = Some("right-token");
+    let target = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/notes",
+            t,
+            r#"{"title":"Causes","body":"The war began over religion."}"#,
+        )
+        .await,
+    );
+    let other = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/notes",
+            t,
+            r#"{"title":"Dates","body":"It ended in 1648 [[A0|was signed in 1648]]."}"#,
+        )
+        .await,
+    );
+    let a = target["id"].as_str().unwrap();
+    let b = other["id"].as_str().unwrap();
+
+    for body in [
+        format!(r#"{{"from":["{a}"]}}"#),
+        r#"{"from":[]}"#.to_string(),
+    ] {
+        let refused = call(
+            addr,
+            "POST",
+            &format!("/api/notebooks/history/notes/{a}/merge"),
+            t,
+            &body,
+        )
+        .await;
+        assert!(refused.starts_with("HTTP/1.1 400"), "{refused}");
+    }
+    let missing = call(
+        addr,
+        "POST",
+        &format!("/api/notebooks/history/notes/{a}/merge"),
+        t,
+        r#"{"from":["nope"]}"#,
+    )
+    .await;
+    assert!(missing.starts_with("HTTP/1.1 404"), "{missing}");
+
+    // Repeating an id joins that note once.
+    let merged = json_body(
+        &call(
+            addr,
+            "POST",
+            &format!("/api/notebooks/history/notes/{a}/merge"),
+            t,
+            &format!(r#"{{"from":["{b}","{b}"]}}"#),
+        )
+        .await,
+    );
+    assert_eq!(merged["title"], "Causes");
+    assert_eq!(
+        merged["body"],
+        "The war began over religion.\n\n## Dates\n\nIt ended in 1648 [[A0|was signed in 1648]].\n"
+    );
+    assert_eq!(merged["citations"][0]["verified"], true);
+    let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    let gone = call(
+        addr,
+        "GET",
+        &format!("/api/notebooks/history/notes/{b}"),
+        t,
+        "",
+    )
+    .await;
+    assert!(gone.starts_with("HTTP/1.1 404"), "{gone}");
+}
+
+#[tokio::test]
 async fn asking_with_every_source_switched_off_is_refused() {
     let (addr, id) = history_notebook("excluded").await;
     let t = Some("right-token");

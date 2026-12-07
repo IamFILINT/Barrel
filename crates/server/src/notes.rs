@@ -113,6 +113,35 @@ pub(crate) async fn note(
     blocking(move || note_view(&open_notebook(&state, &slug)?, id).map(Json)).await
 }
 
+#[derive(Deserialize)]
+pub(crate) struct MergeNotes {
+    /// Ids of the notes to fold into this one, in the order to join them.
+    from: Vec<String>,
+}
+
+/// Joins other notes into this one: each becomes a heading over its text,
+/// after this note's own text, and the merged notes are removed.
+pub(crate) async fn merge_note(
+    State(state): State<AppState>,
+    UrlPath((slug, id)): UrlPath<(String, String)>,
+    Body(body): Body<MergeNotes>,
+) -> ApiResult<Json<NoteView>> {
+    blocking(move || {
+        let lock = state.lock_for(&slug);
+        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut from = Vec::new();
+        for note_id in body.from {
+            if !from.contains(&note_id) {
+                from.push(note_id);
+            }
+        }
+        let nb = open_notebook(&state, &slug)?;
+        nb.merge_notes(&id, &from)?;
+        note_view(&nb, id).map(Json)
+    })
+    .await
+}
+
 pub(crate) async fn create_note(
     State(state): State<AppState>,
     UrlPath(slug): UrlPath<String>,
