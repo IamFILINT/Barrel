@@ -2,6 +2,7 @@
 //! other modules' tests build on.
 
 use super::*;
+use bowerbird_core::secrets::FileStore;
 
 #[test]
 fn tokens_are_long_and_distinct() {
@@ -19,12 +20,14 @@ async fn serve(name: &str) -> std::net::SocketAddr {
 async fn serve_with(name: &str, private_links: bool) -> std::net::SocketAddr {
     let dir = std::env::temp_dir().join(format!("bowerbird-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
+    let mut settings = Settings::default();
+    settings.secret_store = std::sync::Arc::new(FileStore::new(dir.join("secrets.toml")));
     let app = router(Config {
         library: dir.join("library"),
         token: "right-token".into(),
         ui_dir: None,
         settings_path: dir.join("settings.toml"),
-        settings: Settings::default(),
+        settings,
         private_links,
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -129,6 +132,29 @@ async fn settings_take_keys_but_never_send_them_back() {
         "{read}"
     );
     assert!(!saved.contains("sk-test-secret") && !read.contains("sk-test-secret"));
+    let dir = std::env::temp_dir().join(format!("bowerbird-settings-{}", std::process::id()));
+    let settings_file = std::fs::read_to_string(dir.join("settings.toml")).unwrap();
+    assert!(!settings_file.contains("sk-test-secret"));
+    assert!(!settings_file.contains("ANTHROPIC_API_KEY"));
+    let secrets_file = std::fs::read_to_string(dir.join("secrets.toml")).unwrap();
+    assert!(secrets_file.contains("sk-test-secret"));
+    let removed = call(
+        addr,
+        "PUT",
+        "/api/settings",
+        Some("right-token"),
+        r#"{"keys":{"ANTHROPIC_API_KEY":""}}"#,
+    )
+    .await;
+    assert!(removed.starts_with("HTTP/1.1 200"), "{removed}");
+    let read = call(addr, "GET", "/api/settings", Some("right-token"), "").await;
+    assert!(
+        read.contains(r#""key_env":"ANTHROPIC_API_KEY","has_key":false,"saved":false"#),
+        "{read}"
+    );
+    assert!(!std::fs::read_to_string(dir.join("secrets.toml"))
+        .unwrap()
+        .contains("sk-test-secret"));
     let unknown = call(
         addr,
         "PUT",
@@ -192,13 +218,15 @@ pub(crate) fn test_state(name: &str) -> (AppState, PathBuf) {
     let _ = std::fs::remove_dir_all(&dir);
     let library = dir.join("library");
     std::fs::create_dir_all(&library).unwrap();
+    let mut settings = Settings::default();
+    settings.secret_store = std::sync::Arc::new(FileStore::new(dir.join("secrets.toml")));
     let state = AppState {
         library: Arc::new(library.clone()),
         token: "right-token".into(),
         session: session_for("right-token").into(),
         sign_ins: Arc::default(),
         locks: Arc::default(),
-        settings: Arc::new(RwLock::new(Settings::default())),
+        settings: Arc::new(RwLock::new(settings)),
         settings_path: Arc::new(dir.join("settings.toml")),
         jobs: Arc::default(),
         speech: Arc::default(),
