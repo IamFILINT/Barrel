@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::{Error, Result};
 #[cfg(target_os = "android")]
-use keyring_core::Entry;
+use keyring_core::{Entry, api::CredentialStore};
 
 /// Trait for a store of long-lived secrets.
 pub trait SecretStore: Send + Sync {
@@ -94,7 +94,7 @@ impl SecretStore for FileStore {
 /// Android Keystore-backed store.
 #[cfg(target_os = "android")]
 pub struct AndroidKeyStore {
-    store: Arc<android_native_keyring_store::Store>,
+    store: Arc<CredentialStore>,
 }
 
 #[cfg(target_os = "android")]
@@ -107,21 +107,15 @@ impl Default for AndroidKeyStore {
 #[cfg(target_os = "android")]
 impl AndroidKeyStore {
     pub fn new() -> Self {
-        ndk_context::initialize();
-        let context = ndk_context::android_context();
-        let store = android_native_keyring_store::Store::new_with_context(
-            "barrel",
-            android_native_keyring_store::AndroidContext::from(context),
-        )
-        .expect("Android Keystore is available");
-        Self {
-            store: Arc::new(store),
-        }
+        let config = std::collections::HashMap::from([("name", "barrel")]);
+        let store = android_native_keyring_store::Store::new_with_configuration(&config)
+            .expect("Android Keystore is available");
+        Self { store }
     }
 
     fn entry(&self, name: &str) -> Result<Entry> {
         Entry::new_in_store(&self.store, "barrel", name)
-            .map_err(|e| Error::Other(format!("keyring: {e}")))
+            .map_err(|e| Error::Invalid(format!("keyring: {e}")))
     }
 }
 
@@ -131,21 +125,21 @@ impl SecretStore for AndroidKeyStore {
         match self.entry(name)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring_core::Error::NoEntry) => Ok(None),
-            Err(e) => Err(Error::Other(format!("keyring: {e}"))),
+            Err(e) => Err(Error::Invalid(format!("keyring: {e}"))),
         }
     }
 
     fn set(&self, name: &str, value: &str) -> Result<()> {
         self.entry(name)?
             .set_password(value)
-            .map_err(|e| Error::Other(format!("keyring: {e}")))
+            .map_err(|e| Error::Invalid(format!("keyring: {e}")))
     }
 
     fn remove(&self, name: &str) -> Result<()> {
         match self.entry(name)?.delete_credential() {
             Ok(()) => Ok(()),
             Err(keyring_core::Error::NoEntry) => Ok(()),
-            Err(e) => Err(Error::Other(format!("keyring: {e}"))),
+            Err(e) => Err(Error::Invalid(format!("keyring: {e}"))),
         }
     }
 }
