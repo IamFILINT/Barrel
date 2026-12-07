@@ -324,7 +324,7 @@
 	{/if}
 {/snippet}
 
-<svelte:head><title>{notebook ? `${notebook.title} · Bowerbird` : 'Bowerbird'}</title></svelte:head>
+<svelte:head><title>{notebook ? `${notebook.title} · Barrel` : 'Barrel'}</title></svelte:head>
 
 
 <svelte:window onkeydown={shortcut} />

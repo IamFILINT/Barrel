@@ -583,10 +583,10 @@ export function createStudyStream(
 /** A sentence for the page when a request fails. */
 export function describe(error: unknown): string {
 	if (error instanceof ApiError && error.status === 401) {
-		return 'This page needs the access token. Open Bowerbird from the link bowerbird-server printed when it started.';
+		return 'This page needs the access token. Open Barrel from the link bowerbird-server printed when it started.';
 	}
 	if (error instanceof ApiError) return error.message;
-	return 'Bowerbird’s server isn’t answering. Check that bowerbird-server is running.';
+	return 'Barrel’s server isn’t answering. Check that bowerbird-server is running.';
 }
 
 /** Passage number from a citation label: "B12" -> 12. */

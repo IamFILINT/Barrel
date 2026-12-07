@@ -218,7 +218,7 @@
 	}
 </script>
 
-<svelte:head><title>{set ? `${set.title} · Bowerbird` : 'Bowerbird'}</title></svelte:head>
+<svelte:head><title>{set ? `${set.title} · Barrel` : 'Barrel'}</title></svelte:head>
 
 <div class="page">
 	<nav class="head">

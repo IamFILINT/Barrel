@@ -182,7 +182,7 @@
 		{#if deleting}
 			<div class="confirm" role="alert">
 				<p>
-					Delete {notebook.title}? Its folder moves to .trash in your Bowerbird library, so you can still get it back
+					Delete {notebook.title}? Its folder moves to .trash in your Barrel library, so you can still get it back
 					from there.
 				</p>
 				<p>

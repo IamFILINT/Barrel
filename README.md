@@ -1,4 +1,20 @@
-# Bowerbird
+# Barrel
+
+Barrel is an Android-first, local-first research and knowledge workspace derived
+from [Bowerbird](https://github.com/jolovicdev/bowerbird). Notebooks, sources,
+indexes, conversations and generated documents stay on the device. Model
+inference uses a user-configured endpoint provided by a trusted operator; the
+endpoint contract is not yet available.
+
+Barrel is at the foundation stage. All builds, tests, Android packaging and
+releases run in GitHub Actions. Concurrent Chat, the endpoint adapter, Deep
+Research and Document Studio are planned; see
+[`docs/BARREL_PROJECT_SPECIFICATION.md`](docs/BARREL_PROJECT_SPECIFICATION.md).
+
+The remainder of this file is the inherited upstream Bowerbird documentation.
+It describes the upstream foundation, not verified Barrel behavior.
+
+## Upstream Bowerbird documentation
 
 <img src="crates/desktop/icons/source/icon.svg" alt="" width="112" align="right">
 
