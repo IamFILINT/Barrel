@@ -194,7 +194,7 @@ async fn run_ask(
     };
 
     let (nb, ctx, prompt) = {
-        let (question, state) = (question.clone(), state.clone());
+        let (question, state, slug) = (question.clone(), state.clone(), slug.clone());
         blocking(move || -> ApiResult<(Notebook, Context, String)> {
             let lock = state.lock_for(&slug);
             let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
