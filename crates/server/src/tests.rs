@@ -20,10 +20,12 @@ async fn serve(name: &str) -> std::net::SocketAddr {
 async fn serve_with(name: &str, private_links: bool) -> std::net::SocketAddr {
     let dir = std::env::temp_dir().join(format!("bowerbird-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let mut settings = Settings::default();
-    settings.secret_store = SecretStoreArc(std::sync::Arc::new(FileStore::new(
-        dir.join("secrets.toml"),
-    )));
+    let settings = Settings {
+        secret_store: SecretStoreArc(std::sync::Arc::new(FileStore::new(
+            dir.join("secrets.toml"),
+        ))),
+        ..Default::default()
+    };
     let app = router(Config {
         library: dir.join("library"),
         token: "right-token".into(),
@@ -222,10 +224,12 @@ pub(crate) fn test_state(name: &str) -> (AppState, PathBuf) {
     let _ = std::fs::remove_dir_all(&dir);
     let library = dir.join("library");
     std::fs::create_dir_all(&library).unwrap();
-    let mut settings = Settings::default();
-    settings.secret_store = SecretStoreArc(std::sync::Arc::new(FileStore::new(
-        dir.join("secrets.toml"),
-    )));
+    let settings = Settings {
+        secret_store: SecretStoreArc(std::sync::Arc::new(FileStore::new(
+            dir.join("secrets.toml"),
+        ))),
+        ..Default::default()
+    };
     let state = AppState {
         library: Arc::new(library.clone()),
         token: "right-token".into(),
