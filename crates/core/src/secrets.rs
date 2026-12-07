@@ -98,6 +98,13 @@ pub struct AndroidKeyStore {
 }
 
 #[cfg(target_os = "android")]
+impl Default for AndroidKeyStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(target_os = "android")]
 impl AndroidKeyStore {
     pub fn new() -> Self {
         ndk_context::initialize();
@@ -153,6 +160,12 @@ impl MemoryStore {
         Self {
             map: Mutex::new(std::collections::BTreeMap::new()),
         }
+    }
+}
+
+impl Default for MemoryStore {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

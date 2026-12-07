@@ -10,9 +10,8 @@ use crate::notebook::ChatStyle;
 use crate::ocr::OcrScript;
 use crate::search::SearchSettings;
 use crate::{Error, Result};
-use std::sync::Arc;
 
-use crate::secrets::{self, SecretStore, SecretStoreArc};
+use crate::secrets::{self, SecretStoreArc};
 
 /// Overrides where settings live, e.g. for tests.
 pub const CONFIG_ENV: &str = "BOWERBIRD_CONFIG";
@@ -262,7 +261,7 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::secrets::{FileStore, MemoryStore};
+    use crate::secrets::{FileStore, MemoryStore, SecretStore};
 
     #[test]
     fn saved_settings_load_back_and_stay_private() {
@@ -332,7 +331,7 @@ mod tests {
     fn saved_keys_win_over_the_environment_and_blank_keys_count_as_missing() {
         let store = MemoryStore::new();
         let mut settings = Settings {
-            secret_store: std::sync::Arc::new(store),
+            secret_store: SecretStoreArc(std::sync::Arc::new(store)),
             ..Default::default()
         };
         settings.set_key("BOWERBIRD_TEST_KEY_A", "saved").unwrap();
