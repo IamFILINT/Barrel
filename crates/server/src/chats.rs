@@ -251,11 +251,19 @@ async fn run_ask(
     .await?;
     answer.deep = body.deep;
 
-    let turn = blocking(move || {
-        nb.append_chat(&chat, &answer)?;
-        TurnView::new(answer, &Index::open(&nb.index_path())?)
-    })
-    .await?;
+    let turn = {
+        let state = state.clone();
+        let slug = slug.clone();
+        blocking(move || {
+            // Concurrent answers finish out of order. The lock keeps their
+            // JSONL lines from interleaving while still letting both stream.
+            let lock = state.lock_for(&slug);
+            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            nb.append_chat(&chat, &answer)?;
+            TurnView::new(answer, &Index::open(&nb.index_path())?)
+        })
+        .await?
+    };
     send_event(&tx, "done", &turn);
     Ok(())
 }

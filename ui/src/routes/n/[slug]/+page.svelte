@@ -171,7 +171,7 @@
 
 	/** Writes the overview when the page would show it and the sources changed since. */
 	async function writeGuideIfNeeded() {
-		if (!notebook || guideWriting || talk.turns.length || talk.live || guide?.fresh) return;
+		if (!notebook || guideWriting || talk.turns.length || talk.live.length || guide?.fresh) return;
 		if (!notebook.sources.some((s) => !s.excluded && s.chunks > 0)) return;
 		guideWriting = true;
 		guideError = null;
@@ -385,7 +385,7 @@
 					<p>Add a PDF, a link, or pasted text to start. You can also drop files anywhere on this page.</p>
 					<button class="primary" bind:this={startButton} onclick={() => addDialog.show()}>Add sources</button>
 				</div>
-			{:else if talk.turns.length === 0 && !talk.live}
+			{:else if talk.turns.length === 0 && talk.live.length === 0}
 				<Guide
 					state={guide}
 					writing={guideWriting}
@@ -401,7 +401,7 @@
 					{slug}
 					{turn}
 					number={i + 1}
-					fill={talk.askedHere && !talk.live && i === talk.turns.length - 1}
+					fill={talk.askedHere && talk.live.length === 0 && i === talk.turns.length - 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
 					onopen={sheet.openCitations}
@@ -409,7 +409,7 @@
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
 			{/each}
-			{#if talk.turns.length && !talk.live}
+			{#if talk.turns.length && talk.live.length === 0}
 				<p class="chat-tools">
 					<button class="action quiet" onclick={talk.startNew}>New conversation</button>
 					<button
@@ -421,24 +421,25 @@
 					<button class="action quiet" onclick={talk.remove}>Delete this conversation</button>
 				</p>
 			{/if}
-			{#if talk.live}
+			{#each talk.live as request, i (request.id)}
 				<TurnView
 					{slug}
-					turn={talk.live}
-					number={talk.turns.length + 1}
+					turn={request.turn}
+					number={talk.turns.length + i + 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
 					live
-					fill
-					error={talk.liveError}
-					stopped={talk.liveStopped}
-					reading={talk.reading}
-					thinking={talk.thinking}
-					since={talk.liveSince}
+					fill={i === talk.live.length - 1}
+					error={request.error}
+					stopped={request.stopped}
+					reading={request.reading}
+					thinking={request.thinking}
+					since={request.since}
 					onopen={sheet.openCitations}
-					onretry={talk.retry}
+					onretry={() => talk.retry(request)}
+					onstop={() => talk.stop(request)}
 				/>
-			{/if}
+			{/each}
 			{#if notebook.sources.length > 0}
 				<div class="composer-dock">
 					<!-- Beside the composer, where the eye is on every screen size. -->
@@ -446,11 +447,11 @@
 					<Composer
 						bind:this={composer}
 						sourceCount={included}
-						busy={talk.busy}
+						busy={talk.live.length > 0}
 						{profiles}
 						bind:selectedProfile
 						onask={talk.ask}
-						onstop={talk.stop}
+						onstop={() => talk.stop()}
 					/>
 				</div>
 			{/if}
