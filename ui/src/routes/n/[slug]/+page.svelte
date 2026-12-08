@@ -261,9 +261,11 @@
 	 * draft pane carries the writing to its saved note.
 	 */
 	async function research(links: string[], question: string) {
+		const addedIds: string[] = [];
 		for (const link of links) {
 			const problem = await additions.url(link);
 			if (problem) throw new Error(problem);
+			for (const id of additions.fresh) addedIds.push(id);
 		}
 		const instructions = [
 			`Research question: ${question}`,
@@ -271,7 +273,7 @@
 			'Write a report answering the research question using only the sources selected for this task.',
 			'Compare what the sources agree on and where they disagree, name what remains unclear, and cite every statement.'
 		].join('\n');
-		await reports.write('custom', question, instructions);
+		await reports.write('custom', question, instructions, addedIds);
 	}
 
 	async function exclude(changed: Source[], excluded: boolean) {

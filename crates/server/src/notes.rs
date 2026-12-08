@@ -224,6 +224,9 @@ pub(crate) struct NewReport {
     /// What to write, for a custom report.
     #[serde(default)]
     instructions: String,
+    /// When non-empty, only these source ids are retrieved from.
+    #[serde(default)]
+    sources: Vec<String>,
 }
 
 /// Writes a report from the sources into a new note, streamed as server-sent
@@ -271,7 +274,14 @@ async fn report_job(
     started: Instant,
     tx: tokio::sync::mpsc::UnboundedSender<SseEvent>,
 ) -> ApiResult<()> {
-    let (nb, ctx, prompt) = prepare(&state, &slug, &body.topic, report::REQUEST.into()).await?;
+    let (nb, ctx, prompt) = prepare(
+        &state,
+        &slug,
+        &body.topic,
+        (!body.sources.is_empty()).then_some(body.sources.clone()),
+        report::REQUEST.into(),
+    )
+    .await?;
     let (model, thinking) = state.settings().for_notebook(&nb.chat);
     let client = ask::client_with_thinking(state.settings.clone(), thinking)?;
     let title = report::title(body.kind, &body.topic, &nb.title);

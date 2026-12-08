@@ -205,7 +205,8 @@ test('a research question adds the selected pages and writes a report', async ({
 	const question = 'How did the Peace of Westphalia change diplomacy?';
 	const slug = await notebook(request, 'Research');
 	const added: string[] = [];
-	let reportBody: Record<string, string> | null = null;
+	const addedIds: string[] = [];
+	let reportBody: Record<string, unknown> | null = null;
 
 	await page.route('**/research', (route) =>
 		route.fulfill({
@@ -222,6 +223,8 @@ test('a research question adds the selected pages and writes a report', async ({
 		const body = route.request().postDataJSON();
 		added.push(body.url);
 		const current = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+		const newSource = current.sources.find((s: { url?: string }) => s.url === body.url);
+		if (newSource) addedIds.push(newSource.id);
 		await route.fulfill({ json: current });
 	});
 	await page.route('**/reports', async (route) => {
@@ -246,6 +249,7 @@ test('a research question adds the selected pages and writes a report', async ({
 	await expect.poll(() => reportBody).not.toBeNull();
 	expect(reportBody).toMatchObject({ kind: 'custom', topic: question });
 	expect(reportBody?.instructions).toContain(question);
+	expect(reportBody?.sources).toEqual(addedIds);
 	await expect.poll(() => page.locator('p[role="status"]').last().textContent()).toContain('Report ready.');
 });
 

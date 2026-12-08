@@ -536,15 +536,17 @@ export type ReportHandlers = {
 };
 
 /** Writes a report into a new note, streaming it as it is written. The
- * server finishes and saves it even if this page stops listening. */
+ * server finishes and saves it even if this page stops listening. When
+ * `sources` is non-empty the report draws only on those source ids. */
 export function writeReport(
 	slug: string,
 	kind: ReportKind,
 	topic: string,
 	instructions: string,
-	on: ReportHandlers
+	on: ReportHandlers,
+	sources: string[] = []
 ): Promise<void> {
-	return stream(`${nb(slug)}/reports`, { kind, topic, instructions }, (event, payload) => {
+	return stream(`${nb(slug)}/reports`, { kind, topic, instructions, sources }, (event, payload) => {
 		if (event === 'note') on.note(payload);
 		else if (event === 'thinking') on.thinking?.(payload);
 		else if (event === 'text') on.text(payload);

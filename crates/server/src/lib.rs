@@ -450,18 +450,28 @@ fn open_notebook(state: &AppState, slug: &str) -> ApiResult<Notebook> {
 
 /// Passages and the prompt for work over the switched-on sources: the
 /// passages matching `topic`, or an overview of every source when there is
-/// no topic or nothing matches it.
+/// no topic or nothing matches it. `only` scopes retrieval to those sources.
 async fn prepare(
     state: &AppState,
     slug: &str,
     topic: &str,
+    only: Option<Vec<String>>,
     request: String,
 ) -> ApiResult<(Notebook, Context, String)> {
     let (state, slug, topic) = (state.clone(), slug.to_string(), topic.trim().to_string());
     blocking(move || {
         let lock = state.lock_for(&slug);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let nb = open_notebook(&state, &slug)?;
+        let mut nb = open_notebook(&state, &slug)?;
+        if let Some(ids) = &only {
+            if !ids.is_empty() {
+                for s in nb.sources.iter_mut() {
+                    if !ids.contains(&s.id) {
+                        s.excluded = true;
+                    }
+                }
+            }
+        }
         usable_sources(&nb)?;
         let (index, _) = Index::open_synced(&nb)?;
         let mut ctx = if topic.is_empty() {
