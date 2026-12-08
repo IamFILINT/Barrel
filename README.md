@@ -10,7 +10,8 @@ Barrel is at the foundation stage. All builds, tests, Android packaging and
 releases run in GitHub Actions. Concurrent Chat, note merging, and Document Studio
 (7 study kinds, PPTX/SVG/PNG export, card review, concurrent streams) are
 implemented and tested. The Add Sources dialog chains a web search, selected
-source imports, and a cited report into one research-to-document flow. The
+source imports, and a cited report scoped to those sources into one
+research-to-document flow. The
 endpoint adapter remains blocked; full Deep Research is planned; on-device
 browser/WebView research is unverified. See
 [`docs/BARREL_PROJECT_SPECIFICATION.md`](docs/BARREL_PROJECT_SPECIFICATION.md).

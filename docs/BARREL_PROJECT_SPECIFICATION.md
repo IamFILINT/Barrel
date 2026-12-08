@@ -723,7 +723,7 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 | Concurrent Chat | Per-request UI state, independent streams, retry/stop, serialized final append | Implemented in Barrel; tested |
 | Notebook Deep Search | Outline-based section selection documented upstream | Upstream capability; not equivalent to Barrel Deep Research |
 | Web source discovery | Multiple upstream search providers documented | Upstream capability; integrated into Barrel `AddSources` and tested |
-| Research-to-report chain | Add Sources web search, selected page imports, cited report note | Implemented in Barrel for this focused chain; not full Deep Research |
+| Research-to-report chain | Add Sources web search, selected page imports, cited report note | Implemented in Barrel for this focused chain, scoped to added sources; not full Deep Research |
 | On-device Browser/WebView research | Not established by inspected evidence | Planned; implementation unknown |
 | Deep Research workflow | Not established as described in Barrel discussions | Planned beyond the focused research-to-report chain; not verified |
 | Notes | Markdown notes documented upstream | Implemented in Barrel: `NotePane` editor, `MergeNotesDialog`, report drafts saved as notes |
@@ -945,10 +945,11 @@ The following remain unverified and must stay explicit until evidence is availab
 5. **Resolved:** Debug-signed APK artifact verified; release-signed APK blocked on `ANDROID_KEYSTORE`/`ANDROID_KEYSTORE_PASSWORD` secrets.
 6. Whether production signing secrets are configured (not present).
 7. The friend-provided AI endpoint URL, protocol, authentication, supported models, and availability.
-8. The final Android credential-storage implementation.
+8. **Partially resolved:** Android Keystore path implemented in `crates/core/src/secrets.rs` via `android-native-keyring-store`; on-device verification pending.
 9. The final Barrel browser/research engine and its network behavior.
 10. **Resolved:** Document Studio wired into Barrel notebook page: `StudyDialog`, `StudyPane`, `AudioOverview`, `TableDialog`; all 7 study kinds (flashcards, quiz, mind map, table, slides, infographic, audio), PPTX export, SVG/PNG, card review/attempts, concurrent streams tested (Playwright test "two study sets written at once each keep their own progress").
 11. **Resolved:** Concurrent Chat implemented and stress-tested in Barrel: per-request UI state, independent streams, retry/stop, serialized final append; tested via "two questions in flight keep their own streams and answers", "a failed concurrent answer leaves the other answer intact", and "a report whose connection drops says so instead of writing on forever".
+12. **Resolved:** Research-to-report chain scopes custom reports to the sources added by the research task. `NewReport.sources` restricts retrieval; `reports.write` accepts optional `sources` array; `research()` collects fresh source IDs per added URL and passes them to the report; Playwright test "a research question adds the selected pages and writes a report" verifies the `sources` field matches the added source IDs.
 
 No item above should be represented as complete without a repository file, workflow run, artifact, endpoint test, or other verifiable evidence.
 
@@ -980,9 +981,9 @@ Barrel's product direction is established: a local-first, Android-first knowledg
 
 The technical foundation is credible because upstream Bowerbird already contains a Rust/Svelte/Tauri application, local notebook storage, hybrid retrieval, citations, streamed chat, document/study-material features, and a working Android release pipeline. The upstream repository's CI and Release workflows were verified as successful for the audited commit.
 
-**Barrel-specific verification status (as of commit `92b1f65`):**
-- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `47949800205`); Android debug APK built and uploaded every push (run `47949800242`); Security workflow passing (run `47905578219`).
-- **Verified:** Concurrent Chat, note merging, research-to-report chain, Document Studio, notes, JSONL chat persistence, streamed chat, and UI check/build all implemented and tested.
+**Barrel-specific verification status (as of commit `bda200f`):**
+- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48049277196`); Android debug APK built and uploaded every push (run `48049277201`); Security workflow passing (run `47905578219`).
+- **Verified:** Concurrent Chat, note merging, source-scoped research-to-report chain, Document Studio, notes, JSONL chat persistence, streamed chat, and UI check/build all implemented and tested.
 - **Still unverified:** friend-provided AI endpoint integration (Phase 3), Android credential storage, production signing secrets, signed release APK, full Deep Research, and on-device browser/WebView research.
 
 **Non-negotiable engineering rule: no local builds, compilation, tests, Android packaging, or release builds. All such operations must run through GitHub Actions.**
