@@ -251,8 +251,14 @@ async fn study_job(
     if let Some(tx) = &tx {
         send_event(tx, "stage", &serde_json::json!({ "stage": "passages" }));
     }
-    let (nb, ctx, prompt) =
-        prepare(&state, &slug, &request.topic, None, study::instruction(&request)).await?;
+    let (nb, ctx, prompt) = prepare(
+        &state,
+        &slug,
+        &request.topic,
+        None,
+        study::instruction(&request),
+    )
+    .await?;
     let (model, thinking) = state.settings().for_notebook(&nb.chat);
     let client = ask::client_with_thinking(state.settings.clone(), thinking)?;
     let mut announced_thinking = false;
