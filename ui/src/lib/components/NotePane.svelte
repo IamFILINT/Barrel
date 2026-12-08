@@ -12,7 +12,8 @@
 		onopen,
 		onchange,
 		ondelete,
-		onsource
+		onsource,
+		onmerge
 	}: {
 		slug: string;
 		id: string;
@@ -25,6 +26,8 @@
 		ondelete: () => void;
 		/** The note was added as a source. */
 		onsource: (notebook: Notebook) => void;
+		/** Sends edits, then asks which other notes to merge into this one. */
+		onmerge: () => void;
 	} = $props();
 
 	let note = $state<Note | null>(null);
@@ -113,6 +116,13 @@
 		}
 	}
 
+	// Merging takes the saved text, so send any edit first; on failure the
+	// problem is shown instead and the dialog stays unopened.
+	async function merge() {
+		await save();
+		if (status === 'saved') onmerge();
+	}
+
 	const statusText = $derived(status === 'saved' ? 'Saved' : status === 'saving' ? 'Saving…' : 'Edited');
 </script>
 
@@ -139,7 +149,8 @@
 		{#if note && !confirming}
 			<p class="actions">
 				<button class="action" onclick={addAsSource} disabled={adding}>{adding ? 'Adding…' : 'Add as source'}</button>
-				<button class="action" onclick={() => (confirming = true)}>Delete</button>
+				<button class="action" onclick={merge}>Merge notes</button>
+			<button class="action" onclick={() => (confirming = true)}>Delete</button>
 			</p>
 		{/if}
 	{/snippet}

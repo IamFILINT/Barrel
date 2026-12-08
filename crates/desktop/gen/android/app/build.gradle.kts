@@ -25,10 +25,10 @@ val keystoreProperties = Properties().apply {
 
 android {
     compileSdk = 37
-    namespace = "io.github.jolovicdev.bowerbird"
+    namespace = "io.github.iamfilint.barrel"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "io.github.jolovicdev.bowerbird"
+        applicationId = "io.github.iamfilint.barrel"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

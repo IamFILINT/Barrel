@@ -82,7 +82,7 @@
 	}
 </script>
 
-<svelte:head><title>Bowerbird</title></svelte:head>
+<svelte:head><title>Barrel</title></svelte:head>
 
 <div class="page">
 	<header class="masthead">
@@ -121,7 +121,7 @@
 		{:else if notebooks?.length === 0}
 			<div class="empty">
 				<p>A notebook holds the sources you want to ask about: PDFs, web pages, or pasted text.</p>
-				<p>Everything stays on this computer as plain files in your Bowerbird folder.</p>
+				<p>Everything stays on this computer as plain files in your Barrel library.</p>
 			</div>
 		{:else if notebooks}
 			<div class="library-search">

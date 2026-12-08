@@ -449,9 +449,9 @@
 		{:else if source.reading}
 			<p class="status" role="status">{readingNote(source.reading)}. The text appears here when it's done.</p>
 		{:else if source.error}
-			<p class="problem">Bowerbird couldn't read this source. {source.error}</p>
+			<p class="problem">Barrel couldn't read this source. {source.error}</p>
 		{:else if source.chunks === 0}
-			<p class="status">This source has no text Bowerbird can read.</p>
+			<p class="status">This source has no text Barrel can read.</p>
 		{:else}
 			{#if outline && outline.length > 1}
 				<details class="contents" bind:open={contentsOpen}>

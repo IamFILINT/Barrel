@@ -48,7 +48,7 @@
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		const q = question.trim();
-		if (!q || busy) return;
+		if (!q) return;
 		onask(q, deep);
 		question = '';
 		deep = false;
@@ -76,7 +76,7 @@
 	></textarea>
 	<div class="controls">
 		{#if profiles.length > 0}
-			<select class="profile-select" aria-label="Model profile" bind:value={selectedProfile} disabled={busy}>
+			<select class="profile-select" aria-label="Model profile" bind:value={selectedProfile}>
 				<option value="">Default model</option>
 				{#each profiles as p (p.name)}
 					<option value={p.name}>{p.name}</option>
@@ -87,10 +87,9 @@
 			<input class="check" type="checkbox" bind:checked={deep} aria-describedby="deep-hint" />
 			Deep search
 		</label>
+		<button type="submit" disabled={!question.trim()}>Ask</button>
 		{#if busy}
-			<button type="button" class="stop" onclick={onstop}>Stop</button>
-		{:else}
-			<button type="submit" disabled={!question.trim()}>Ask</button>
+			<button type="button" class="stop" onclick={onstop}>Stop all</button>
 		{/if}
 	</div>
 </form>

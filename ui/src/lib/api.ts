@@ -388,6 +388,8 @@ export const api = {
 		send<Note>('PUT', `${nb(slug)}/notes/${encodeURIComponent(id)}`, { title, body }),
 	deleteNote: (slug: string, id: string) =>
 		request<void>(`${nb(slug)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+	mergeNotes: (slug: string, id: string, from: string[]) =>
+		post<Note>(`${nb(slug)}/notes/${encodeURIComponent(id)}/merge`, { from }),
 	noteToSource: (slug: string, id: string) => post<Notebook>(`${nb(slug)}/notes/${encodeURIComponent(id)}/source`, {}),
 	studio: (slug: string) => request<StudySummary[]>(`${nb(slug)}/studio`),
 	study: (slug: string, id: string) => request<StudySet>(`${nb(slug)}/studio/${encodeURIComponent(id)}`),
@@ -534,15 +536,17 @@ export type ReportHandlers = {
 };
 
 /** Writes a report into a new note, streaming it as it is written. The
- * server finishes and saves it even if this page stops listening. */
+ * server finishes and saves it even if this page stops listening. When
+ * `sources` is non-empty the report draws only on those source ids. */
 export function writeReport(
 	slug: string,
 	kind: ReportKind,
 	topic: string,
 	instructions: string,
-	on: ReportHandlers
+	on: ReportHandlers,
+	sources: string[] = []
 ): Promise<void> {
-	return stream(`${nb(slug)}/reports`, { kind, topic, instructions }, (event, payload) => {
+	return stream(`${nb(slug)}/reports`, { kind, topic, instructions, sources }, (event, payload) => {
 		if (event === 'note') on.note(payload);
 		else if (event === 'thinking') on.thinking?.(payload);
 		else if (event === 'text') on.text(payload);
@@ -583,10 +587,10 @@ export function createStudyStream(
 /** A sentence for the page when a request fails. */
 export function describe(error: unknown): string {
 	if (error instanceof ApiError && error.status === 401) {
-		return 'This page needs the access token. Open Bowerbird from the link bowerbird-server printed when it started.';
+		return 'This page needs the access token. Open Barrel from the link bowerbird-server printed when it started.';
 	}
 	if (error instanceof ApiError) return error.message;
-	return 'Bowerbird’s server isn’t answering. Check that bowerbird-server is running.';
+	return 'Barrel’s server isn’t answering. Check that bowerbird-server is running.';
 }
 
 /** Passage number from a citation label: "B12" -> 12. */

@@ -24,10 +24,10 @@
 	}
 </script>
 
-<svelte:head><title>Sign in · Bowerbird</title></svelte:head>
+<svelte:head><title>Sign in · Barrel</title></svelte:head>
 
 <div class="page">
-	<h1>Bowerbird</h1>
+	<h1>Barrel</h1>
 	<form onsubmit={signIn}>
 		<label for="password">Password</label>
 		<div class="inline">

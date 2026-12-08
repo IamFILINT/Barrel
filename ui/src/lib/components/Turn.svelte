@@ -19,6 +19,7 @@
 		since = 0,
 		onopen,
 		onretry,
+		onstop,
 		onsave,
 		onopennote
 	}: {
@@ -44,6 +45,8 @@
 		since?: number;
 		onopen: (citations: Citation[], el: HTMLElement) => void;
 		onretry?: () => void;
+		/** Stops this live answer without touching any other. */
+		onstop?: () => void;
 		/** Saves the answer as a note. Resolves to an error message, or null when it worked. */
 		onsave?: () => Promise<string | null>;
 		/** Opens the note this answer was saved to. */
@@ -166,6 +169,7 @@
 					{showThinking ? 'Hide thinking' : 'Show thinking'}
 				</button>
 			{/if}
+			{#if onstop}<button class="action" onclick={onstop}>Stop</button>{/if}
 		</p>
 		{#if hasThinkingText && showThinking}
 			<!-- Scrolls, so it takes keyboard focus; no live region, since it changes with every word. -->
