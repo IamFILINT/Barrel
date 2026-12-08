@@ -732,7 +732,7 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 | Podcast/audio overview | Upstream supports audio overview | Deferred for Barrel |
 | Friend-provided AI endpoint | Barrel decision; endpoint unavailable | Blocked |
 | Endpoint authentication/streaming adapter | Contract unknown | Blocked |
-| Android secure credential storage | Not verified for Barrel | Unknown; required before release |
+| Android secure credential storage | `SecretStore` trait in `crates/core/src/secrets.rs` | Implemented: Android Keystore via `android-native-keyring-store`; on-device verification pending |
 | Barrel GitHub Actions CI | No pre-existing Barrel workflow evidence | Established: `ci.yml`, `android-ci.yml`, `security.yml`; rust, UI, licenses, advisories, Android build and security jobs green on `main` |
 | Barrel Android APK | No pre-existing Barrel artifact evidence | Debug-signed APK built and uploaded on every push by `android-ci.yml` (validation only, never published); release-signed APK blocked on signing secrets |
 | Barrel production signing | No pre-existing Barrel secrets/config evidence | Blocked / unverified |
@@ -807,6 +807,55 @@ Blocked until the friend's endpoint contract is available.
 - Produce and verify a signed release APK and checksums.
 
 **Exit criteria:** a verified Barrel Actions release run publishes the intended signed APK and supporting metadata.
+
+#### Phase 6 audit findings
+
+**_Implemented and verified by code inspection (commit `1484a93`):_**
+
+- **Network destinations.** Every request that leaves the machine is built by
+  `crates/core/src/http.rs::client()`, which pins the shared reqwest builder.
+  Destinations, all governed by endpoints or settings the user controls:
+  - Web pages (user-added links) via `crates/core/src/web.rs`, protected by a
+    `Reach::Public` DNS filter (`PublicOnly`) plus a redirect policy that
+    re-checks every hop and rejects private, loopback, link-local and reserved
+    ranges. `--allow-private-links` is opt-in for reaching a local model server.
+  - Search providers in `crates/core/src/search.rs`: DuckDuckGo (HTTPS API),
+    Brave, Tavily, Exa (HTTPS), and a user-configured SearXNG address.
+  - YouTube playlist/transcript/metadata, all `https://www.youtube.com/*`.
+  - Model weight downloads: Hugging Face `resolve/main` URLs for EmbeddingGemma,
+    Whisper, Kokoro and OAR-OCR.
+  - The configured AI endpoint in `crates/core/src/ask/client.rs`, with env or
+    saved keys per provider.
+- **HTTPS and log redaction.** No request-bearing secret is logged. The server
+  refuses to print a user-supplied `BOWERBIRD_TOKEN` at all, only telling the
+  operator to use the environment variable; a fresh token printed each start
+  is the sole case (`crates/server/src/main.rs`). API keys live in a separate
+  store (below) and never appear in settings dumps; `Settings::save_to` writes
+  0600 files (`crates/core/src/settings.rs` tests). All fixed endpoints use
+  HTTPS; the endpoint URL itself is user-supplied and may also be plain HTTP.
+- **Imported-file/archive handling.** `add_zip` caps a batch at 200 entries,
+  100 MB per file and 256 MB total, resolves names with
+  `zip::ZipArchive::enclosed_name` (never the raw entry path, so a
+  `../` path escapes nothing), and skips macOS metadata entries.
+- **Path isolation.** Ids must be `[A-Za-z0-9-]` and <= 64 chars;
+  `plain_file_name` allows a single `Component::Normal`, refusing any `/`,
+  `\` or `:`; `Notebook::open` refuses symbolic links anywhere under the folder
+  before parsing `notebook.toml`; foreign URLs in a notebook's `notebook.toml`
+  are dropped unless they parse as an http(s) address.
+- **Credential storage.** `crates/core/src/secrets.rs` provides a
+  `SecretStore` trait with an Android Keystore implementation
+  (`AndroidKeyStore` over `android-native-keyring-store`, store name `barrel`)
+  selected by `cfg(target_os = "android")`, and an equivalent 0600
+  `secrets.toml` elsewhere. Legacy keys in `settings.toml` are migrated into
+  the store and stripped from the settings file on save.
+- **Dependency/license/advisory checks.** Blocking in `ci.yml` (cargo-deny
+  bans/licenses/sources) with a non-blocking advisories job in `security.yml`.
+
+**_Remaining Phase 6 work:_**
+- Verify on-device behavior of the Android Keystore path (no device has run it).
+- Verify production signing and a released, signed APK, which needs
+  `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD` secrets and a tag.
+- Confirm HTTPS enforcement and log redaction against real traffic.
 
 ## 19. Testing strategy
 
