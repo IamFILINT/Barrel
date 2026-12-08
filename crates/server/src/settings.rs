@@ -50,6 +50,19 @@ fn settings_view(settings: &Settings) -> SettingsView {
             .get(key_env)
             .is_some_and(|k| !k.trim().is_empty()),
     };
+    let mut providers: Vec<ProviderView> = settings::providers().into_iter().map(view).collect();
+    // The built-in OpenAI-compatible endpoint works without a saved key, and
+    // a server the user names takes its own key, separate from every cloud
+    // provider's.
+    providers.push(ProviderView {
+        name: "Your own server",
+        key_env: settings::MODEL_SERVER_KEY_ENV,
+        has_key: true,
+        saved: settings
+            .keys
+            .get(settings::MODEL_SERVER_KEY_ENV)
+            .is_some_and(|k| !k.trim().is_empty()),
+    });
     SettingsView {
         chat_model: settings.chat_model().to_string(),
         default_model: ask::DEFAULT_MODEL,
@@ -57,7 +70,7 @@ fn settings_view(settings: &Settings) -> SettingsView {
         thinking: settings.thinking,
         profiles: settings.profiles.clone(),
         ocr_script: settings.ocr_script,
-        providers: settings::providers().into_iter().map(view).collect(),
+        providers,
         search: settings.search.clone(),
         search_keys: search::KEYS.into_iter().map(view).collect(),
         model_server: settings.model_server.clone(),
@@ -124,6 +137,7 @@ pub(crate) async fn put_settings(
 ) -> ApiResult<Json<SettingsView>> {
     let mut known = settings::providers();
     known.extend(search::KEYS);
+    known.push(("Your own server", settings::MODEL_SERVER_KEY_ENV));
     if let Some(name) = update
         .keys
         .keys()

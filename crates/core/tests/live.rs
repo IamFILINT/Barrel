@@ -6,7 +6,7 @@
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
-use bowerbird_core::ask::{self, DEFAULT_MODEL};
+use bowerbird_core::ask;
 use bowerbird_core::index::Index;
 use bowerbird_core::notebook::Notebook;
 use bowerbird_core::settings::Settings;
@@ -94,7 +94,7 @@ async fn answers_with_a_verified_citation() {
     let prompt = ask::prompt(&index, &nb, &ctx, question).unwrap();
     let answer = ask::answer(
         &client,
-        DEFAULT_MODEL,
+        "deepseek-flash",
         &ask::system_prompt(&nb.chat),
         started,
         question,

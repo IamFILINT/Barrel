@@ -414,7 +414,7 @@ These are upstream features. In Barrel, the generation entry points, streaming p
 
 - **Implemented — upstream:** reports and study-material generation are documented in Bowerbird.
 - **Implemented — Barrel:** Document Studio is wired into the notebook page (`StudyDialog`, `StudyPane`, `TableDialog`, `AudioOverview`) with per-kind streaming progress, card review/attempts, PPTX and SVG/PNG exports, and report drafting into notes; concurrent study streams are covered by a Playwright test.
-- **Unverified:** Android-specific editor UX and generation through the chosen endpoint (still blocked on Phase 3).
+- **Unverified:** Android-specific editor UX and generation through the built-in endpoint on a device.
 - **Deferred:** podcast/audio-overview work is not a current priority.
 
 ## 12. Sources and file ingestion
@@ -730,8 +730,8 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 | Reports and study materials | Documented upstream | Implemented in Barrel; report and study streams tested |
 | Document Studio | Server routes `/notebooks/{slug}/studio*` and UI `StudyDialog`/`StudyPane`/`AudioOverview`/`TableDialog` | Implemented in Barrel notebook page: flashcards, quiz, mind map, table, slides (PPTX export), infographic, audio overview; card review/attempts and concurrent study streams tested |
 | Podcast/audio overview | Upstream supports audio overview | Deferred for Barrel |
-| Friend-provided AI endpoint | Barrel decision; endpoint unavailable | Blocked |
-| Endpoint authentication/streaming adapter | Contract unknown | Blocked |
+| Friend-provided AI endpoint | Built-in OpenAI-compatible endpoint and shared key; override in Settings | Implemented; live/device verification pending |
+| Endpoint authentication/streaming adapter | OpenAI-compatible, Bearer key, SSE; mock-server tests | Implemented; CI verification pending |
 | Android secure credential storage | `SecretStore` trait in `crates/core/src/secrets.rs` | Implemented: Android Keystore via `android-native-keyring-store`; on-device verification pending |
 | Barrel GitHub Actions CI | No pre-existing Barrel workflow evidence | Established: `ci.yml`, `android-ci.yml`, `security.yml`; rust, UI, licenses, advisories, Android build and security jobs green on `main` |
 | Barrel Android APK | No pre-existing Barrel artifact evidence | Debug-signed APK built and uploaded on every push by `android-ci.yml` (validation only, never published); release-signed APK blocked on signing secrets |
@@ -769,13 +769,14 @@ The roadmap records dependencies and intended order; it is not a claim of comple
 **Exit criteria:** core offline notebook workflows operate on Android; evidence is attached to CI runs and/or device test reports produced through the approved workflow.
 
 ### Phase 3 — AI endpoint integration
-Blocked until the friend's endpoint contract is available.
-- Confirm protocol, authentication, streaming, model names, limits, and retention.
-- Implement the endpoint adapter.
-- Add endpoint configuration/connectivity diagnostics.
+The friend-provided endpoint is known: `https://llm.leoguard.ir/v1`, OpenAI-compatible, model `freeauto`. The app ships with that endpoint and its shared key, so a fresh install works without setup; **Your own server** in Settings overrides the address and uses only the user's `MODEL_SERVER_API_KEY`.
+- Protocol: OpenAI-compatible `/v1/chat/completions`, SSE streaming; bare model names route through the Ollama adapter and are rewritten to the OpenAI adapter at the endpoint.
+- Authentication: `Authorization: Bearer <key>`; the built-in shared key is used only for the built-in endpoint, never for a user-configured server.
+- Model list: the built-in endpoint is queried when no server is configured.
 - Test success, timeout, invalid credentials, stream interruption, and provider errors.
 - Verify only request-scoped context is transmitted.
 
+**Status:** implemented; automated mock-server tests cover the custom key path and the built-in default. Live endpoint smoke test and device verification remain pending.
 **Exit criteria:** documented endpoint contract and passing automated integration tests without credential leakage or unrelated notebook data transmission.
 
 ### Phase 4 — Concurrent Chat
@@ -942,9 +943,9 @@ The following remain unverified and must stay explicit until evidence is availab
 2. Whether upstream Git history and all license notices were retained.
 3. **Resolved:** Barrel has GitHub Actions workflows (`ci.yml`, `android-ci.yml`, `security.yml`, `release.yml`); CI run `47949800205` (CI), `47949800242` (Android CI), `47905578219` (Security) all succeeded.
 4. **Resolved:** CI and Android CI workflows pass on `main`; debug-signed APK artifact `barrel-android-debug-<sha>` uploaded by `android-ci.yml` on every push (run `47949800242`).
-5. **Resolved:** Debug-signed APK artifact verified; release-signed APK blocked on `ANDROID_KEYSTORE`/`ANDROID_KEYSTORE_PASSWORD` secrets.
-6. Whether production signing secrets are configured (not present).
-7. The friend-provided AI endpoint URL, protocol, authentication, supported models, and availability.
+5. **Resolved:** Debug-signed APK artifact verified. Production signing secrets are configured; release run `48180176697` built the signed APK but failed at the verify path, fixed in `2dc46c8`; rerun `48184008363` pending.
+6. **Resolved:** `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_ALIAS` are set; local keystore material is gitignored. Signed-release verification pending run `48184008363`.
+7. **Resolved:** `https://llm.leoguard.ir/v1`, OpenAI-compatible and Anthropic-compatible, model `freeauto`, shared Bearer key built into the app. Availability is external to CI; a live smoke test is still pending.
 8. **Partially resolved:** Android Keystore path implemented in `crates/core/src/secrets.rs` via `android-native-keyring-store`; on-device verification pending.
 9. The final Barrel browser/research engine and its network behavior.
 10. **Resolved:** Document Studio wired into Barrel notebook page: `StudyDialog`, `StudyPane`, `AudioOverview`, `TableDialog`; all 7 study kinds (flashcards, quiz, mind map, table, slides, infographic, audio), PPTX export, SVG/PNG, card review/attempts, concurrent streams tested (Playwright test "two study sets written at once each keep their own progress").
@@ -981,9 +982,10 @@ Barrel's product direction is established: a local-first, Android-first knowledg
 
 The technical foundation is credible because upstream Bowerbird already contains a Rust/Svelte/Tauri application, local notebook storage, hybrid retrieval, citations, streamed chat, document/study-material features, and a working Android release pipeline. The upstream repository's CI and Release workflows were verified as successful for the audited commit.
 
-**Barrel-specific verification status (as of commit `bda200f`):**
-- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48049277196`); Android debug APK built and uploaded every push (run `48049277201`); Security workflow passing (run `47905578219`).
+**Barrel-specific verification status (as of the latest `main`; see CI runs):**
+- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48049277196`); Android debug APK built and uploaded every push (run `48049277201`); Security workflow passing (run `47905578219`); post-dependabot CI passing (runs `48117998032`, `48117998267`).
 - **Verified:** Concurrent Chat, note merging, source-scoped research-to-report chain, Document Studio, notes, JSONL chat persistence, streamed chat, and UI check/build all implemented and tested.
-- **Still unverified:** friend-provided AI endpoint integration (Phase 3), Android credential storage, production signing secrets, signed release APK, full Deep Research, and on-device browser/WebView research.
+- **Verified:** Production signing secrets are configured; local keystore material is gitignored.
+- **Still unverified:** live endpoint smoke test and device use, Android credential storage on device, signed-release artifact verification (run `48184008363`), full Deep Research, and on-device browser/WebView research.
 
 **Non-negotiable engineering rule: no local builds, compilation, tests, Android packaging, or release builds. All such operations must run through GitHub Actions.**

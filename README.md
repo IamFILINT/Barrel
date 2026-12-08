@@ -3,8 +3,8 @@
 Barrel is an Android-first, local-first research and knowledge workspace derived
 from [Bowerbird](https://github.com/jolovicdev/bowerbird). Notebooks, sources,
 indexes, conversations and generated documents stay on the device. Model
-inference uses a user-configured endpoint provided by a trusted operator; the
-endpoint contract is not yet available.
+inference uses a built-in OpenAI-compatible endpoint provided by a trusted
+operator; no user key is needed, and Settings can point it at another server.
 
 Barrel is at the foundation stage. All builds, tests, Android packaging and
 releases run in GitHub Actions. Concurrent Chat, note merging, and Document Studio
@@ -12,8 +12,8 @@ releases run in GitHub Actions. Concurrent Chat, note merging, and Document Stud
 implemented and tested. The Add Sources dialog chains a web search, selected
 source imports, and a cited report scoped to those sources into one
 research-to-document flow. The
-endpoint adapter remains blocked; full Deep Research is planned; on-device
-browser/WebView research is unverified. See
+endpoint adapter is implemented with a built-in endpoint and shared key; full
+Deep Research is planned; on-device browser/WebView research is unverified. See
 [`docs/BARREL_PROJECT_SPECIFICATION.md`](docs/BARREL_PROJECT_SPECIFICATION.md).
 
 The remainder of this file is the inherited upstream Bowerbird documentation.
@@ -204,9 +204,10 @@ under **Answer style**. An optional **helper model** takes the small calls
 beside an answer: translating a search, picking Deep search sections and
 writing web queries. Without one, they go to the model that answers.
 
-To use a model server on another computer, such as Ollama, LM Studio or
-llama.cpp, enter its address under **Your own server** in Settings, for
-example `http://192.168.1.20:11434`. The models that would go to Ollama on this
+A fresh install answers through a built-in OpenAI-compatible endpoint and
+shared key, so there is nothing to configure. To use a model server on another
+computer, such as Ollama, LM Studio or llama.cpp, enter its address under
+**Your own server** in Settings, for example `http://192.168.1.20:11434`. The models that would go to Ollama on this
 device go there instead, through the OpenAI-compatible API these servers offer
 at `/v1`: names no cloud provider uses, and any name with `ollama::` in front. This is how the phone app uses local models. Each of these servers
 listens only on its own computer until told otherwise: start Ollama with

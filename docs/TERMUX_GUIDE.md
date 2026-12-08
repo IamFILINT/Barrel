@@ -147,6 +147,23 @@ Barrel/
 
 ---
 
+## AI Endpoint
+
+The app ships with a built-in OpenAI-compatible endpoint and shared key, so a
+fresh install answers without configuration. The constants live in
+`crates/core/src/settings.rs`:
+
+- `BUILTIN_ENDPOINT` — `https://llm.leoguard.ir/v1`
+- `BUILTIN_ENDPOINT_KEY` — the shared key embedded for every install
+- `BUILTIN_MODEL` — `freeauto`
+
+Users can override the address under **Settings → Your own server**. A
+user-configured server gets only the key saved there (`MODEL_SERVER_API_KEY`),
+never the built-in shared key or a cloud provider key. The endpoint must speak
+the OpenAI API at `/v1/chat/completions` and stream with SSE.
+
+---
+
 ## Common Tasks
 
 ### Check CI status for latest commit
@@ -198,7 +215,7 @@ grep -rn "functionName" ui/src/ --include="*.ts" --include="*.svelte"
 ## Important Rules
 
 1. **Never run local Rust builds/tests** — they will fail or produce invalid artifacts
-2. **Never commit secrets** — API keys, tokens, keystore passwords stay in GitHub secrets
+2. **Never commit personal secrets** — keystore passwords and private tokens stay in GitHub secrets. The built-in endpoint's shared key is intentionally embedded in `crates/core/src/settings.rs`; do not replace it with a private key
 3. **Never bypass CI** — all validation must pass in Actions
 4. **Conventional commits** — `feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`, `chore:`
 5. **Commit identity** — `Barrell Thomas <132721716+IamFILINT@users.noreply.github.com>` (already set in repo)
@@ -211,8 +228,9 @@ grep -rn "functionName" ui/src/ --include="*.ts" --include="*.svelte"
 - ✅ Android debug APK built/uploaded every push
 - ✅ Source-scoped research reports implemented (`NewReport.sources`)
 - ✅ Concurrent Chat, Document Studio, notes, JSONL persistence
-- 🔴 **Blocked**: Friend AI endpoint contract (Phase 3)
-- 🔴 **Blocked**: Signed release APK (needs `ANDROID_KEYSTORE` secrets + tag)
+- ✅ Built-in OpenAI-compatible endpoint + shared key; no user setup
+- ✅ Production signing secrets configured; local keystore material gitignored
+- 🟡 **Pending**: Signed release artifact verification (run `48184008363`)
 - 🔴 **Unverified**: Android Keystore on-device (no device)
 - 🔴 **Unverified**: Full Deep Research / on-device browser
 
@@ -223,8 +241,8 @@ grep -rn "functionName" ui/src/ --include="*.ts" --include="*.svelte"
 ### `npm --prefix ui run check` fails
 
 ```bash
-# Clean reinstall
-cd ui && rm -rf node_modules package-lock.json && npm ci && npm run check
+# Clean reinstall (npm ci needs the lockfile, so keep it)
+cd ui && rm -rf node_modules && npm ci && npm run check
 ```
 
 ### Git push rejected (non-fast-forward)

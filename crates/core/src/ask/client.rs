@@ -153,15 +153,39 @@ fn build_client(
         .with_auth_resolver(resolver)
         .with_service_target_resolver_fn(move |mut target: genai::ServiceTarget| {
             let settings = servers.read().unwrap_or_else(PoisonError::into_inner);
-            if target.model.adapter_kind == AdapterKind::Ollama
-                && let Some(endpoint) = settings.model_server.as_deref().and_then(server_endpoint)
-            {
-                // Ollama, LM Studio and llama.cpp all speak OpenAI's protocol,
-                // which always sends a key; they take any key.
+            if target.model.adapter_kind == AdapterKind::Ollama {
                 let name = target.model.model_name.namespace_and_name().1.to_string();
-                target.model = ModelIden::new(AdapterKind::OpenAI, name);
-                target.endpoint = Endpoint::from_owned(endpoint);
-                target.auth = AuthData::from_single("none");
+                let configured = settings.model_server.as_deref().and_then(server_endpoint);
+                let builtin = configured.is_none() && name == crate::settings::BUILTIN_MODEL;
+                let endpoint = match configured {
+                    Some(endpoint) => Some(endpoint),
+                    None if builtin => server_endpoint(crate::settings::BUILTIN_ENDPOINT),
+                    None => None,
+                };
+                if let Some(endpoint) = endpoint {
+                    // Ollama, LM Studio and llama.cpp speak OpenAI's protocol
+                    // and take any key, so "none" is fine when no key is
+                    // saved. A custom OpenAI-compatible endpoint that does
+                    // check its key gets the saved one. The built-in endpoint
+                    // gets its shared key, never a cloud provider's.
+                    let auth = if builtin {
+                        AuthData::from_single(
+                            settings
+                                .key(crate::settings::MODEL_SERVER_KEY_ENV)
+                                .unwrap_or_else(|| {
+                                    crate::settings::BUILTIN_ENDPOINT_KEY.to_string()
+                                }),
+                        )
+                    } else {
+                        settings
+                            .key(crate::settings::MODEL_SERVER_KEY_ENV)
+                            .map(AuthData::from_single)
+                            .unwrap_or_else(|| AuthData::from_single("none"))
+                    };
+                    target.model = ModelIden::new(AdapterKind::OpenAI, name);
+                    target.endpoint = Endpoint::from_owned(endpoint);
+                    target.auth = auth;
+                }
             } else if target.model.adapter_kind == AdapterKind::OpenCodeGo
                 && let Ok(key) = target.auth.single_key_value()
                 && !key.is_empty()
@@ -245,45 +269,70 @@ pub fn format_listed_model(kind: AdapterKind, raw_name: &str) -> String {
 /// Where OpenRouter's API is, for the one call made to it without a key.
 const OPEN_ROUTER_API: &str = "https://openrouter.ai/api/v1/";
 
-/// Lists models available from a provider (or the user's own server when
-/// `provider` is `"Ollama"` / `"server"` and `model_server` is configured).
-/// Returns `(display_name, formatted_model_ids)`.
+/// Lists models available from a provider, or from the user's own server
+/// (the built-in one until Settings names another) when `provider` is
+/// `"Ollama"` / `"server"`. Returns `(display_name, formatted_model_ids)`.
 pub async fn list_models(
     settings: SharedSettings,
     provider: &str,
 ) -> Result<(String, Vec<String>)> {
     let kind = resolve_provider(provider)
         .ok_or_else(|| Error::Invalid(format!("Unknown model provider “{provider}”.")))?;
-    let (model_server, has_key) = {
+    let (model_server, custom_key, has_key) = {
         let s = settings.read().unwrap_or_else(PoisonError::into_inner);
         let has_key = kind
             .default_key_env_name()
             .is_none_or(|env| s.key(env).is_some());
-        (s.model_server.clone(), has_key)
+        (
+            s.model_server.clone(),
+            s.key(crate::settings::MODEL_SERVER_KEY_ENV),
+            has_key,
+        )
     };
     let client = client_with_thinking(settings, Thinking::Default)?;
-    let (query_kind, provider_config, display_name, server_label) = if kind == AdapterKind::Ollama
-        && let Some(endpoint) = model_server.as_deref().and_then(server_endpoint)
-    {
-        let host = reqwest::Url::parse(&endpoint)
-            .ok()
-            .and_then(|u| {
-                let host = u.host_str()?.to_string();
-                Some(match u.port() {
-                    Some(port) => format!("{host}:{port}"),
-                    None => host,
-                })
-            })
-            .unwrap_or_else(|| "Your own server".into());
-        (
-            AdapterKind::OpenAI,
-            ProviderConfig {
-                endpoint: Some(Endpoint::from_owned(endpoint)),
-                auth: Some(AuthData::from_single("none")),
-            },
-            host.clone(),
-            Some(host),
-        )
+    let (query_kind, provider_config, display_name, server_label) = if kind == AdapterKind::Ollama {
+        let endpoint = match model_server.as_deref().and_then(server_endpoint) {
+            Some(endpoint) => Some((endpoint, false)),
+            None => server_endpoint(crate::settings::BUILTIN_ENDPOINT).map(|e| (e, true)),
+        };
+        match endpoint {
+            Some((endpoint, builtin)) => {
+                let host = reqwest::Url::parse(&endpoint)
+                    .ok()
+                    .and_then(|u| {
+                        let host = u.host_str()?.to_string();
+                        Some(match u.port() {
+                            Some(port) => format!("{host}:{port}"),
+                            None => host,
+                        })
+                    })
+                    .unwrap_or_else(|| "Your own server".into());
+                let auth = if builtin {
+                    AuthData::from_single(custom_key.unwrap_or_else(|| {
+                        crate::settings::BUILTIN_ENDPOINT_KEY.to_string()
+                    }))
+                } else {
+                    custom_key
+                        .map(AuthData::from_single)
+                        .unwrap_or_else(|| AuthData::from_single("none"))
+                };
+                (
+                    AdapterKind::OpenAI,
+                    ProviderConfig {
+                        endpoint: Some(Endpoint::from_owned(endpoint)),
+                        auth: Some(auth),
+                    },
+                    host.clone(),
+                    Some(host),
+                )
+            }
+            None => (
+                kind,
+                ProviderConfig::default(),
+                kind.as_str().to_string(),
+                None,
+            ),
+        }
     } else if kind == AdapterKind::OpenRouter && !has_key {
         // OpenRouter's model list is public, so it can be browsed before a
         // key is saved. The address is given along with the empty key: with
@@ -905,6 +954,80 @@ mod tests {
                 .resolve_service_target("opencode_go::deepseek-v4.1-flash")
                 .await
                 .is_err()
+        );
+    }
+
+    async fn custom_server_recording(
+        reply: &'static str,
+    ) -> (String, tokio::sync::oneshot::Receiver<String>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut conn, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0; 16384];
+            let n = conn.read(&mut buf).await.unwrap();
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let _ = tx.send(req);
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                reply.len()
+            );
+            let _ = conn.write_all(resp.as_bytes()).await;
+        });
+        (address, rx)
+    }
+
+    #[tokio::test]
+    async fn a_custom_server_gets_only_its_own_saved_key() {
+        let reply = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"OK\"}}]}\n\ndata: [DONE]\n\n";
+        let (address, request) = custom_server_recording(reply).await;
+        let settings = Arc::new(RwLock::new(Settings {
+            model_server: Some(address.clone()),
+            keys: [(crate::settings::MODEL_SERVER_KEY_ENV.to_string(), "server-secret".to_string())]
+                .into(),
+            ..Default::default()
+        }));
+        let client = client(settings).unwrap();
+        assert_eq!(
+            check_model(&client, "freeauto").await.unwrap(),
+            address.trim_start_matches("http://")
+        );
+        let raw = request.await.unwrap().to_ascii_lowercase();
+        assert!(raw.contains("post /v1/chat/completions"), "{raw}");
+        assert!(raw.contains("authorization: bearer server-secret"), "{raw}");
+
+        // A cloud provider's key must never be sent to the custom endpoint.
+        let (address, request) = custom_server_recording(reply).await;
+        let settings = Arc::new(RwLock::new(Settings {
+            model_server: Some(address),
+            keys: [("OPENAI_API_KEY".to_string(), "cloud-secret".to_string())].into(),
+            ..Default::default()
+        }));
+        let client = client(settings).unwrap();
+        check_model(&client, "freeauto").await.unwrap();
+        let raw = request.await.unwrap().to_ascii_lowercase();
+        assert!(!raw.contains("cloud-secret"), "{raw}");
+        assert!(raw.contains("authorization: bearer none"), "{raw}");
+    }
+
+    #[tokio::test]
+    async fn a_fresh_install_reaches_the_builtin_endpoint() {
+        let client = client(Arc::default()).unwrap();
+        let target = client.resolve_service_target("freeauto").await.unwrap();
+        assert_eq!(target.model.adapter_kind, AdapterKind::OpenAI);
+        assert_eq!(
+            target.model.model_name.namespace_and_name().1,
+            crate::settings::BUILTIN_MODEL
+        );
+        assert_eq!(
+            target.endpoint.base_url(),
+            server_endpoint(crate::settings::BUILTIN_ENDPOINT).unwrap()
+        );
+        assert_eq!(
+            target.auth.single_key_value().unwrap(),
+            crate::settings::BUILTIN_ENDPOINT_KEY
         );
     }
 }

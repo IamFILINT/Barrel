@@ -16,6 +16,19 @@ use crate::secrets::{self, SecretStoreArc};
 /// Overrides where settings live, e.g. for tests.
 pub const CONFIG_ENV: &str = "BOWERBIRD_CONFIG";
 
+/// Key variable for the user's own OpenAI-compatible server. It is separate
+/// from provider keys so a custom endpoint's key never goes to a cloud
+/// provider, and a provider key never goes to the custom endpoint.
+pub const MODEL_SERVER_KEY_ENV: &str = "MODEL_SERVER_API_KEY";
+
+/// The built-in OpenAI-compatible endpoint, its shared key, and the model it
+/// serves. They let the app answer out of the box, with no key to enter.
+/// Settings can point `model_server` elsewhere; that address then gets only
+/// the user's own `MODEL_SERVER_API_KEY`, never this shared key.
+pub const BUILTIN_ENDPOINT: &str = "https://llm.leoguard.ir/v1";
+pub const BUILTIN_ENDPOINT_KEY: &str = "sk-d73b3306a00d1a4e-vq38yq-47ab9f02";
+pub const BUILTIN_MODEL: &str = "freeauto";
+
 /// How much reasoning to ask a thinking model for. `Default` sends nothing,
 /// leaving the model's own default alone and staying compatible with models
 /// that reject reasoning options.
@@ -87,9 +100,11 @@ pub struct Settings {
     /// How web searches for new sources run.
     #[serde(default)]
     pub search: SearchSettings,
-    /// The user's own model server, such as Ollama on another computer, LM
-    /// Studio or llama.cpp. It gets the models that would go to Ollama on this
-    /// device.
+    /// An OpenAI-compatible server to use instead of the built-in one, such
+    /// as Ollama on another computer, LM Studio or llama.cpp. It gets the
+    /// models that would go to Ollama on this device. Unset means the
+    /// built-in endpoint for `BUILTIN_MODEL`, and Ollama on this device for
+    /// every other name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_server: Option<String>,
 }
@@ -178,6 +193,7 @@ impl Settings {
         let legacy = std::mem::take(&mut settings.keys);
         let mut envs: Vec<&str> = providers().into_iter().map(|(_, e)| e).collect();
         envs.extend(crate::search::KEYS.into_iter().map(|(_, e)| e));
+        envs.push(MODEL_SERVER_KEY_ENV);
         // Stored secrets win; a secret still only in a legacy settings file
         // is moved into the store and not written back into the file.
         for env in envs {

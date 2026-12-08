@@ -32,7 +32,7 @@ use client::own_server;
 use failure::{empty_reply_error, transient};
 use reply::{StallWatch, read_reply, silence_limit, thinking_limit};
 
-pub const DEFAULT_MODEL: &str = "deepseek-flash";
+pub const DEFAULT_MODEL: &str = crate::settings::BUILTIN_MODEL;
 const MAX_DEEP_SECTIONS: usize = 6;
 
 /// Loose on purpose: a reasoning model spends thousands of tokens satisfying
