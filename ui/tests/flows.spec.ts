@@ -246,7 +246,7 @@ test('a research question adds the selected pages and writes a report', async ({
 	await expect.poll(() => reportBody).not.toBeNull();
 	expect(reportBody).toMatchObject({ kind: 'custom', topic: question });
 	expect(reportBody?.instructions).toContain(question);
-	await expect.poll(() => page.locator('p[role="status"]').last().textContent()).resolves.toContain('Report ready.');
+	await expect.poll(() => page.locator('p[role="status"]').last().textContent()).toContain('Report ready.');
 });
 
 test('a report whose connection drops says so instead of writing on forever', async ({ page, request }) => {
