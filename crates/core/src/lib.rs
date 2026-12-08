@@ -15,6 +15,7 @@ pub mod report;
 pub mod retrieve;
 pub mod retry;
 pub mod search;
+pub mod secrets;
 pub mod settings;
 pub mod study;
 pub mod transcript;

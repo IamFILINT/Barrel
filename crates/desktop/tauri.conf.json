@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Bowerbird",
-  "version": "0.2.1",
-  "identifier": "io.github.jolovicdev.bowerbird",
+  "productName": "Barrel",
+  "version": "0.1.0",
+  "identifier": "io.github.iamfilint.barrel",
   "build": {
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../../ui/build"

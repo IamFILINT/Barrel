@@ -201,6 +201,58 @@ test('links pasted together are all added even if the dialog closes first', asyn
 	await expect(dialog.getByLabel('Title')).toHaveValue('Typed while the links load');
 });
 
+test('a research question adds the selected pages and writes a report', async ({ page, request }) => {
+	const question = 'How did the Peace of Westphalia change diplomacy?';
+	const slug = await notebook(request, 'Research');
+	const added: string[] = [];
+	const addedIds: string[] = [];
+	let reportBody: Record<string, unknown> | null = null;
+
+	await page.route('**/research', (route) =>
+		route.fulfill({
+			json: {
+				queries: [question],
+				results: [
+					{ title: 'Westphalian diplomacy', url: 'https://example.org/westphalia', snippet: 'How the peace treaty worked.', already: null },
+					{ title: 'After the treaty', url: 'https://example.org/after', snippet: 'What changed afterwards.', already: null }
+				]
+			}
+		})
+	);
+	await page.route('**/sources/url', async (route) => {
+		const body = route.request().postDataJSON();
+		added.push(body.url);
+		const current = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+		const newSource = current.sources.find((s: { url?: string }) => s.url === body.url);
+		if (newSource) addedIds.push(newSource.id);
+		await route.fulfill({ json: current });
+	});
+	await page.route('**/reports', async (route) => {
+		reportBody = route.request().postDataJSON();
+		await route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'text/event-stream' },
+			body: 'event: note\ndata: {"title":"Report: Research"}\n\nevent: done\ndata: {"title":"Report: Research","id":"note-1"}\n\n'
+		});
+	});
+
+	await open(page, slug);
+	const dialog = page.getByRole('dialog', { name: 'Add sources' });
+	await page.getByRole('complementary', { name: 'Contents' }).getByRole('button', { name: 'Add sources' }).click();
+	await dialog.getByText('Find sources on the web').click();
+	await dialog.getByLabel('What do you want to read about?').fill(question);
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await expect(dialog.locator('.found li')).toHaveCount(2);
+
+	await dialog.getByRole('button', { name: 'Research & write report' }).click();
+	await expect.poll(() => added).toEqual(['https://example.org/westphalia', 'https://example.org/after']);
+	await expect.poll(() => reportBody).not.toBeNull();
+	expect(reportBody).toMatchObject({ kind: 'custom', topic: question });
+	expect(reportBody?.instructions).toContain(question);
+	expect(reportBody?.sources).toEqual(addedIds);
+	await expect.poll(() => page.locator('p[role="status"]').last().textContent()).toContain('Report ready.');
+});
+
 test('a report whose connection drops says so instead of writing on forever', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Report'));
 	// A stream that ends with neither the note nor an error, as when a proxy cuts it.
@@ -243,4 +295,98 @@ test('two study sets written at once each keep their own progress', async ({ pag
 	expect(seconds[0] - seconds[1]).toBeGreaterThanOrEqual(1);
 	// The two streams are still waiting to be answered; they end with the test.
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('two questions in flight keep their own streams and answers', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Concurrent'));
+	const chats = new Set<string>();
+	await page.route('**/ask', async (route) => {
+		const body = await route.request().postDataJSON();
+		chats.add(body.chat);
+		const answer = `${body.question} answer`;
+		const delay = body.question === 'First?' ? 2400 : 1200;
+		await new Promise((resolve) => setTimeout(resolve, delay));
+		const turn = {
+			ts: Date.now(),
+			question: body.question,
+			model: 'stand-in-writer:1b',
+			pieces: [{ text: answer }],
+			citations: [],
+			timings: { request_ms: 1, first_token_ms: 0, total_ms: 1 },
+			deep: false,
+			figures: []
+		};
+		await route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'text/event-stream' },
+			body: [
+				`event: passages\ndata: ${JSON.stringify({ chat: body.chat, count: 1, sources: ['A'] })}\n\n`,
+				`event: text\ndata: ${JSON.stringify(answer)}\n\n`,
+				`event: done\ndata: ${JSON.stringify(turn)}\n\n`
+			].join('')
+		});
+	});
+
+	const field = page.getByLabel('Question');
+	await field.fill('First?');
+	await field.press('Enter');
+	await field.fill('Second?');
+	await field.press('Enter');
+	await expect(page.locator('.turn[aria-busy=true]')).toHaveCount(2);
+	await expect(page.locator('[aria-busy=true]')).toHaveCount(0, { timeout: 10_000 });
+
+	const first = page.locator('.turn', { hasText: 'First?' });
+	const second = page.locator('.turn', { hasText: 'Second?' });
+	await expect(first).toContainText('First? answer');
+	await expect(first).not.toContainText('Second? answer');
+	await expect(second).toContainText('Second? answer');
+	await expect(second).not.toContainText('First? answer');
+	expect(chats.size).toBe(1);
+});
+
+test('a failed concurrent answer leaves the other answer intact', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Concurrent failure'));
+	await page.route('**/ask', async (route) => {
+		const body = await route.request().postDataJSON();
+		const broken = body.question === 'Broken?';
+		await new Promise((resolve) => setTimeout(resolve, broken ? 1600 : 400));
+		if (broken) {
+			await route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'text/event-stream' },
+				body: 'event: error\ndata: {"error":"Stopped for the test."}\n\n'
+			});
+			return;
+		}
+		const turn = {
+			ts: Date.now(),
+			question: body.question,
+			model: 'stand-in-writer:1b',
+			pieces: [{ text: `${body.question} answer` }],
+			citations: [],
+			timings: { request_ms: 1, first_token_ms: 0, total_ms: 1 },
+			deep: false,
+			figures: []
+		};
+		await route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'text/event-stream' },
+			body: [
+				`event: passages\ndata: ${JSON.stringify({ chat: body.chat, count: 1, sources: ['A'] })}\n\n`,
+				`event: text\ndata: ${JSON.stringify(`${body.question} answer`)}\n\n`,
+				`event: done\ndata: ${JSON.stringify(turn)}\n\n`
+			].join('')
+		});
+	});
+
+	const field = page.getByLabel('Question');
+	await field.fill('Working?');
+	await field.press('Enter');
+	await field.fill('Broken?');
+	await field.press('Enter');
+	await expect(page.getByRole('alert')).toContainText('Stopped for the test.');
+	await expect(page.locator('[aria-busy=true]')).toHaveCount(0, { timeout: 10_000 });
+	const working = page.locator('.turn', { hasText: 'Working?' });
+	await expect(working).toContainText('Working? answer');
+	await expect(working).not.toContainText('Stopped for the test.');
 });

@@ -52,7 +52,7 @@ export class ReportDrafts {
 		this.#onnote = options.onnote;
 	}
 
-	write = async (kind: ReportKind, topic: string, instructions: string) => {
+	write = async (kind: ReportKind, topic: string, instructions: string, sources: string[] = []) => {
 		const sheet = this.#sheet;
 		const name = NAMES[kind];
 		this.writing.push(name);
@@ -94,7 +94,7 @@ export class ReportDrafts {
 					if (this.draft === current) this.draft = null;
 				},
 				error: fail
-			});
+			}, sources);
 			// The server writes the report to its end whether or not anyone is listening.
 			if (!ended) fail('The connection dropped while the report was being written. It should still arrive in your notes.');
 		} catch (e) {
