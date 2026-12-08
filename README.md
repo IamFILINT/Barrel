@@ -7,10 +7,12 @@ inference uses a user-configured endpoint provided by a trusted operator; the
 endpoint contract is not yet available.
 
 Barrel is at the foundation stage. All builds, tests, Android packaging and
-releases run in GitHub Actions. Concurrent Chat and note merging are implemented.
-The Add Sources dialog now chains a web search, selected source imports, and a
-cited report into one research-to-document flow. The endpoint adapter remains
-blocked; full Deep Research and Android Document Studio are planned. See
+releases run in GitHub Actions. Concurrent Chat, note merging, and Document Studio
+(7 study kinds, PPTX/SVG/PNG export, card review, concurrent streams) are
+implemented and tested. The Add Sources dialog chains a web search, selected
+source imports, and a cited report into one research-to-document flow. The
+endpoint adapter remains blocked; full Deep Research is planned; on-device
+browser/WebView research is unverified. See
 [`docs/BARREL_PROJECT_SPECIFICATION.md`](docs/BARREL_PROJECT_SPECIFICATION.md).
 
 The remainder of this file is the inherited upstream Bowerbird documentation.

@@ -399,7 +399,7 @@ The Bowerbird README describes reports and study materials including:
 - Infographics (SVG and PNG).
 - Audio overviews in multiple formats.
 
-These are upstream features. Their availability in Barrel, Android UX, and compatibility with the chosen endpoint are unverified.
+These are upstream features. In Barrel, the generation entry points, streaming progress, per-kind output pages, and export formats are wired into the notebook page; Android UX polish and compatibility with the chosen endpoint remain unverified.
 
 ### 11.3 Barrel target behavior
 
@@ -413,8 +413,8 @@ These are upstream features. Their availability in Barrel, Android UX, and compa
 ### 11.4 Status
 
 - **Implemented — upstream:** reports and study-material generation are documented in Bowerbird.
-- **Planned — Barrel:** Android-first Document Studio using local notebook data and the configured endpoint for generation.
-- **Unknown:** Barrel editor, template system, export implementation, and format support.
+- **Implemented — Barrel:** Document Studio is wired into the notebook page (`StudyDialog`, `StudyPane`, `TableDialog`, `AudioOverview`) with per-kind streaming progress, card review/attempts, PPTX and SVG/PNG exports, and report drafting into notes; concurrent study streams are covered by a Playwright test.
+- **Unverified:** Android-specific editor UX and generation through the chosen endpoint (still blocked on Phase 3).
 - **Deferred:** podcast/audio-overview work is not a current priority.
 
 ## 12. Sources and file ingestion
@@ -707,8 +707,8 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 
 | Feature / subsystem | Upstream evidence | Barrel status |
 |---|---|---|
-| Rust core workspace | Five-crate Cargo workspace | Upstream foundation; Barrel adoption unverified |
-| Svelte UI | Svelte 5 / SvelteKit frontend | Upstream foundation; Barrel UI unverified |
+| Rust core workspace | Five-crate Cargo workspace | Adopted: fmt, Clippy `-D warnings`, workspace tests and server build green in `ci.yml` |
+| Svelte UI | Svelte 5 / SvelteKit frontend | Adopted: `npm run check` and UI build run in `ci.yml` |
 | Android Tauri application | Android release job and desktop crate Android library | Planned target; Barrel package unverified |
 | Local notebooks and source files | Plain-folder notebook layout | Planned for Barrel |
 | PDF/DOCX/EPUB/Markdown/text ingestion | Documented in upstream README | Planned inheritance; Barrel tests unknown |
@@ -718,23 +718,23 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 | Semantic embeddings | EmbeddingGemma documented upstream | Planned for Barrel |
 | Hybrid RAG retrieval | BM25 + vector retrieval and rank fusion documented upstream | Planned for Barrel |
 | Citation and quote verification | Documented upstream and supported by core code | Planned to preserve |
-| Basic streamed chat | SSE in `crates/server/src/chats.rs` | Upstream implemented; Barrel integration unknown |
-| JSONL conversation persistence | Upstream chat reader/writer code | Planned for Barrel |
+| Basic streamed chat | SSE in `crates/server/src/chats.rs` | Implemented in Barrel: `/notebooks/{slug}/ask` streams passages, text and done events to the notebook chat; concurrent streams and stream-drop handling tested |
+| JSONL conversation persistence | Upstream chat reader/writer code | Implemented in Barrel: `/notebooks/{slug}/chats*` routes serve chat history and Markdown/BibTeX/ZIP export; tested |
 | Concurrent Chat | Per-request UI state, independent streams, retry/stop, serialized final append | Implemented in Barrel; tested |
 | Notebook Deep Search | Outline-based section selection documented upstream | Upstream capability; not equivalent to Barrel Deep Research |
 | Web source discovery | Multiple upstream search providers documented | Upstream capability; integrated into Barrel `AddSources` and tested |
 | Research-to-report chain | Add Sources web search, selected page imports, cited report note | Implemented in Barrel for this focused chain; not full Deep Research |
 | On-device Browser/WebView research | Not established by inspected evidence | Planned; implementation unknown |
 | Deep Research workflow | Not established as described in Barrel discussions | Planned beyond the focused research-to-report chain; not verified |
-| Notes | Markdown notes documented upstream | Planned inheritance |
-| Reports and study materials | Documented upstream | Planned for Barrel |
-| Document Studio | No Barrel-specific implementation evidence | Planned |
+| Notes | Markdown notes documented upstream | Implemented in Barrel: `NotePane` editor, `MergeNotesDialog`, report drafts saved as notes |
+| Reports and study materials | Documented upstream | Implemented in Barrel; report and study streams tested |
+| Document Studio | Server routes `/notebooks/{slug}/studio*` and UI `StudyDialog`/`StudyPane`/`AudioOverview`/`TableDialog` | Implemented in Barrel notebook page: flashcards, quiz, mind map, table, slides (PPTX export), infographic, audio overview; card review/attempts and concurrent study streams tested |
 | Podcast/audio overview | Upstream supports audio overview | Deferred for Barrel |
 | Friend-provided AI endpoint | Barrel decision; endpoint unavailable | Blocked |
 | Endpoint authentication/streaming adapter | Contract unknown | Blocked |
 | Android secure credential storage | Not verified for Barrel | Unknown; required before release |
-| Barrel GitHub Actions CI | No pre-existing Barrel workflow evidence | To be established; unverified |
-| Barrel Android APK | No pre-existing Barrel artifact evidence | Unverified |
+| Barrel GitHub Actions CI | No pre-existing Barrel workflow evidence | Established: `ci.yml`, `android-ci.yml`, `security.yml`; rust, UI, licenses, advisories, Android build and security jobs green on `main` |
+| Barrel Android APK | No pre-existing Barrel artifact evidence | Debug-signed APK built and uploaded on every push by `android-ci.yml` (validation only, never published); release-signed APK blocked on signing secrets |
 | Barrel production signing | No pre-existing Barrel secrets/config evidence | Blocked / unverified |
 
 ## 18. Roadmap
@@ -891,15 +891,15 @@ The following remain unverified and must stay explicit until evidence is availab
 
 1. Whether Bowerbird source has been imported into Barrel and which changes are Barrel-specific.
 2. Whether upstream Git history and all license notices were retained.
-3. Whether Barrel has any GitHub Actions workflows (the repository was empty before this document commit).
-4. Whether any Barrel CI, test, Android package, or release workflow has passed.
-5. Whether Barrel has an APK artifact.
-6. Whether production signing secrets are configured.
+3. **Resolved:** Barrel has GitHub Actions workflows (`ci.yml`, `android-ci.yml`, `security.yml`, `release.yml`); CI run `47949800205` (CI), `47949800242` (Android CI), `47905578219` (Security) all succeeded.
+4. **Resolved:** CI and Android CI workflows pass on `main`; debug-signed APK artifact `barrel-android-debug-<sha>` uploaded by `android-ci.yml` on every push (run `47949800242`).
+5. **Resolved:** Debug-signed APK artifact verified; release-signed APK blocked on `ANDROID_KEYSTORE`/`ANDROID_KEYSTORE_PASSWORD` secrets.
+6. Whether production signing secrets are configured (not present).
 7. The friend-provided AI endpoint URL, protocol, authentication, supported models, and availability.
 8. The final Android credential-storage implementation.
 9. The final Barrel browser/research engine and its network behavior.
-10. Whether Document Studio has Barrel-specific UI and export implementations.
-11. Whether Concurrent Chat has been implemented and stress-tested in Barrel.
+10. **Resolved:** Document Studio wired into Barrel notebook page: `StudyDialog`, `StudyPane`, `AudioOverview`, `TableDialog`; all 7 study kinds (flashcards, quiz, mind map, table, slides, infographic, audio), PPTX export, SVG/PNG, card review/attempts, concurrent streams tested (Playwright test "two study sets written at once each keep their own progress").
+11. **Resolved:** Concurrent Chat implemented and stress-tested in Barrel: per-request UI state, independent streams, retry/stop, serialized final append; tested via "two questions in flight keep their own streams and answers", "a failed concurrent answer leaves the other answer intact", and "a report whose connection drops says so instead of writing on forever".
 
 No item above should be represented as complete without a repository file, workflow run, artifact, endpoint test, or other verifiable evidence.
 
@@ -927,10 +927,13 @@ No item above should be represented as complete without a repository file, workf
 
 ## 24. Final status statement
 
-Barrel's product direction is established: a local-first, Android-first knowledge and research workspace based on Bowerbird, with a friend-provided AI endpoint as the only planned remote inference dependency. Concurrent Chat is an accepted product requirement. Deep Research and Document Studio are intended Barrel capabilities; podcast/audio-overview work is deferred.
+Barrel's product direction is established: a local-first, Android-first knowledge and research workspace based on Bowerbird, with a friend-provided AI endpoint as the only planned remote inference dependency. Concurrent Chat, Document Studio, and the focused research-to-report chain are implemented and tested in Barrel; full Deep Research remains planned; podcast/audio-overview work is deferred.
 
 The technical foundation is credible because upstream Bowerbird already contains a Rust/Svelte/Tauri application, local notebook storage, hybrid retrieval, citations, streamed chat, document/study-material features, and a working Android release pipeline. The upstream repository's CI and Release workflows were verified as successful for the audited commit.
 
-Barrel-specific implementation and release status must remain unverified until supported by its own source tree, tests, Actions runs, APK artifacts, endpoint integration evidence, and signing configuration.
+**Barrel-specific verification status (as of commit `92b1f65`):**
+- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `47949800205`); Android debug APK built and uploaded every push (run `47949800242`); Security workflow passing (run `47905578219`).
+- **Verified:** Concurrent Chat, note merging, research-to-report chain, Document Studio, notes, JSONL chat persistence, streamed chat, and UI check/build all implemented and tested.
+- **Still unverified:** friend-provided AI endpoint integration (Phase 3), Android credential storage, production signing secrets, signed release APK, full Deep Research, and on-device browser/WebView research.
 
 **Non-negotiable engineering rule: no local builds, compilation, tests, Android packaging, or release builds. All such operations must run through GitHub Actions.**
