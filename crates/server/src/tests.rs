@@ -2,6 +2,7 @@
 //! other modules' tests build on.
 
 use super::*;
+use bowerbird_core::secrets::{FileStore, SecretStoreArc};
 
 #[test]
 fn tokens_are_long_and_distinct() {
@@ -19,12 +20,18 @@ async fn serve(name: &str) -> std::net::SocketAddr {
 async fn serve_with(name: &str, private_links: bool) -> std::net::SocketAddr {
     let dir = std::env::temp_dir().join(format!("bowerbird-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
+    let settings = Settings {
+        secret_store: SecretStoreArc(std::sync::Arc::new(FileStore::new(
+            dir.join("secrets.toml"),
+        ))),
+        ..Default::default()
+    };
     let app = router(Config {
         library: dir.join("library"),
         token: "right-token".into(),
         ui_dir: None,
         settings_path: dir.join("settings.toml"),
-        settings: Settings::default(),
+        settings,
         private_links,
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -129,6 +136,31 @@ async fn settings_take_keys_but_never_send_them_back() {
         "{read}"
     );
     assert!(!saved.contains("sk-test-secret") && !read.contains("sk-test-secret"));
+    let dir = std::env::temp_dir().join(format!("bowerbird-settings-{}", std::process::id()));
+    let settings_file = std::fs::read_to_string(dir.join("settings.toml")).unwrap();
+    assert!(!settings_file.contains("sk-test-secret"));
+    assert!(!settings_file.contains("ANTHROPIC_API_KEY"));
+    let secrets_file = std::fs::read_to_string(dir.join("secrets.toml")).unwrap();
+    assert!(secrets_file.contains("sk-test-secret"));
+    let removed = call(
+        addr,
+        "PUT",
+        "/api/settings",
+        Some("right-token"),
+        r#"{"keys":{"ANTHROPIC_API_KEY":""}}"#,
+    )
+    .await;
+    assert!(removed.starts_with("HTTP/1.1 200"), "{removed}");
+    let read = call(addr, "GET", "/api/settings", Some("right-token"), "").await;
+    assert!(
+        read.contains(r#""key_env":"ANTHROPIC_API_KEY","has_key":false,"saved":false"#),
+        "{read}"
+    );
+    assert!(
+        !std::fs::read_to_string(dir.join("secrets.toml"))
+            .unwrap()
+            .contains("sk-test-secret")
+    );
     let unknown = call(
         addr,
         "PUT",
@@ -192,13 +224,19 @@ pub(crate) fn test_state(name: &str) -> (AppState, PathBuf) {
     let _ = std::fs::remove_dir_all(&dir);
     let library = dir.join("library");
     std::fs::create_dir_all(&library).unwrap();
+    let settings = Settings {
+        secret_store: SecretStoreArc(std::sync::Arc::new(FileStore::new(
+            dir.join("secrets.toml"),
+        ))),
+        ..Default::default()
+    };
     let state = AppState {
         library: Arc::new(library.clone()),
         token: "right-token".into(),
         session: session_for("right-token").into(),
         sign_ins: Arc::default(),
         locks: Arc::default(),
-        settings: Arc::new(RwLock::new(Settings::default())),
+        settings: Arc::new(RwLock::new(settings)),
         settings_path: Arc::new(dir.join("settings.toml")),
         jobs: Arc::default(),
         speech: Arc::default(),
@@ -287,6 +325,87 @@ async fn notes_check_their_citations_against_the_sources() {
     )
     .await;
     assert!(bad.starts_with("HTTP/1.1 404"), "{bad}");
+}
+
+#[tokio::test]
+async fn merging_notes_joins_them_and_removes_the_others() {
+    let (addr, _) = history_notebook("merge").await;
+    let t = Some("right-token");
+    let target = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/notes",
+            t,
+            r#"{"title":"Causes","body":"The war began over religion."}"#,
+        )
+        .await,
+    );
+    let other = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/notes",
+            t,
+            r#"{"title":"Dates","body":"It ended in 1648 [[A0|was signed in 1648]]."}"#,
+        )
+        .await,
+    );
+    let a = target["id"].as_str().unwrap();
+    let b = other["id"].as_str().unwrap();
+
+    for body in [
+        format!(r#"{{"from":["{a}"]}}"#),
+        r#"{"from":[]}"#.to_string(),
+    ] {
+        let refused = call(
+            addr,
+            "POST",
+            &format!("/api/notebooks/history/notes/{a}/merge"),
+            t,
+            &body,
+        )
+        .await;
+        assert!(refused.starts_with("HTTP/1.1 400"), "{refused}");
+    }
+    let missing = call(
+        addr,
+        "POST",
+        &format!("/api/notebooks/history/notes/{a}/merge"),
+        t,
+        r#"{"from":["nope"]}"#,
+    )
+    .await;
+    assert!(missing.starts_with("HTTP/1.1 404"), "{missing}");
+
+    // Repeating an id joins that note once.
+    let merged = json_body(
+        &call(
+            addr,
+            "POST",
+            &format!("/api/notebooks/history/notes/{a}/merge"),
+            t,
+            &format!(r#"{{"from":["{b}","{b}"]}}"#),
+        )
+        .await,
+    );
+    assert_eq!(merged["title"], "Causes");
+    assert_eq!(
+        merged["body"],
+        "The war began over religion.\n\n## Dates\n\nIt ended in 1648 [[A0|was signed in 1648]].\n"
+    );
+    assert_eq!(merged["citations"][0]["verified"], true);
+    let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    let gone = call(
+        addr,
+        "GET",
+        &format!("/api/notebooks/history/notes/{b}"),
+        t,
+        "",
+    )
+    .await;
+    assert!(gone.starts_with("HTTP/1.1 404"), "{gone}");
 }
 
 #[tokio::test]

@@ -70,7 +70,7 @@
 		off: 'Asks the model to answer without a thinking step. Some models ignore or refuse this.',
 		low: 'Keeps thinking short before the answer starts.',
 		medium: 'Balanced thinking before the answer.',
-		high: 'Allows longer thinking for harder questions. With a cloud model, Bowerbird stops waiting after 3 minutes of thinking with no answer.'
+		high: 'Allows longer thinking for harder questions. With a cloud model, Barrel stops waiting after 3 minutes of thinking with no answer.'
 	};
 
 	// Providers with a key first, so the ones in use are at hand.
@@ -135,7 +135,7 @@
 			settings = await api.saveSettings({ model_server: server.trim() });
 			server = settings.model_server ?? '';
 			serverSaved = true;
-			if (server) window.BowerbirdAndroid?.askForLocalNetwork();
+			if (server) window.BarrelAndroid?.askForLocalNetwork();
 		} catch (e) {
 			serverError = describe(e);
 		}
@@ -160,7 +160,7 @@
 	}
 
 	const SEARCH_ABOUT: Record<SearchBackend, string> = {
-		duckduckgo: 'Needs no setup. DuckDuckGo sometimes refuses automated searches; Bowerbird says so when it does.',
+		duckduckgo: 'Needs no setup. DuckDuckGo sometimes refuses automated searches; Barrel says so when it does.',
 		searxng: 'A search engine you run yourself, free and private. Turn on JSON results in its settings.yml.',
 		brave: 'Brave Search API, with your key. Its free plan covers a few thousand searches a month.',
 		tavily: 'Tavily, a search API made for research tools, with your key.',
@@ -251,7 +251,7 @@
 	</li>
 {/snippet}
 
-<svelte:head><title>Settings · Bowerbird</title></svelte:head>
+<svelte:head><title>Settings · Barrel</title></svelte:head>
 
 <div class="page">
 	<nav><a href="/">Notebooks</a></nav>
@@ -285,7 +285,7 @@
 					<button class="primary" disabled={!modelChanged}>Save</button>
 				</div>
 				<p class="hint" id="model-hint">
-					Use the name the provider gives the model. Bowerbird picks the provider from the name; to choose one
+					Use the name the provider gives the model. Barrel picks the provider from the name; to choose one
 					yourself, put it in front, as in <code>groq::model-name</code>. Leave it empty for {settings.default_model}.
 				</p>
 
