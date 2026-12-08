@@ -463,12 +463,12 @@ async fn prepare(
         let lock = state.lock_for(&slug);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut nb = open_notebook(&state, &slug)?;
-        if let Some(ids) = &only {
-            if !ids.is_empty() {
-                for s in nb.sources.iter_mut() {
-                    if !ids.contains(&s.id) {
-                        s.excluded = true;
-                    }
+        if let Some(ids) = &only
+            && !ids.is_empty()
+        {
+            for s in nb.sources.iter_mut() {
+                if !ids.contains(&s.id) {
+                    s.excluded = true;
                 }
             }
         }
