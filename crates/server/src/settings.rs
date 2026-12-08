@@ -186,10 +186,11 @@ pub(crate) async fn put_settings(
             next.model_server = (!address.is_empty()).then(|| address.to_string());
         }
         for (env, key) in update.keys {
-            match key.trim() {
-                "" => next.keys.remove(&env),
-                key => next.keys.insert(env, key.to_string()),
-            };
+            if key.trim().is_empty() {
+                next.remove_key(&env)?;
+            } else {
+                next.set_key(&env, key.trim())?;
+            }
         }
         next.save_to(&state.settings_path)?;
         *current = next;

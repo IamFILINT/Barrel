@@ -15,7 +15,7 @@
 	const cleanUrl = takeTokenFromUrl(new URL(location.href));
 	onMount(() => {
 		if (cleanUrl) replaceState(cleanUrl, {});
-		// Opening the server's link in a tab that already shows Bowerbird only
+		// Opening the server's link in a tab that already shows Barrel only
 		// changes the hash, so pick the token up here and reload with it.
 		const tokenFromHash = () => {
 			const clean = takeTokenFromUrl(new URL(location.href));
@@ -26,7 +26,7 @@
 		if (signInNeeded()) askForPassword();
 		addEventListener(SIGN_IN_EVENT, askForPassword);
 		// Links that open outside the app go to Android's browser in the phone app.
-		const android = window.BowerbirdAndroid;
+		const android = window.BarrelAndroid;
 		const openOutside = (event: MouseEvent) => {
 			const link = (event.target as Element).closest?.('a[target="_blank"]');
 			if (!android || !(link instanceof HTMLAnchorElement)) return;

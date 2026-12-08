@@ -1,12 +1,13 @@
 <script lang="ts">
-	import { UPLOAD_MB, type Found, type Research } from '#lib/api.ts';
+	import { UPLOAD_MB, describe, type Found, type Research } from '#lib/api.ts';
 	import { droppedFiles } from '#lib/drop.ts';
 
 	let {
 		onfiles,
 		onurl,
 		ontext,
-		onfind
+		onfind,
+		onresearch
 	}: {
 		onfiles: (files: File[]) => void;
 		/** Resolve to an error message, or null once the source is added. */
@@ -14,6 +15,8 @@
 		ontext: (title: string, text: string) => Promise<string | null>;
 		/** Searches the web for pages about a question; resolves to an error message on failure. */
 		onfind: (question: string) => Promise<Research | string>;
+		/** Selected links and question; adds them and starts writing a report. */
+		onresearch?: (urls: string[], question: string) => Promise<void>;
 	} = $props();
 
 	import { closeOnBack, popLayer, pushLayer } from '#lib/layers.svelte.ts';
@@ -30,6 +33,7 @@
 	let busy = $state<'url' | 'text' | 'bulk' | null>(null);
 	let urlError = $state<string | null>(null);
 	let textError = $state<string | null>(null);
+	let researching = $state(false);
 
 	/** How many times the dialog has been opened, which tells one showing of it from the next. */
 	let showings = 0;
@@ -97,6 +101,19 @@
 		}
 		progress = null;
 		if (!failures.length) dialog.close();
+	}
+
+	async function startResearch() {
+		if (!onresearch || chosen.size === 0) return;
+		researching = true;
+		try {
+			await onresearch([...chosen], question.trim());
+			dialog.close();
+		} catch (e) {
+			findError = describe(e);
+		} finally {
+			researching = false;
+		}
 	}
 
 	const host = (link: string) => new URL(link).hostname.replace(/^www\./, '');
@@ -285,6 +302,11 @@
 								? 'Add 1 source'
 								: `Add ${chosen.size} sources`}
 					</button>
+					{#if onresearch}
+						<button disabled={chosen.size === 0 || researching} onclick={startResearch}>
+							{researching ? 'Adding sources and writing report…' : 'Research & write report'}
+						</button>
+					{/if}
 					{#each failures as failure (failure)}<p class="problem" role="alert">{failure}</p>{/each}
 				</div>
 			{/if}

@@ -1,4 +1,4 @@
-package io.github.jolovicdev.bowerbird
+package io.github.iamfilint.barrel
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -28,7 +28,7 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  // The page's way to the system, as window.BowerbirdAndroid.
+  // The page's way to the system, as window.BarrelAndroid.
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(object {
       // Android has no program to hand a link to, as desktops do. A page's
@@ -56,7 +56,7 @@ class MainActivity : TauriActivity() {
           runOnUiThread { requestPermissions(arrayOf(LOCAL_NETWORK), 0) }
         }
       }
-    }, "BowerbirdAndroid")
+    }, "BarrelAndroid")
   }
 
   private companion object {

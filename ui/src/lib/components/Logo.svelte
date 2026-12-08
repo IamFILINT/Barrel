@@ -1,4 +1,4 @@
-<a class="logo" href="/">Bowerbird</a>
+<a class="logo" href="/">Barrel</a>
 
 <style>
 	.logo {

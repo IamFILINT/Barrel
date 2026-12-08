@@ -26,6 +26,7 @@
 	import DropZone from '#lib/components/DropZone.svelte';
 	import Guide from '#lib/components/Guide.svelte';
 	import DraftPane from '#lib/components/DraftPane.svelte';
+	import MergeNotesDialog from '#lib/components/MergeNotesDialog.svelte';
 	import NotebookHeading from '#lib/components/NotebookHeading.svelte';
 	import NotePane from '#lib/components/NotePane.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
@@ -46,6 +47,8 @@
 	let notebook = $state<Notebook | null>(null);
 	let error = $state<string | null>(null);
 	let notes = $state<NoteSummary[]>([]);
+	/** Bumped after a merge, so the open note reloads the joined text. */
+	let noteVersion = $state(0);
 	let profiles = $state<ModelProfile[]>([]);
 	let defaultModel = $state('');
 	/** Name of the saved profile picked for the next question, or '' for the notebook's own. */
@@ -56,6 +59,7 @@
 
 	let contentsOpen = $state(false);
 	let addDialog: AddSources;
+	let mergeDialog: MergeNotesDialog;
 	let studyDialog: StudyDialog;
 	let styleDialog: StyleDialog;
 	let reportDialog: ReportDialog;
@@ -171,7 +175,7 @@
 
 	/** Writes the overview when the page would show it and the sources changed since. */
 	async function writeGuideIfNeeded() {
-		if (!notebook || guideWriting || talk.turns.length || talk.live || guide?.fresh) return;
+		if (!notebook || guideWriting || talk.turns.length || talk.live.length || guide?.fresh) return;
 		if (!notebook.sources.some((s) => !s.excluded && s.chunks > 0)) return;
 		guideWriting = true;
 		guideError = null;
@@ -236,6 +240,12 @@
 		}
 	}
 
+	/** Asks which notes to fold into the open one. */
+	function openMerge() {
+		const pane = sheet.pane;
+		if (pane && 'noteId' in pane) mergeDialog.show(pane.noteId);
+	}
+
 	async function saveStyle(style: ChatStyle): Promise<string | null> {
 		try {
 			notebook = await api.setStyle(slug, style);
@@ -243,6 +253,27 @@
 		} catch (e) {
 			return describe(e);
 		}
+	}
+
+	/**
+	 * Adds the pages found for a research question, then asks for a report that
+	 * answers that question. The dialog closes when the writing starts; the
+	 * draft pane carries the writing to its saved note.
+	 */
+	async function research(links: string[], question: string) {
+		const addedIds: string[] = [];
+		for (const link of links) {
+			const problem = await additions.url(link);
+			if (problem) throw new Error(problem);
+			for (const id of additions.fresh) addedIds.push(id);
+		}
+		const instructions = [
+			`Research question: ${question}`,
+			'',
+			'Write a report answering the research question using only the sources selected for this task.',
+			'Compare what the sources agree on and where they disagree, name what remains unclear, and cite every statement.'
+		].join('\n');
+		await reports.write('custom', question, instructions, addedIds);
 	}
 
 	async function exclude(changed: Source[], excluded: boolean) {
@@ -324,7 +355,7 @@
 	{/if}
 {/snippet}
 
-<svelte:head><title>{notebook ? `${notebook.title} · Bowerbird` : 'Bowerbird'}</title></svelte:head>
+<svelte:head><title>{notebook ? `${notebook.title} · Barrel` : 'Barrel'}</title></svelte:head>
 
 
 <svelte:window onkeydown={shortcut} />
@@ -385,7 +416,7 @@
 					<p>Add a PDF, a link, or pasted text to start. You can also drop files anywhere on this page.</p>
 					<button class="primary" bind:this={startButton} onclick={() => addDialog.show()}>Add sources</button>
 				</div>
-			{:else if talk.turns.length === 0 && !talk.live}
+			{:else if talk.turns.length === 0 && talk.live.length === 0}
 				<Guide
 					state={guide}
 					writing={guideWriting}
@@ -401,7 +432,7 @@
 					{slug}
 					{turn}
 					number={i + 1}
-					fill={talk.askedHere && !talk.live && i === talk.turns.length - 1}
+					fill={talk.askedHere && talk.live.length === 0 && i === talk.turns.length - 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
 					onopen={sheet.openCitations}
@@ -409,7 +440,7 @@
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
 			{/each}
-			{#if talk.turns.length && !talk.live}
+			{#if talk.turns.length && talk.live.length === 0}
 				<p class="chat-tools">
 					<button class="action quiet" onclick={talk.startNew}>New conversation</button>
 					<button
@@ -421,24 +452,25 @@
 					<button class="action quiet" onclick={talk.remove}>Delete this conversation</button>
 				</p>
 			{/if}
-			{#if talk.live}
+			{#each talk.live as request, i (request.id)}
 				<TurnView
 					{slug}
-					turn={talk.live}
-					number={talk.turns.length + 1}
+					turn={request.turn}
+					number={talk.turns.length + i + 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
 					live
-					fill
-					error={talk.liveError}
-					stopped={talk.liveStopped}
-					reading={talk.reading}
-					thinking={talk.thinking}
-					since={talk.liveSince}
+					fill={i === talk.live.length - 1}
+					error={request.error}
+					stopped={request.stopped}
+					reading={request.reading}
+					thinking={request.thinking}
+					since={request.since}
 					onopen={sheet.openCitations}
-					onretry={talk.retry}
+					onretry={() => talk.retry(request)}
+					onstop={() => talk.stop(request)}
 				/>
-			{/if}
+			{/each}
 			{#if notebook.sources.length > 0}
 				<div class="composer-dock">
 					<!-- Beside the composer, where the eye is on every screen size. -->
@@ -446,11 +478,11 @@
 					<Composer
 						bind:this={composer}
 						sourceCount={included}
-						busy={talk.busy}
+						busy={talk.live.length > 0}
 						{profiles}
 						bind:selectedProfile
 						onask={talk.ask}
-						onstop={talk.stop}
+						onstop={() => talk.stop()}
 					/>
 				</div>
 			{/if}
@@ -483,7 +515,7 @@
 			onopen={sheet.openFromSheet}
 		/>
 	{:else if sheet.pane && 'noteId' in sheet.pane}
-		{#key sheet.pane.noteId}
+		{#key `${sheet.pane.noteId}:${noteVersion}`}
 			<NotePane
 				{slug}
 				id={sheet.pane.noteId}
@@ -502,6 +534,7 @@
 					updateNotebook(next);
 					notices.say(next.already?.length ? `Already a source, as ${next.already[0]}.` : 'Added the note as a source.');
 				}}
+				onmerge={openMerge}
 			/>
 		{/key}
 	{:else if sheet.pane && 'studyId' in sheet.pane}
@@ -559,6 +592,7 @@
 	onurl={additions.url}
 	ontext={additions.text}
 	onfind={(question) => api.research(slug, question).catch((e) => describe(e))}
+onresearch={research}
 />
 <StudyDialog
 	bind:this={studyDialog}
@@ -567,6 +601,15 @@
 <StyleDialog bind:this={styleDialog} {profiles} {defaultModel} onsave={saveStyle} />
 <ReportDialog bind:this={reportDialog} oncreate={reports.write} />
 <TableDialog bind:this={tableDialog} oncreate={(collect, topic) => studio.create('table', 1, 'medium', topic, collect)} />
+<MergeNotesDialog
+	bind:this={mergeDialog}
+	{slug}
+	{notes}
+	onmerged={() => {
+		noteVersion += 1;
+		refreshNotes();
+	}}
+/>
 
 <style>
 	/* A centered spread: sources | text | margin. The margin column stays

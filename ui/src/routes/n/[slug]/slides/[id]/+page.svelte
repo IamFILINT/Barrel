@@ -64,7 +64,7 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<svelte:head><title>{deck ? `${deck.title} · Bowerbird` : 'Bowerbird'}</title></svelte:head>
+<svelte:head><title>{deck ? `${deck.title} · Barrel` : 'Barrel'}</title></svelte:head>
 
 {#snippet face(s: (typeof slides)[number], number: number)}
 	<div class="slide" class:opening={number === 1}>

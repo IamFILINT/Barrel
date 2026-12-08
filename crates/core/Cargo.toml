@@ -12,7 +12,7 @@ encoding_rs = "0.8"
 # ort versions can't link into one binary.
 fastembed = { version = "=7.1.1", default-features = false, features = ["ort-download-binaries-rustls-tls"] }
 futures = "0.3"
-genai = "=0.7.5"
+genai = "=0.7.7"
 oar-ocr = { version = "0.10", default-features = false, features = ["simd"] }
 # The PDFium build that scripts/fetch-pdfium.sh and scripts/windows.sh download.
 pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_7881", "thread_safe"] }
@@ -27,7 +27,10 @@ thiserror = "2"
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "fs", "time", "io-util", "net"] }
 toml = "0.9"
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+keyring-core = "1"
+android-native-keyring-store = { version = "2", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]
 webpki-root-certs = "1"
+ndk-context = "0.1"
 

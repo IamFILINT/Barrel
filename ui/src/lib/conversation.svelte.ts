@@ -21,6 +21,30 @@ type QuestionBox = { restore: (question: string) => void; forget: (question: str
 
 export const scroller = () => document.scrollingElement ?? document.documentElement;
 
+/** A new conversation id the server will use. Ids are URL-safe and sorted by age. */
+function newChatId(): string {
+	const random =
+		globalThis.crypto?.randomUUID?.().replaceAll('-', '') ??
+		Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+	return `${Date.now().toString(36)}-${random.slice(0, 16)}`;
+}
+
+/** One question in flight. Its stream, state, and partial answer are its own. */
+export type LiveRequest = {
+	id: string;
+	turn: Turn;
+	question: string;
+	deep: boolean;
+	error: string | null;
+	stopped: boolean;
+	reading: Reading | null;
+	thinking: string;
+	since: number;
+	controller: AbortController;
+};
+
+let nextRequest = 0;
+
 /** Brings a new question to the top of the screen, so its answer is read
  * from its first line as it arrives, not chased from the bottom. */
 async function revealQuestion() {
@@ -34,20 +58,15 @@ export class Conversation {
 	/** The conversation on the page; null until its first question is asked. */
 	chat = $state<string | null>(null);
 
-	live = $state<Turn | null>(null);
-	liveError = $state<string | null>(null);
-	liveStopped = $state(false);
-	reading = $state<Reading | null>(null);
-	thinking = $state('');
-	liveSince = $state(0);
-	readonly busy = $derived(this.live !== null && this.liveError === null && !this.liveStopped);
+	/** Every question still in flight, in submission order. */
+	live = $state<LiveRequest[]>([]);
+	readonly busy = $derived(this.live.some((r) => !r.error && !r.stopped));
 
 	/** Notes made from answers, by the answer's time, so the answer can open its note. */
 	savedNotes = $state(new Map<number, string>());
 	/** A question was asked on this page, so the newest turn keeps a screen's height. */
 	askedHere = $state(false);
 
-	#controller: AbortController | null = null;
 	#slug: () => string;
 	#notices: Notices;
 	#box: () => QuestionBox | undefined;
@@ -76,55 +95,66 @@ export class Conversation {
 	}
 
 	ask = async (question: string, deep: boolean) => {
-		this.#controller?.abort();
-		this.#controller = new AbortController();
-		const signal = this.#controller.signal;
-		this.live = {
-			ts: 0,
+		// A conversation id is fixed before the first request, so questions
+		// submitted while it is still answering land in the same conversation.
+		if (!this.chat) this.chat = newChatId();
+		const chat = this.chat;
+		const controller = new AbortController();
+		const request: LiveRequest = {
+			id: `ask-${Date.now().toString(36)}-${nextRequest++}`,
+			turn: {
+				ts: 0,
+				question,
+				model: '',
+				pieces: [],
+				citations: [],
+				timings: { request_ms: 0, first_token_ms: null, total_ms: 0 },
+				deep
+			},
 			question,
-			model: '',
-			pieces: [],
-			citations: [],
-			timings: { request_ms: 0, first_token_ms: null, total_ms: 0 },
-			deep
+			deep,
+			error: null,
+			stopped: false,
+			reading: null,
+			thinking: '',
+			since: Date.now(),
+			controller
 		};
-		this.liveError = null;
-		this.liveStopped = false;
-		this.reading = null;
-		this.thinking = '';
-		this.liveSince = Date.now();
+		// `this.live` holds a proxy of the object, so mutate and compare that.
+		this.live.push(request);
+		const live = this.live[this.live.length - 1];
+		const stillLive = () => this.live.some((r) => r.id === live.id);
 		this.#notices.announcement = '';
 		this.askedHere = true;
 		revealQuestion();
-		const turn = this.live;
 		const fail = (message: string) => {
-			this.liveError = message;
-			this.#box()?.restore(question);
+			live.error = message;
+			if (stillLive()) this.#box()?.restore(question);
 		};
 		try {
 			await ask(
 				this.#slug(),
-				this.chat,
+				chat,
 				question,
 				deep,
 				{
 					passages: (r) => {
-						this.reading = r;
-						this.chat = r.chat;
+						live.reading = r;
+						if (stillLive()) this.chat = r.chat;
 					},
-					thinking: (text) => (this.thinking += text),
+					thinking: (text) => (live.thinking += text),
 					text: (text) => {
-						const last = turn.pieces.at(-1);
+						const last = live.turn.pieces.at(-1);
 						if (last && 'text' in last) last.text += text;
-						else turn.pieces.push({ text });
+						else live.turn.pieces.push({ text });
 					},
 					cite: (citation) => {
-						turn.citations.push(citation);
-						turn.pieces.push({ cite: turn.citations.length - 1 });
+						live.turn.citations.push(citation);
+						live.turn.pieces.push({ cite: live.turn.citations.length - 1 });
 					},
 					done: (saved) => {
+						this.live = this.live.filter((r) => r.id !== live.id);
 						this.turns.push(saved);
-						this.live = null;
 						if (page.url.searchParams.get('c') !== this.chat) {
 							replaceState(`${page.url.pathname}?c=${encodeURIComponent(this.chat ?? '')}`, page.state);
 						}
@@ -134,33 +164,39 @@ export class Conversation {
 					},
 					error: fail
 				},
-				signal,
+				controller.signal,
 				this.#choice()
 			);
-			if (this.live === turn && !this.liveError && !this.liveStopped) fail('The answer broke off before it finished.');
+			if (stillLive() && !live.error && !live.stopped) {
+				fail('The answer broke off before it finished.');
+			}
 		} catch (e) {
-			if (!signal.aborted) fail(describe(e));
+			if (!controller.signal.aborted) fail(describe(e));
 		}
 	};
 
-	retry = () => {
-		if (!this.live) return;
-		this.#box()?.forget(this.live.question);
-		this.ask(this.live.question, this.live.deep);
+	retry = (request: LiveRequest) => {
+		this.#box()?.forget(request.question);
+		this.live = this.live.filter((r) => r.id !== request.id);
+		this.ask(request.question, request.deep);
 	};
 
-	stop = () => {
-		this.#controller?.abort();
-		this.liveStopped = true;
+	/** Stops one request, or every request still writing when none is named. */
+	stop = (request?: LiveRequest) => {
+		for (const r of request ? [request] : this.live) {
+			if (r.error || r.stopped) continue;
+			r.stopped = true;
+			r.controller.abort();
+		}
 	};
 
 	open = async (id: string) => {
-		if (this.busy) this.stop();
+		if (this.live.length) this.stop();
+		this.live = [];
 		this.askedHere = false;
 		try {
 			this.turns = await api.turns(this.#slug(), id);
 			this.chat = id;
-			this.live = null;
 			replaceState(`${page.url.pathname}?c=${encodeURIComponent(id)}`, page.state);
 			await tick();
 			scroller().scrollTop = 0;
@@ -170,11 +206,11 @@ export class Conversation {
 	};
 
 	startNew = async () => {
-		if (this.busy) this.stop();
+		if (this.live.length) this.stop();
+		this.live = [];
 		this.askedHere = false;
 		this.chat = null;
 		this.turns = [];
-		this.live = null;
 		replaceState(page.url.pathname, page.state);
 		scroller().scrollTop = 0;
 		this.#box()?.focus();

@@ -11,6 +11,8 @@ use crate::ocr::OcrScript;
 use crate::search::SearchSettings;
 use crate::{Error, Result};
 
+use crate::secrets::{self, SecretStoreArc};
+
 /// Overrides where settings live, e.g. for tests.
 pub const CONFIG_ENV: &str = "BOWERBIRD_CONFIG";
 
@@ -56,7 +58,7 @@ pub struct ModelProfile {
     pub thinking: Thinking,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
     /// Model for answers. Unset means `ask::DEFAULT_MODEL`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -77,8 +79,11 @@ pub struct Settings {
     pub ocr_script: OcrScript,
     /// API keys by the environment variable each provider reads, e.g.
     /// `DEEPSEEK_API_KEY`, so saved keys and environment keys line up.
-    #[serde(default)]
+    /// Not serialized; keys are kept in the secure store instead.
+    #[serde(default, skip_serializing)]
     pub keys: BTreeMap<String, String>,
+    #[serde(skip)]
+    pub secret_store: SecretStoreArc,
     /// How web searches for new sources run.
     #[serde(default)]
     pub search: SearchSettings,
@@ -87,6 +92,22 @@ pub struct Settings {
     /// device.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_server: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            chat_model: None,
+            helper_model: None,
+            thinking: Thinking::default(),
+            profiles: Vec::new(),
+            ocr_script: OcrScript::default(),
+            keys: BTreeMap::new(),
+            secret_store: SecretStoreArc(secrets::default_store()),
+            search: SearchSettings::default(),
+            model_server: None,
+        }
+    }
 }
 
 /// `$BOWERBIRD_CONFIG`, else `bowerbird/settings.toml` in the user's config folder.
@@ -147,11 +168,26 @@ impl Settings {
 
     /// A missing file means default settings.
     pub fn load_from(path: &Path) -> Result<Settings> {
-        match std::fs::read_to_string(path) {
-            Ok(raw) => toml::from_str(&raw).map_err(|e| Error::Toml(e.to_string())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
-            Err(e) => Err(e.into()),
+        let mut settings = match std::fs::read_to_string(path) {
+            Ok(raw) => toml::from_str(&raw).map_err(|e| Error::Toml(e.to_string()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+            Err(e) => return Err(e.into()),
+        };
+        settings.secret_store = SecretStoreArc(secrets::store_for(path));
+        let store = settings.secret_store.clone();
+        let legacy = std::mem::take(&mut settings.keys);
+        let mut envs: Vec<&str> = providers().into_iter().map(|(_, e)| e).collect();
+        envs.extend(crate::search::KEYS.into_iter().map(|(_, e)| e));
+        // Stored secrets win; a secret still only in a legacy settings file
+        // is moved into the store and not written back into the file.
+        for env in envs {
+            if let Some(value) = store.get(env)? {
+                settings.keys.insert(env.to_string(), value);
+            } else if let Some(value) = legacy.get(env) {
+                settings.set_key(env, value)?;
+            }
         }
+        Ok(settings)
     }
 
     pub fn save(&self) -> Result<()> {
@@ -191,6 +227,20 @@ impl Settings {
         )
     }
 
+    /// Saves a key in the secure store and keeps it in the in-memory map.
+    pub fn set_key(&mut self, env_name: &str, value: &str) -> Result<()> {
+        self.secret_store.set(env_name, value)?;
+        self.keys.insert(env_name.to_string(), value.to_string());
+        Ok(())
+    }
+
+    /// Removes a key from the secure store and the in-memory map.
+    pub fn remove_key(&mut self, env_name: &str) -> Result<()> {
+        self.secret_store.remove(env_name)?;
+        self.keys.remove(env_name);
+        Ok(())
+    }
+
     /// The saved key for a provider, else its environment variable.
     /// OpenRouter also falls back to the common `OPENROUTER_API_KEY` name.
     pub fn key(&self, env_name: &str) -> Option<String> {
@@ -211,6 +261,7 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::secrets::{FileStore, MemoryStore, SecretStore};
 
     #[test]
     fn saved_settings_load_back_and_stay_private() {
@@ -220,11 +271,14 @@ mod tests {
         let settings = Settings {
             chat_model: Some("claude-sonnet-5-5".into()),
             thinking: Thinking::Low,
-            keys: BTreeMap::from([("ANTHROPIC_API_KEY".into(), "sk-test".into())]),
             ..Default::default()
         };
         settings.save_to(&path).unwrap();
-        assert_eq!(Settings::load_from(&path).unwrap(), settings);
+        let loaded = Settings::load_from(&path).unwrap();
+        assert_eq!(loaded.chat_model, settings.chat_model);
+        assert_eq!(loaded.thinking, settings.thinking);
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(!raw.contains("sk-test"));
         let default_path = path.with_file_name("default.toml");
         Settings::default().save_to(&default_path).unwrap();
         assert!(
@@ -243,14 +297,45 @@ mod tests {
     }
 
     #[test]
+    fn legacy_keys_move_into_the_private_store() {
+        let dir = std::env::temp_dir().join(format!(
+            "bowerbird-settings-migration-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.toml");
+        std::fs::write(&path, "[keys]\nANTHROPIC_API_KEY = \"legacy-secret\"\n").unwrap();
+        let settings = Settings::load_from(&path).unwrap();
+        assert_eq!(
+            settings.key("ANTHROPIC_API_KEY").as_deref(),
+            Some("legacy-secret")
+        );
+        let store = FileStore::new(dir.join("secrets.toml"));
+        assert_eq!(
+            store.get("ANTHROPIC_API_KEY").unwrap().as_deref(),
+            Some("legacy-secret")
+        );
+        settings.save_to(&path).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("legacy-secret"));
+        assert!(!saved.contains("ANTHROPIC_API_KEY"));
+        let reloaded = Settings::load_from(&path).unwrap();
+        assert_eq!(
+            reloaded.key("ANTHROPIC_API_KEY").as_deref(),
+            Some("legacy-secret")
+        );
+    }
+
+    #[test]
     fn saved_keys_win_over_the_environment_and_blank_keys_count_as_missing() {
-        let mut settings = Settings::default();
-        settings
-            .keys
-            .insert("BOWERBIRD_TEST_KEY_A".into(), "saved".into());
-        settings
-            .keys
-            .insert("BOWERBIRD_TEST_KEY_B".into(), "  ".into());
+        let store = MemoryStore::new();
+        let mut settings = Settings {
+            secret_store: SecretStoreArc(std::sync::Arc::new(store)),
+            ..Default::default()
+        };
+        settings.set_key("BOWERBIRD_TEST_KEY_A", "saved").unwrap();
+        settings.set_key("BOWERBIRD_TEST_KEY_B", "  ").unwrap();
         assert_eq!(
             settings.key("BOWERBIRD_TEST_KEY_A").as_deref(),
             Some("saved")

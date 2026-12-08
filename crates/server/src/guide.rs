@@ -81,7 +81,7 @@ pub(crate) async fn write_guide(
 
 async fn guide_job(state: AppState, slug: String) -> ApiResult<Json<GuideState>> {
     let started = Instant::now();
-    let (nb, ctx, prompt) = prepare(&state, &slug, "", ask::GUIDE_REQUEST.into()).await?;
+    let (nb, ctx, prompt) = prepare(&state, &slug, "", None, ask::GUIDE_REQUEST.into()).await?;
     let (model, thinking) = state.settings().for_notebook(&nb.chat);
     let client = ask::client_with_thinking(state.settings.clone(), thinking)?;
     let answer = ask::answer(
