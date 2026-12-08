@@ -8,3 +8,7 @@ crates/desktop/gen/schemas/
 ui/test-results/
 ui/playwright-report/
 dist/
+barrel-release.jks
+barrel-keystore-base64.txt
+*.jks
+crates/desktop/gen/android/keystore.properties
