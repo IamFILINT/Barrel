@@ -308,9 +308,10 @@ pub async fn list_models(
                     })
                     .unwrap_or_else(|| "Your own server".into());
                 let auth = if builtin {
-                    AuthData::from_single(custom_key.unwrap_or_else(|| {
-                        crate::settings::BUILTIN_ENDPOINT_KEY.to_string()
-                    }))
+                    AuthData::from_single(
+                        custom_key
+                            .unwrap_or_else(|| crate::settings::BUILTIN_ENDPOINT_KEY.to_string()),
+                    )
                 } else {
                     custom_key
                         .map(AuthData::from_single)
@@ -985,8 +986,11 @@ mod tests {
         let (address, request) = custom_server_recording(reply).await;
         let settings = Arc::new(RwLock::new(Settings {
             model_server: Some(address.clone()),
-            keys: [(crate::settings::MODEL_SERVER_KEY_ENV.to_string(), "server-secret".to_string())]
-                .into(),
+            keys: [(
+                crate::settings::MODEL_SERVER_KEY_ENV.to_string(),
+                "server-secret".to_string(),
+            )]
+            .into(),
             ..Default::default()
         }));
         let client = client(settings).unwrap();
