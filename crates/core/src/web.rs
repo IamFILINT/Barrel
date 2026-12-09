@@ -522,4 +522,57 @@ mod tests {
         let within = body(reqwest::get(&url).await.unwrap(), 8192).await.unwrap();
         assert_eq!(within.map(|b| b.len()), Some(5000));
     }
+
+    #[test]
+    fn is_public_rejects_private_ranges() {
+        use std::net::IpAddr;
+        // loopback
+        assert!(!is_public("127.0.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("::1".parse::<IpAddr>().unwrap()));
+        // private
+        assert!(!is_public("10.0.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("192.168.1.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("172.16.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("172.31.255.255".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("fd00::1".parse::<IpAddr>().unwrap()));
+        // link-local
+        assert!(!is_public("169.254.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("fe80::1".parse::<IpAddr>().unwrap()));
+        // carrier-grade NAT
+        assert!(!is_public("100.64.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("100.127.255.255".parse::<IpAddr>().unwrap()));
+        // benchmarking
+        assert!(!is_public("198.18.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("198.19.255.255".parse::<IpAddr>().unwrap()));
+        // multicast
+        assert!(!is_public("224.0.0.1".parse::<IpAddr>().unwrap()));
+        assert!(!is_public("ff02::1".parse::<IpAddr>().unwrap()));
+    }
+
+    #[test]
+    fn is_public_accepts_public_addresses() {
+        use std::net::IpAddr;
+        assert!(is_public("1.1.1.1".parse::<IpAddr>().unwrap()));
+        assert!(is_public("8.8.8.8".parse::<IpAddr>().unwrap()));
+        assert!(is_public("2606:4700:4700::1111".parse::<IpAddr>().unwrap()));
+        // edge: 100.0.0.0/8 is not all CGNAT
+        assert!(is_public("100.0.0.1".parse::<IpAddr>().unwrap()));
+    }
+
+    #[test]
+    fn host_allowed_blocks_private_redirect_targets() {
+        // numeric private IP target
+        assert!(!host_allowed("http://10.0.0.1/secret", Reach::Public));
+        assert!(!host_allowed("http://192.168.1.5/secret", Reach::Public));
+        // numeric private IP with port
+        assert!(!host_allowed("http://10.0.0.1:8080/secret", Reach::Public));
+        // hostname allowed (DNS resolves later)
+        assert!(host_allowed("http://example.com/secret", Reach::Public));
+    }
+
+    #[test]
+    fn host_allowed_allows_public_numeric() {
+        assert!(host_allowed("http://1.1.1.1/secret", Reach::Public));
+        assert!(host_allowed("http://8.8.8.8:443/secret", Reach::Public));
+    }
 }

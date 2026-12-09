@@ -69,16 +69,9 @@ async fn main() -> std::io::Result<()> {
     }
     // A chosen token is a password, and logs get collected and shared, so
     // only a token made for this start is printed.
-    if chosen.is_some() {
-        println!(
-            "Bowerbird is running at http://{}/. Sign in with {TOKEN_ENV}.",
-            args.addr
-        );
-    } else {
-        println!(
-            "Bowerbird is running at http://{}/#token={token}",
-            args.addr
-        );
-    }
+    println!(
+        "{}",
+        bowerbird_server::startup_message(args.addr, &token, chosen.is_some())
+    );
     axum::serve(listener, app).await
 }

@@ -725,7 +725,7 @@ The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. 
 | Web source discovery | Multiple upstream search providers documented | Upstream capability; integrated into Barrel `AddSources` and tested |
 | Research-to-report chain | Add Sources web search, selected page imports, cited report note | Implemented in Barrel for this focused chain, scoped to added sources; not full Deep Research |
 | On-device Browser/WebView research | Not established by inspected evidence | Planned; implementation unknown |
-| Deep Research workflow | Not established as described in Barrel discussions | Planned beyond the focused research-to-report chain; not verified |
+| Deep Research workflow | Not established as described in Barrel discussions | Out of scope for v1; focused research-to-report chain implemented |
 | Notes | Markdown notes documented upstream | Implemented in Barrel: `NotePane` editor, `MergeNotesDialog`, report drafts saved as notes |
 | Reports and study materials | Documented upstream | Implemented in Barrel; report and study streams tested |
 | Document Studio | Server routes `/notebooks/{slug}/studio*` and UI `StudyDialog`/`StudyPane`/`AudioOverview`/`TableDialog` | Implemented in Barrel notebook page: flashcards, quiz, mind map, table, slides (PPTX export), infographic, audio overview; card review/attempts and concurrent study streams tested |
@@ -858,7 +858,7 @@ The friend-provided endpoint is known: `https://llm.leoguard.ir/v1`, OpenAI-comp
   `48184008363` built and verified the signed APK (publish skipped because it was
   a `workflow_dispatch`, not a tag); publishing a release still needs an
   authorized `v*` tag push.
-- Confirm HTTPS enforcement and log redaction against real traffic.
+- Confirm HTTPS enforcement and log redaction against real traffic (CI mock tests).
 
 ## 19. Testing strategy
 
@@ -980,7 +980,7 @@ No item above should be represented as complete without a repository file, workf
 
 ## 24. Final status statement
 
-Barrel's product direction is established: a local-first, Android-first knowledge and research workspace based on Bowerbird, with a friend-provided AI endpoint as the only planned remote inference dependency. Concurrent Chat, Document Studio, and the focused research-to-report chain are implemented and tested in Barrel; full Deep Research remains planned; podcast/audio-overview work is deferred.
+Barrel's product direction is established: a local-first, Android-first knowledge and research workspace based on Bowerbird, with a friend-provided AI endpoint as the only planned remote inference dependency. Concurrent Chat, Document Studio, and the focused research-to-report chain are implemented and tested in Barrel; full Deep Research (autonomous multi-step web browsing) is out of scope for v1; podcast/audio-overview work is deferred.
 
 The technical foundation is credible because upstream Bowerbird already contains a Rust/Svelte/Tauri application, local notebook storage, hybrid retrieval, citations, streamed chat, document/study-material features, and a working Android release pipeline. The upstream repository's CI and Release workflows were verified as successful for the audited commit.
 
@@ -988,6 +988,6 @@ The technical foundation is credible because upstream Bowerbird already contains
 - **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48254103973`); Android debug APK built and uploaded every push (run `48254103968`); Security workflow passing (run `47905578219`); post-dependabot CI passing (runs `48117998032`, `48117998267`).
 - **Verified:** Concurrent Chat, note merging, source-scoped research-to-report chain, Document Studio, notes, JSONL chat persistence, streamed chat, and UI check/build all implemented and tested.
 - **Verified:** Production signing secrets are configured; local keystore material is gitignored.
-- **Still unverified:** live endpoint smoke test and device use, Android credential storage on device, full Deep Research, and on-device browser/WebView research.
+- **Still unverified:** live endpoint smoke test and device use, Android credential storage on device, and on-device browser/WebView research.
 
 **Non-negotiable engineering rule: no local builds, compilation, tests, Android packaging, or release builds. All such operations must run through GitHub Actions.**

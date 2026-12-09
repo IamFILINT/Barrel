@@ -608,3 +608,22 @@ async fn settings_take_a_search_backend_and_search_keys() {
     assert_eq!(tavily["saved"], true);
     assert!(!saved.contains("tvly-secret"));
 }
+
+#[test]
+fn a_chosen_token_is_never_printed_to_the_console() {
+    // A chosen token is a password shared in logs, so the line only names the
+    // variable; the token itself never reaches the screen.
+    let chosen = "a-fixed-token-that-is-long";
+    let line = startup_message("127.0.0.1:7477".parse().unwrap(), chosen, true);
+    assert!(!line.contains(chosen), "{line}");
+    assert!(line.contains("BOWERBIRD_TOKEN"), "{line}");
+}
+
+#[test]
+fn a_fresh_token_is_printed_for_the_one_person_on_the_machine() {
+    // A token made for this start is not a shared password, so it is printed
+    // in the URL so the operator can sign in without an environment variable.
+    let fresh = new_token();
+    let line = startup_message("127.0.0.1:7477".parse().unwrap(), &fresh, false);
+    assert!(line.contains(&fresh), "{line}");
+}

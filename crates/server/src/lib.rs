@@ -240,6 +240,18 @@ pub fn router(config: Config) -> Router {
     }
 }
 
+/// The startup line printed to the console. A token the operator chose is a
+/// password, and logs get collected and shared, so the line names the variable
+/// instead of printing it; only a fresh token made for this start is printed,
+/// for the one person the machine belongs to.
+pub fn startup_message(addr: std::net::SocketAddr, token: &str, chosen: bool) -> String {
+    if chosen {
+        format!("Bowerbird is running at http://{addr}/. Sign in with BOWERBIRD_TOKEN.")
+    } else {
+        format!("Bowerbird is running at http://{addr}/#token={token}")
+    }
+}
+
 /// 256 bits for the bearer token. `RandomState` keys come from the OS random
 /// source, so keyed hashes of a counter are unpredictable from outside the
 /// process; good enough for a local token, not for long-lived secrets.
