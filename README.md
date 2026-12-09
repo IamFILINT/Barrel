@@ -13,7 +13,8 @@ implemented and tested. The Add Sources dialog chains a web search, selected
 source imports, and a cited report scoped to those sources into one
 research-to-document flow. The
 endpoint adapter is implemented with a built-in endpoint and shared key; full
-Deep Research is planned; on-device browser/WebView research is unverified. See
+Deep Research is out of scope for v1; on-device browser/WebView research is
+unverified. See
 [`docs/BARREL_PROJECT_SPECIFICATION.md`](docs/BARREL_PROJECT_SPECIFICATION.md).
 
 The remainder of this file is the inherited upstream Bowerbird documentation.

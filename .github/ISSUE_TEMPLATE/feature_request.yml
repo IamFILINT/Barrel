@@ -1,12 +1,12 @@
 name: Feature request
-description: Something Bowerbird should do.
+description: Something Barrel should do.
 labels: [enhancement]
 body:
   - type: textarea
     id: need
     attributes:
       label: What you're trying to do
-      description: The task, and where Bowerbird gets in the way today.
+      description: The task, and where Barrel gets in the way today.
     validations:
       required: true
   - type: textarea
