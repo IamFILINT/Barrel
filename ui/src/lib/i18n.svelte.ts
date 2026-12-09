@@ -216,6 +216,13 @@ export const dict: Dict = {
 
 	// Settings page
 	'settings.title': { en: 'Settings', fa: 'تنظیمات' },
+	'settings.filter': { en: 'Search settings', fa: 'جستجوی تنظیمات' },
+	'settings.no_match': { en: 'No matching categories', fa: 'دسته‌ای پیدا نشد' },
+	'settings.appearance': { en: 'Appearance', fa: 'ظاهر' },
+	'settings.language_hint': {
+		en: 'Barrel follows your system language until you choose one. Click to pick Auto, Persian, or English.',
+		fa: 'بَرِل تا زمانی که شما انتخاب کنید زبان سیستم شما را دنبال می‌کند. برای انتخاب خودکار، فارسی یا انگلیسی کلیک کنید.'
+	},
 	'settings.model': { en: 'Model', fa: 'مدل' },
 	'settings.model_hint': {
 		en: 'Barrel answers through its own built-in model. There is no model, provider, or API key to configure.',

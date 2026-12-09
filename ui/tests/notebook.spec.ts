@@ -436,8 +436,10 @@ test('keeps the pictures of a web page and shows them beside their captions', as
 test('Settings shows the fixed built-in model and keyless search backends', async ({ page }) => {
 	await page.goto('/settings#token=e2e');
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await page.getByRole('button', { name: 'Model' }).click();
 	await expect(page.getByText('There is no model, provider, or API key to configure.')).toBeVisible();
 	await expect(page.getByLabel('Model for answers')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Web search' }).click();
 	await expect(page.getByText('Search with')).toBeVisible();
 	await expect(page.getByLabel('DuckDuckGo')).toBeVisible();
 	await expect(page.getByLabel('Brave')).toHaveCount(0);
