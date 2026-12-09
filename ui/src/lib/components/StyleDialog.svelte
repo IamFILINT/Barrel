@@ -2,6 +2,7 @@
 	import type { ChatStyle, Goal, Length, Thinking } from '#lib/api.ts';
 	import Choice from './Choice.svelte';
 	import Dialog from './Dialog.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		onsave
@@ -42,62 +43,59 @@
 	}
 </script>
 
-<Dialog bind:this={dialog} title="Answer style">
+<Dialog bind:this={dialog} title={t('style.title')}>
 	<form class="form" onsubmit={submit}>
-		<p class="hint">How answers in this notebook are written. Every style cites the sources.</p>
+		<p class="hint">{t('style.hint')}</p>
 		<Choice
-			legend="Style"
+			legend={t('style.legend')}
 			name="goal"
 			options={[
-				{ value: 'default', label: 'Default' },
-				{ value: 'tutor', label: 'Tutor' },
-				{ value: 'custom', label: 'Your own' }
+				{ value: 'default', label: t('style.default') },
+				{ value: 'tutor', label: t('style.tutor') },
+				{ value: 'custom', label: t('style.custom') }
 			]}
 			bind:value={goal}
 		/>
 		{#if goal === 'default'}
-			<p class="hint">Direct answers to the question asked.</p>
+			<p class="hint">{t('style.default_hint')}</p>
 		{:else if goal === 'tutor'}
-			<p class="hint">
-				Explains step by step, defines terms as they come up, and ends with a question that checks your understanding.
-				Good for studying.
-			</p>
+			<p class="hint">{t('style.tutor_hint')}</p>
 		{:else}
 			<div class="field">
-				<label for="custom-style">Describe how to answer</label>
+				<label for="custom-style">{t('style.custom_label')}</label>
 				<textarea
 					id="custom-style"
 					rows="5"
 					maxlength={CUSTOM_MAX}
 					bind:value={custom}
-					placeholder="For example: Answer as a history teacher preparing me for an exam. Give dates and name the people involved."
+					placeholder={t('style.custom_placeholder')}
 				></textarea>
-				<p class="hint">{custom.length.toLocaleString()} of {CUSTOM_MAX.toLocaleString()} characters</p>
+				<p class="hint">{custom.length.toLocaleString()} {t('style.char_of')} {CUSTOM_MAX.toLocaleString()} {t('style.characters')}</p>
 			</div>
 		{/if}
 		<Choice
-			legend="Length"
+			legend={t('style.length')}
 			name="length"
 			options={[
-				{ value: 'shorter', label: 'Shorter' },
-				{ value: 'default', label: 'Default' },
-				{ value: 'longer', label: 'Longer' }
+				{ value: 'shorter', label: t('style.shorter') },
+				{ value: 'default', label: t('style.default') },
+				{ value: 'longer', label: t('style.longer') }
 			]}
 			bind:value={length}
 		/>
 		<div class="field">
-			<label for="notebook-thinking">Thinking for this notebook</label>
+			<label for="notebook-thinking">{t('style.thinking')}</label>
 			<select id="notebook-thinking" bind:value={thinking}>
-				<option value="">Default from Settings</option>
-				<option value="default">Model default</option>
-				<option value="off">Off</option>
-				<option value="low">Low</option>
-				<option value="medium">Medium</option>
-				<option value="high">High</option>
+				<option value="">{t('style.thinking_default')}</option>
+				<option value="default">{t('style.thinking_model')}</option>
+				<option value="off">{t('style.thinking_off')}</option>
+				<option value="low">{t('style.thinking_low')}</option>
+				<option value="medium">{t('style.thinking_medium')}</option>
+				<option value="high">{t('style.thinking_high')}</option>
 			</select>
 		</div>
 		{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-		<button class="submit" disabled={saving || (goal === 'custom' && !custom.trim())}>{saving ? 'Saving…' : 'Save'}</button>
+		<button class="submit" disabled={saving || (goal === 'custom' && !custom.trim())}>{saving ? t('saving') : t('save')}</button>
 	</form>
 </Dialog>
 

@@ -8,6 +8,9 @@
 	} from '#lib/api.ts';
 	import Choice from '#lib/components/Choice.svelte';
 	import OcrScriptForm from '#lib/components/OcrScriptForm.svelte';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let settings = $state<Settings | null>(null);
 	let error = $state<string | null>(null);
@@ -27,11 +30,6 @@
 		}
 	});
 
-	const SEARCH_ABOUT: Record<SearchBackend, string> = {
-		duckduckgo: 'Needs no setup. DuckDuckGo sometimes refuses automated searches; Barrel says so when it does.',
-		searxng: 'A search engine you run yourself, free and private. Turn on JSON results in its settings.yml.'
-	};
-
 	async function saveSearch(event: SubmitEvent) {
 		event.preventDefault();
 		searchSaved = false;
@@ -47,56 +45,56 @@
 	}
 </script>
 
-<svelte:head><title>Settings · Barrel</title></svelte:head>
+<svelte:head><title>{t('settings.title')} · {t('app.name')}</title></svelte:head>
 
 <div class="page">
 	<nav>
-		<a href="/">Chat</a>
-		<a href="/library">Library</a>
+		<a href="/">{t('chat')}</a>
+		<a href="/library">{t('library')}</a>
+		<LanguageSwitch />
+		<ThemeSwitch />
 	</nav>
-	<h1>Settings</h1>
+	<h1>{t('settings.title')}</h1>
 
 	{#if error}
 		<p class="problem" role="alert">{error}</p>
 	{/if}
 	{#if settings}
 		<section aria-labelledby="model-heading">
-			<h2 id="model-heading">Model</h2>
-			<p class="hint">
-				Barrel answers through its own built-in model. There is no model, provider, or API key to configure.
-			</p>
+			<h2 id="model-heading">{t('settings.model')}</h2>
+			<p class="hint">{t('settings.model_hint')}</p>
 		</section>
 
 		<section aria-labelledby="ocr-heading">
-			<h2 id="ocr-heading">Scanned PDFs (OCR)</h2>
+			<h2 id="ocr-heading">{t('settings.ocr')}</h2>
 			<OcrScriptForm {settings} onsaved={(next) => (settings = next)} />
 		</section>
 
 		<section aria-labelledby="search-heading">
-			<h2 id="search-heading">Web search</h2>
-			<p class="hint">Used by Find sources on the web, in Add sources.</p>
+			<h2 id="search-heading">{t('settings.web_search')}</h2>
+			<p class="hint">{t('settings.search_hint')}</p>
 			<form class="model" onsubmit={saveSearch}>
 				<Choice
-					legend="Search with"
+					legend={t('settings.search_with')}
 					name="search-backend"
 					options={[
-						{ value: 'duckduckgo', label: 'DuckDuckGo' },
-						{ value: 'searxng', label: 'SearXNG' }
+						{ value: 'duckduckgo', label: t('settings.search_with.duckduckgo') },
+						{ value: 'searxng', label: t('settings.search_with.searxng') }
 					]}
 					bind:value={backend}
 				/>
-				<p class="hint">{SEARCH_ABOUT[backend]}</p>
+				<p class="hint">{t(`settings.search.${backend}`)}</p>
 				{#if backend === 'searxng'}
-					<label for="searxng-url">SearXNG address</label>
+					<label for="searxng-url">{t('settings.searxng_url')}</label>
 					<input id="searxng-url" type="url" bind:value={searxng} placeholder="http://localhost:8888" />
 				{/if}
-				<p><button class="primary">Save</button></p>
-				{#if searchSaved}<p class="hint" role="status">Saved.</p>{/if}
+				<p><button class="primary">{t('save')}</button></p>
+				{#if searchSaved}<p class="hint" role="status">{t('settings.search_saved')}</p>{/if}
 				{#if searchError}<p class="problem" role="alert">{searchError}</p>{/if}
 			</form>
 		</section>
 	{:else if !error}
-		<p class="hint">Loading settings…</p>
+		<p class="hint">{t('settings.loading')}</p>
 	{/if}
 </div>
 

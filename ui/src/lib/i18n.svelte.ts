@@ -162,6 +162,31 @@ export const dict: Dict = {
 
 	// Settings page
 	'settings.title': { en: 'Settings', fa: 'تنظیمات' },
+	'settings.model': { en: 'Model', fa: 'مدل' },
+	'settings.model_hint': {
+		en: 'Barrel answers through its own built-in model. There is no model, provider, or API key to configure.',
+		fa: 'بَرِل از مدل داخلی خودتان پاسخ می‌دهد. هیچ مدل، ارائه‌دهنده یا کلید API برای تنظیم وجود ندارد.'
+	},
+	'settings.ocr': { en: 'Scanned PDFs (OCR)', fa: 'پی‌دی‌اف‌های اسکن‌شده (OCR)' },
+	'settings.web_search': { en: 'Web search', fa: 'جستجوی وب' },
+	'settings.search_hint': {
+		en: 'Used by Find sources on the web, in Add sources.',
+		fa: 'در «یافتن منابع در وب»، در افزودن منابع استفاده می‌شود.'
+	},
+	'settings.search_with': { en: 'Search with', fa: 'جستجو با' },
+	'settings.search_with.duckduckgo': { en: 'DuckDuckGo', fa: 'داک‌داک‌گو' },
+	'settings.search_with.searxng': { en: 'SearXNG', fa: 'سراینگ' },
+	'settings.search.duckduckgo': {
+		en: 'Needs no setup. DuckDuckGo sometimes refuses automated searches; Barrel says so when it does.',
+		fa: 'بدون نیاز به تنظیم. داک‌داک‌گو گاهی جستجوهای خودکار را رد می‌کند؛ بَرِل در آن صورت اطلاع می‌دهد.'
+	},
+	'settings.search.searxng': {
+		en: 'A search engine you run yourself, free and private. Turn on JSON results in its settings.yml.',
+		fa: 'موتور جستجویی که خودتان میزبانی می‌کنید، رایگان و خصوصی. نتایج JSON را در settings.yml آن روشن کنید.'
+	},
+	'settings.searxng_url': { en: 'SearXNG address', fa: 'آدرس سراینگ' },
+	'settings.search_saved': { en: 'Saved.', fa: 'ذخیره شد.' },
+	'settings.loading': { en: 'Loading settings…', fa: 'در حال بارگذاری تنظیمات…' },
 	'settings.providers': { en: 'Model providers', fa: 'ارائه‌دهندگان مدل' },
 	'settings.provider.name': { en: 'Name', fa: 'نام' },
 	'settings.provider.url': { en: 'Base URL', fa: 'آدرس پایه' },
@@ -174,6 +199,40 @@ export const dict: Dict = {
 	'settings.open_folder': { en: 'Open folder', fa: 'باز کردن پوشه' },
 	'settings.about': { en: 'About', fa: 'درباره' },
 	'settings.version': { en: 'Version', fa: 'نسخه' },
+
+	// Answer style dialog
+	'style.title': { en: 'Answer style', fa: 'سبک پاسخ' },
+	'style.hint': {
+		en: 'How answers in this notebook are written. Every style cites the sources.',
+		fa: 'نحوه نوشتن پاسخ‌ها در این دفتر. هر سبک منابع را استناد می‌دهد.'
+	},
+	'style.legend': { en: 'Style', fa: 'سبک' },
+	'style.default': { en: 'Default', fa: 'پیش‌فرض' },
+	'style.tutor': { en: 'Tutor', fa: 'معلم' },
+	'style.custom': { en: 'Your own', fa: 'دلخواه' },
+	'style.default_hint': { en: 'Direct answers to the question asked.', fa: 'پاسخ مستقیم به سوال پرسیده‌شده.' },
+	'style.tutor_hint': {
+		en: 'Explains step by step, defines terms as they come up, and ends with a question that checks your understanding. Good for studying.',
+		fa: 'گام‌به‌گام توضیح می‌دهد، اصطلاحات را تعریف می‌کند و با سوالی که درک شما را می‌سنجد پایان می‌دهد. مناسب برای مطالعه.'
+	},
+	'style.custom_label': { en: 'Describe how to answer', fa: 'نحوه پاسخ‌دهی را شرح دهید' },
+	'style.custom_placeholder': {
+		en: 'For example: Answer as a history teacher preparing me for an exam. Give dates and name the people involved.',
+		fa: 'مثلاً: مانند معلم تاریخ که من را برای امتحان آماده می‌کند پاسخ دهید. تاریخ‌ها و نام افراد را ذکر کنید.'
+	},
+	'style.char_of': { en: 'of', fa: 'از' },
+	'style.characters': { en: 'characters', fa: 'نویسه' },
+	'style.length': { en: 'Length', fa: 'طول' },
+	'style.shorter': { en: 'Shorter', fa: 'کوتاه‌تر' },
+	'style.longer': { en: 'Longer', fa: 'بلندتر' },
+	'style.thinking': { en: 'Thinking for this notebook', fa: 'تفکر برای این دفتر' },
+	'style.thinking_default': { en: 'Default from Settings', fa: 'پیش‌فرض از تنظیمات' },
+	'style.thinking_model': { en: 'Model default', fa: 'پیش‌فرض مدل' },
+	'style.thinking_off': { en: 'Off', fa: 'خاموش' },
+	'style.thinking_low': { en: 'Low', fa: 'کم' },
+	'style.thinking_medium': { en: 'Medium', fa: 'متوسط' },
+	'style.thinking_high': { en: 'High', fa: 'زیاد' },
+	'saving': { en: 'Saving…', fa: 'در حال ذخیره…' },
 
 	// Notes / Study
 	'note.new': { en: 'New note', fa: 'یادداشت جدید' },
