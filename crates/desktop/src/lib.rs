@@ -81,7 +81,7 @@ pub fn run() {
             let window = {
                 let downloads = app.path().download_dir().ok();
                 window
-                    .title("Bowerbird")
+                    .title("Barrel")
                     .inner_size(1280.0, 860.0)
                     .min_inner_size(360.0, 560.0)
                     // The page takes dropped files itself, as it does in a browser.
@@ -100,7 +100,7 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Bowerbird couldn't start");
+        .expect("Barrel couldn't start");
 }
 
 /// Writes the UI the app carries into `dir`, replacing what an earlier
