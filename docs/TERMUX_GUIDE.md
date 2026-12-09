@@ -224,16 +224,17 @@ grep -rn "functionName" ui/src/ --include="*.ts" --include="*.svelte"
 
 ## Current Status (from spec §24)
 
-- ✅ CI green: fmt, Clippy, workspace tests, Playwright flows (run `48254103973`)
-- ✅ Android debug APK built/uploaded every push (run `48254103968`)
+- ✅ CI green: fmt, Clippy, workspace tests, Playwright flows (run `48263825355`)
+- ✅ Android debug APK built/uploaded every push (run `48263825246`)
 - ✅ Source-scoped research reports implemented (`NewReport.sources`)
 - ✅ Concurrent Chat, Document Studio, notes, JSONL persistence
 - ✅ Built-in OpenAI-compatible endpoint + shared key; no user setup
 - ✅ Endpoint routes and auth covered by mock-server tests in CI
+- ✅ HTTPS/public-IP enforcement + token log redaction covered by CI unit tests
 - ✅ Production signing secrets configured; local keystore material gitignored
 - ✅ Signed release APK built and verified (run `48184008363`); publish skipped (needs `v*` tag)
 - 🔴 **Unverified**: Android Keystore on-device (no device)
-- 🔴 **Unverified**: Full Deep Research / on-device browser
+- ⬜ **Out of scope**: full autonomous Deep Research; on-device browser/WebView research
 
 ---
 

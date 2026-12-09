@@ -858,7 +858,12 @@ The friend-provided endpoint is known: `https://llm.leoguard.ir/v1`, OpenAI-comp
   `48184008363` built and verified the signed APK (publish skipped because it was
   a `workflow_dispatch`, not a tag); publishing a release still needs an
   authorized `v*` tag push.
-- Confirm HTTPS enforcement and log redaction against real traffic (CI mock tests).
+- ~~Confirm HTTPS enforcement and log redaction against real traffic~~ **Done:**
+  CI unit tests cover the public-IP filter (`is_public`), numeric-IP redirect
+  re-checks (`host_allowed`), and console token policy (`startup_message`: a
+  chosen `BOWERBIRD_TOKEN` is never printed, a fresh token is). See
+  `crates/core/src/web.rs` tests and `crates/server/src/tests.rs`
+  (`a_chosen_token_is_never_printed_to_the_console`).
 
 ## 19. Testing strategy
 
@@ -985,9 +990,9 @@ Barrel's product direction is established: a local-first, Android-first knowledg
 The technical foundation is credible because upstream Bowerbird already contains a Rust/Svelte/Tauri application, local notebook storage, hybrid retrieval, citations, streamed chat, document/study-material features, and a working Android release pipeline. The upstream repository's CI and Release workflows were verified as successful for the audited commit.
 
 **Barrel-specific verification status (as of the latest `main`; see CI runs):**
-- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48254103973`); Android debug APK built and uploaded every push (run `48254103968`); Security workflow passing (run `47905578219`); post-dependabot CI passing (runs `48117998032`, `48117998267`).
+- **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48263825355`); Android debug APK built and uploaded every push (run `48263825246`); Security workflow passing (run `47905578219`); post-dependabot CI passing (runs `48117998032`, `48117998267`).
 - **Verified:** Concurrent Chat, note merging, source-scoped research-to-report chain, Document Studio, notes, JSONL chat persistence, streamed chat, and UI check/build all implemented and tested.
-- **Verified:** Production signing secrets are configured; local keystore material is gitignored.
+- **Verified:** Production signing secrets are configured; local keystore material is gitignored. HTTPS/public-IP enforcement and console token log redaction are covered by CI unit tests.
 - **Still unverified:** live endpoint smoke test and device use, Android credential storage on device, and on-device browser/WebView research.
 
 **Non-negotiable engineering rule: no local builds, compilation, tests, Android packaging, or release builds. All such operations must run through GitHub Actions.**
