@@ -65,6 +65,10 @@
 
 <style>
 	.answer {
+		padding: 1rem 1.15rem 1.15rem;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--raised);
 		font-size: var(--t-m);
 		line-height: 1.6;
 	}

@@ -187,6 +187,7 @@
 						{sources}
 						active={activeCitations}
 						onopen={(cited) => (activeCitations = cited)}
+						onsuggest={(text) => suggest(text)}
 					/>
 				{/each}
 				{#each talk.live as request, i (request.id)}
@@ -206,6 +207,7 @@
 						since={request.since}
 						onretry={() => talk.retry(request)}
 						onstop={() => talk.stop(request)}
+						onsuggest={(text) => suggest(text)}
 					/>
 				{/each}
 			</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Citation, Reading, Source, Turn } from '#lib/api.ts';
 	import { seconds } from '#lib/format.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import CitedText from './CitedText.svelte';
 	import FigureImage from './FigureImage.svelte';
 
@@ -21,7 +22,8 @@
 		onretry,
 		onstop,
 		onsave,
-		onopennote
+		onopennote,
+		onsuggest
 	}: {
 		slug: string;
 		turn: Turn;
@@ -51,6 +53,8 @@
 		onsave?: () => Promise<string | null>;
 		/** Opens the note this answer was saved to. */
 		onopennote?: () => void;
+		/** Fill composer with a follow-up prompt. */
+		onsuggest?: (text: string) => void;
 	} = $props();
 
 	let saved = $state(false);
@@ -205,6 +209,20 @@
 			{/if}
 		</p>
 		{#if saveError}<p class="meta problem" role="alert">{saveError}</p>{/if}
+		{#if onsuggest}
+			<nav class="followups" aria-label={t('chat.follow_up')}>
+				<span class="ask">{t('chat.follow_up')}</span>
+				<button class="chip" onclick={() => onsuggest(t('chat.follow_up.simpler_q', { question: turn.question }))}>
+					{t('chat.follow_up.simpler')}
+				</button>
+				<button class="chip" onclick={() => onsuggest(t('chat.follow_up.deeper_q', { question: turn.question }))}>
+					{t('chat.follow_up.deeper')}
+				</button>
+				<button class="chip" onclick={() => onsuggest(t('chat.follow_up.key_q', { question: turn.question }))}>
+					{t('chat.follow_up.key')}
+				</button>
+			</nav>
+		{/if}
 	{/if}
 </article>
 
@@ -376,6 +394,37 @@
 		}
 		.tail {
 			scroll-margin-bottom: calc(7rem + var(--strip, 0px));
+		}
+	}
+	.followups {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		align-items: center;
+		margin: 0.85rem 0 0;
+		font-size: var(--t-xs);
+	}
+	.ask {
+		color: var(--ink-2);
+		font-style: italic;
+	}
+	.chip {
+		padding: 0.3rem 0.6rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--raised);
+		color: var(--ink-2);
+		font-size: var(--t-xs);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.chip:hover {
+		border-color: var(--rubric);
+		color: var(--rubric);
+	}
+	@media (pointer: coarse) {
+		.chip {
+			padding: 0.5rem 0.7rem;
 		}
 	}
 </style>
