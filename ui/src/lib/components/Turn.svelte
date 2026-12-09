@@ -212,15 +212,21 @@
 		{#if onsuggest}
 			<nav class="followups" aria-label={t('chat.follow_up')}>
 				<span class="ask">{t('chat.follow_up')}</span>
-				<button class="chip" onclick={() => onsuggest(t('chat.follow_up.simpler_q', { question: turn.question }))}>
-					{t('chat.follow_up.simpler')}
-				</button>
-				<button class="chip" onclick={() => onsuggest(t('chat.follow_up.deeper_q', { question: turn.question }))}>
-					{t('chat.follow_up.deeper')}
-				</button>
-				<button class="chip" onclick={() => onsuggest(t('chat.follow_up.key_q', { question: turn.question }))}>
-					{t('chat.follow_up.key')}
-				</button>
+				{#if turn.follow_ups?.length}
+					{#each turn.follow_ups as next (next)}
+						<button class="chip" onclick={() => onsuggest(next)}>{next}</button>
+					{/each}
+				{:else}
+					<button class="chip" onclick={() => onsuggest(t('chat.follow_up.simpler_q', { question: turn.question }))}>
+						{t('chat.follow_up.simpler')}
+					</button>
+					<button class="chip" onclick={() => onsuggest(t('chat.follow_up.deeper_q', { question: turn.question }))}>
+						{t('chat.follow_up.deeper')}
+					</button>
+					<button class="chip" onclick={() => onsuggest(t('chat.follow_up.key_q', { question: turn.question }))}>
+						{t('chat.follow_up.key')}
+					</button>
+				{/if}
 			</nav>
 		{/if}
 	{/if}

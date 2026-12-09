@@ -82,6 +82,9 @@ const SEARCH_LANGUAGE_SYSTEM: &str = "You translate a question into the language
 const DEEP_SYSTEM: &str = "You pick which sections of the user's sources most likely answer a question.
 Reply with JSON only, in the form {\"sections\": [\"A§3\", \"B§12\"]}, listing at most 6 section ids from the outline, best first.";
 
+const FOLLOWUP_SYSTEM: &str = "You suggest what a reader might ask next, given a question and the answer just written.
+Write exactly three short, specific questions a curious reader would want to ask now, each on its own line starting with \"? \". No numbering, no citation markers. Write in the language of the answer.";
+
 /// The system prompt for answers in a notebook with this style.
 pub fn system_prompt(style: &ChatStyle) -> String {
     let length = length_line(style);
@@ -172,6 +175,9 @@ pub struct Answer {
     /// Answered with Deep search.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deep: bool,
+    /// Questions a reader could ask next, written from the answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub follow_ups: Vec<String>,
 }
 
 /// Settings shared with the model client, which reads keys at request time,
@@ -341,6 +347,7 @@ pub async fn answer(
         citations,
         timings,
         deep: false,
+        follow_ups: Vec::new(),
     })
 }
 
@@ -487,6 +494,41 @@ pub async fn translate_for_search(
     Ok(reply.trim().to_string())
 }
 
+/// Three questions a reader could ask next, written from a finished answer.
+/// Failures are not fatal: an answer without suggestions is still an answer.
+pub async fn follow_ups(
+    client: &genai::Client,
+    model: &str,
+    question: &str,
+    answer: &str,
+) -> Result<Vec<String>> {
+    let reply = complete(
+        client,
+        model,
+        FOLLOWUP_SYSTEM,
+        format!(
+            "Question: {question}\n\nAnswer:\n{}\n\nWrite the three questions now.",
+            plain_text(answer)
+        ),
+    )
+    .await?;
+    let mut questions = Vec::new();
+    for line in reply.lines() {
+        let line = line.trim();
+        let q = line.strip_prefix("? ").or_else(|| line.strip_prefix('?'));
+        if let Some(q) = q {
+            let q = q.trim();
+            if !q.is_empty() {
+                questions.push(plain_text(q).trim().to_string());
+            }
+        }
+        if questions.len() == 3 {
+            break;
+        }
+    }
+    Ok(questions)
+}
+
 /// Deep search: the model reads every source's outline and names the
 /// sections to read. `outline` comes from `retrieve::outline` with section ids.
 pub async fn pick_sections(
@@ -594,6 +636,7 @@ mod tests {
             citations: Vec::new(),
             timings: Timings::default(),
             deep: false,
+            follow_ups: Vec::new(),
         };
         let guide = guide_from(answer, vec!["a".into()], &ctx);
         assert_eq!(guide.questions.len(), 3);
@@ -670,6 +713,7 @@ mod tests {
             citations,
             timings: Timings::default(),
             deep: false,
+            follow_ups: Vec::new(),
         };
         assert_eq!(
             answer.text_with_found_labels(),

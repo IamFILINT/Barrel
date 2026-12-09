@@ -274,6 +274,12 @@ async fn run_ask(
     .await?;
     answer.deep = body.deep && !plain;
 
+    // Suggestions for what to ask next. A failure here must not lose the answer
+    // that has already been written, so it falls back to no suggestions.
+    if let Ok(next) = ask::follow_ups(&client, &model, &question, &answer.text).await {
+        answer.follow_ups = next;
+    }
+
     let turn = {
         let state = state.clone();
         let slug = slug.clone();
@@ -313,6 +319,8 @@ pub(crate) struct TurnView {
     citations: Vec<Citation>,
     timings: Timings,
     deep: bool,
+    /// Questions a reader could ask next.
+    follow_ups: Vec<String>,
     /// Pictures in the passages the answer cites.
     figures: Vec<FigureView>,
 }
@@ -357,6 +365,7 @@ impl From<Answer> for TurnView {
             citations: a.citations,
             timings: a.timings,
             deep: a.deep,
+            follow_ups: a.follow_ups,
             figures: Vec::new(),
         }
     }
@@ -480,8 +489,6 @@ mod tests {
             Question {
                 question: "When was the peace signed?".to_string(),
                 deep: false,
-                model: Some("heabsy::some-model".to_string()),
-                thinking: None,
                 chat: None,
             },
             Instant::now(),

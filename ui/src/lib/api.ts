@@ -73,6 +73,8 @@ export type Turn = {
 	timings: { request_ms: number; first_token_ms: number | null; total_ms: number };
 	/** Answered with Deep search. */
 	deep: boolean;
+	/** Questions a reader could ask next, written by the model. */
+	follow_ups?: string[];
 	/** Pictures in the passages the answer cites; none while it streams. */
 	figures?: Figure[];
 };
