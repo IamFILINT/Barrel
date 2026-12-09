@@ -986,7 +986,7 @@ mod tests {
         }));
         let test_client1 = client(settings).unwrap();
         assert_eq!(
-            check_model(&test_client1, "freeauto").await.unwrap(),
+            check_model(&test_client1, "custom-model").await.unwrap(),
             address.trim_start_matches("http://")
         );
         let raw = request.await.unwrap().to_ascii_lowercase();
@@ -1001,7 +1001,7 @@ mod tests {
             ..Default::default()
         }));
         let test_client2 = client(settings).unwrap();
-        check_model(&test_client2, "freeauto").await.unwrap();
+        check_model(&test_client2, "custom-model").await.unwrap();
         let raw = request.await.unwrap().to_ascii_lowercase();
         assert!(!raw.contains("cloud-secret"), "{raw}");
         assert!(raw.contains("authorization: bearer none"), "{raw}");
