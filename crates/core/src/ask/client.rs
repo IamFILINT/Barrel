@@ -1019,7 +1019,10 @@ mod tests {
     #[tokio::test]
     async fn a_fresh_install_reaches_the_builtin_endpoint() {
         let test_client = client(Arc::default()).unwrap();
-        let target = test_client.resolve_service_target("freeauto").await.unwrap();
+        let target = test_client
+            .resolve_service_target("freeauto")
+            .await
+            .unwrap();
         assert_eq!(target.model.adapter_kind, AdapterKind::OpenAI);
         assert_eq!(
             target.model.model_name.namespace_and_name().1,
