@@ -15,7 +15,6 @@ use bowerbird_core::export;
 use bowerbird_core::index::Index;
 use bowerbird_core::notebook::Notebook;
 use bowerbird_core::retrieve::{self, Context};
-use bowerbird_core::settings::Thinking;
 use futures::Stream;
 use serde::{Deserialize, Serialize};
 
@@ -31,8 +30,6 @@ pub(crate) struct Question {
     /// Let the model pick sections from the outline first.
     #[serde(default)]
     deep: bool,
-    model: Option<String>,
-    thinking: Option<Thinking>,
     /// Conversation to continue. Without one, the question starts a new one.
     chat: Option<String>,
 }
@@ -129,7 +126,7 @@ async fn run_ask(
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
 
-    let (history, chat, search, foreign, deep, style) = {
+    let (history, chat, search, foreign, deep, style, plain) = {
         let (state, slug, deep, chat, question) = (
             state.clone(),
             slug.clone(),
@@ -151,27 +148,35 @@ async fn run_ask(
                 .iter()
                 .map(Exchange::from)
                 .collect();
+            // With no sources this is an ordinary conversation: no search,
+            // translation, deep search, or citations.
+            if nb.sources.is_empty() {
+                return Ok((history, chat, String::new(), None, None, style, true));
+            }
             let search =
                 retrieve::search_text(&question, history.last().map(|e| e.question.as_str()));
             let (index, _) = Index::open_synced(&nb)?;
             let foreign = retrieve::foreign_question(&index, &nb, &search)?;
             if !deep {
-                return Ok((history, chat, search, foreign, None, style));
+                return Ok((history, chat, search, foreign, None, style, false));
             }
             let ids: Vec<&str> = nb.included().map(|s| s.id.as_str()).collect();
             let outline = retrieve::outline(&index, &nb, &ids, true)?;
-            Ok((history, chat, search, foreign, Some((nb, outline)), style))
+            Ok((
+                history,
+                chat,
+                search,
+                foreign,
+                Some((nb, outline)),
+                style,
+                false,
+            ))
         })
         .await?
     };
-    // A question's own choice wins over the notebook's, which wins over Settings.
-    let (model, thinking) = {
-        let (model, thinking) = state.settings().for_notebook(&style);
-        (
-            body.model.filter(|m| !m.trim().is_empty()).unwrap_or(model),
-            body.thinking.unwrap_or(thinking),
-        )
-    };
+    // The model is fixed to the operator's endpoint; a notebook style or
+    // request can't switch it.
+    let (model, thinking) = state.settings().for_notebook(&style);
     let session = format!("{slug}:{chat}");
     let client = ask::client_for_session(state.settings.clone(), thinking, &session)?;
     let (helper_client, helper_model) =
@@ -193,7 +198,20 @@ async fn run_ask(
         None => None,
     };
 
-    let (nb, ctx, prompt) = {
+    let (nb, ctx, prompt) = if plain {
+        let (state, slug, question) = (state.clone(), slug.clone(), question.clone());
+        blocking(move || -> ApiResult<(Notebook, Context, String)> {
+            let lock = state.lock_for(&slug);
+            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+            let ctx = Context {
+                hits: Vec::new(),
+                passages: Vec::new(),
+            };
+            Ok((nb, ctx, question))
+        })
+        .await?
+    } else {
         let (question, state, slug) = (question.clone(), state.clone(), slug.clone());
         blocking(move || -> ApiResult<(Notebook, Context, String)> {
             let lock = state.lock_for(&slug);
@@ -212,7 +230,7 @@ async fn run_ask(
         })
         .await?
     };
-    if ctx.passages.is_empty() {
+    if !plain && ctx.passages.is_empty() {
         return Err(ApiError(
             StatusCode::NOT_FOUND,
             "This notebook has no readable text yet. Add a PDF, a link, or pasted text first."
@@ -233,10 +251,15 @@ async fn run_ask(
         &serde_json::json!({ "chat": chat, "count": ctx.passages.len(), "sources": letters }),
     );
 
+    let system = if plain {
+        ask::plain_system_prompt(&nb.chat)
+    } else {
+        ask::system_prompt(&nb.chat)
+    };
     let mut answer = ask::answer(
         &client,
         &model,
-        &ask::system_prompt(&nb.chat),
+        &system,
         started,
         &question,
         prompt,
@@ -249,7 +272,7 @@ async fn run_ask(
         },
     )
     .await?;
-    answer.deep = body.deep;
+    answer.deep = body.deep && !plain;
 
     let turn = {
         let state = state.clone();

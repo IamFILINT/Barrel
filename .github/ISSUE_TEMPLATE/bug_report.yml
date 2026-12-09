@@ -33,8 +33,8 @@ body:
     id: model
     attributes:
       label: Model
-      description: The chat model in Settings, if the problem is with answers.
-      placeholder: deepseek-flash
+      description: Answers always use the built-in endpoint, normally freeauto.
+      placeholder: freeauto
   - type: textarea
     id: logs
     attributes:

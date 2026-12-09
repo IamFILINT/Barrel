@@ -8,7 +8,6 @@
 		describe,
 		type ChatStyle,
 		type GuideState,
-		type ModelProfile,
 		type Notebook,
 		type NoteSummary,
 		type Source
@@ -49,10 +48,6 @@
 	let notes = $state<NoteSummary[]>([]);
 	/** Bumped after a merge, so the open note reloads the joined text. */
 	let noteVersion = $state(0);
-	let profiles = $state<ModelProfile[]>([]);
-	let defaultModel = $state('');
-	/** Name of the saved profile picked for the next question, or '' for the notebook's own. */
-	let selectedProfile = $state('');
 	let guide = $state<GuideState | null>(null);
 	let guideWriting = $state(false);
 	let guideError = $state<string | null>(null);
@@ -73,10 +68,6 @@
 		slug: () => slug,
 		notices,
 		box: () => composer,
-		choice: () => {
-			const profile = profiles.find((p) => p.name === selectedProfile);
-			return profile && { model: profile.model, thinking: profile.thinking };
-		},
 		onempty: () => writeGuideIfNeeded(),
 		onnote: () => refreshNotes()
 	});
@@ -129,12 +120,6 @@
 			talk.chats = chatList;
 			notes = noteList;
 			guide = guideState;
-			api.settings()
-				.then((s) => {
-					profiles = s.profiles;
-					defaultModel = s.chat_model;
-				})
-				.catch(() => {});
 			const wanted = page.url.searchParams.get('c');
 			talk.chat = chatList.find((c) => c.id === wanted)?.id ?? chatList[0]?.id ?? null;
 			talk.turns = talk.chat ? await api.turns(slug, talk.chat) : [];
@@ -479,8 +464,6 @@
 						bind:this={composer}
 						sourceCount={included}
 						busy={talk.live.length > 0}
-						{profiles}
-						bind:selectedProfile
 						onask={talk.ask}
 						onstop={() => talk.stop()}
 					/>
@@ -598,7 +581,7 @@ onresearch={research}
 	bind:this={studyDialog}
 	oncreate={(kind, count, difficulty, topic, format) => studio.create(kind, count, difficulty, topic, '', format)}
 />
-<StyleDialog bind:this={styleDialog} {profiles} {defaultModel} onsave={saveStyle} />
+<StyleDialog bind:this={styleDialog} onsave={saveStyle} />
 <ReportDialog bind:this={reportDialog} oncreate={reports.write} />
 <TableDialog bind:this={tableDialog} oncreate={(collect, topic) => studio.create('table', 1, 'medium', topic, collect)} />
 <MergeNotesDialog

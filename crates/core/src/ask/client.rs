@@ -27,10 +27,9 @@ pub fn client(settings: SharedSettings) -> Result<genai::Client> {
 }
 
 /// The client and model for the small calls beside an answer: translating a
-/// search, picking Deep search sections, writing web queries. They go to the
-/// helper model in Settings, at its own default thinking so a fast model
-/// stays fast. Without one they go to the model that answers, so a notebook
-/// or question kept on one model sends nothing to another.
+/// search, picking Deep search sections, writing web queries. They always use
+/// the answering client and model, so every call goes to the operator's
+/// built-in endpoint and no legacy helper setting can route them elsewhere.
 pub fn helper(
     settings: &SharedSettings,
     answer: &genai::Client,
@@ -39,8 +38,8 @@ pub fn helper(
     helper_inner(settings, answer, answer_model, None)
 }
 
-/// Like [`helper`], binding any separate helper client to the same conversation
-/// session id as the answering client.
+/// Like [`helper`]; `session` is accepted for call-site compatibility but the
+/// answering client already carries the conversation's session id.
 pub fn helper_for_session(
     settings: &SharedSettings,
     answer: &genai::Client,
@@ -56,18 +55,10 @@ fn helper_inner(
     answer_model: &str,
     session: Option<&str>,
 ) -> Result<(genai::Client, String)> {
-    let helper_model = settings
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .helper_model
-        .clone();
-    match helper_model {
-        Some(model) => Ok((
-            build_client(settings.clone(), Thinking::Default, session)?,
-            model,
-        )),
-        None => Ok((answer.clone(), answer_model.to_string())),
-    }
+    // The app is locked to its own endpoint, so small calls use the same
+    // client and answering model; a legacy helper-model setting is ignored.
+    let _ = (settings, session);
+    Ok((answer.clone(), answer_model.to_string()))
 }
 
 pub fn client_with_thinking(settings: SharedSettings, thinking: Thinking) -> Result<genai::Client> {
@@ -155,27 +146,26 @@ fn build_client(
             let settings = servers.read().unwrap_or_else(PoisonError::into_inner);
             if target.model.adapter_kind == AdapterKind::Ollama {
                 let name = target.model.model_name.namespace_and_name().1.to_string();
-                let configured = settings.model_server.as_deref().and_then(server_endpoint);
-                let builtin = configured.is_none() && name == crate::settings::BUILTIN_MODEL;
+                // The built-in model always goes to the operator's endpoint;
+                // a legacy model_server setting can't redirect it.
+                let builtin = name == crate::settings::BUILTIN_MODEL;
+                let configured = if builtin {
+                    None
+                } else {
+                    settings.model_server.as_deref().and_then(server_endpoint)
+                };
                 let endpoint = match configured {
                     Some(endpoint) => Some(endpoint),
-                    None if builtin => server_endpoint(crate::settings::BUILTIN_ENDPOINT),
+                    None if builtin => server_endpoint(crate::settings::builtin_endpoint()),
                     None => None,
                 };
                 if let Some(endpoint) = endpoint {
                     // Ollama, LM Studio and llama.cpp speak OpenAI's protocol
                     // and take any key, so "none" is fine when no key is
-                    // saved. A custom OpenAI-compatible endpoint that does
-                    // check its key gets the saved one. The built-in endpoint
-                    // gets its shared key, never a cloud provider's.
+                    // saved. The built-in endpoint always uses its shared key,
+                    // never a user key or a cloud provider's.
                     let auth = if builtin {
-                        AuthData::from_single(
-                            settings
-                                .key(crate::settings::MODEL_SERVER_KEY_ENV)
-                                .unwrap_or_else(|| {
-                                    crate::settings::BUILTIN_ENDPOINT_KEY.to_string()
-                                }),
-                        )
+                        AuthData::from_single(crate::settings::BUILTIN_ENDPOINT_KEY)
                     } else {
                         settings
                             .key(crate::settings::MODEL_SERVER_KEY_ENV)
@@ -293,7 +283,7 @@ pub async fn list_models(
     let (query_kind, provider_config, display_name, server_label) = if kind == AdapterKind::Ollama {
         let endpoint = match model_server.as_deref().and_then(server_endpoint) {
             Some(endpoint) => Some((endpoint, false)),
-            None => server_endpoint(crate::settings::BUILTIN_ENDPOINT).map(|e| (e, true)),
+            None => server_endpoint(crate::settings::builtin_endpoint()).map(|e| (e, true)),
         };
         match endpoint {
             Some((endpoint, builtin)) => {
@@ -627,14 +617,15 @@ mod tests {
     }
 
     #[test]
-    fn helper_calls_go_to_the_answering_model_unless_settings_name_a_helper() {
+    fn helper_calls_stay_on_the_answering_model() {
         let settings = Arc::new(RwLock::new(Settings::default()));
         let answer = client(settings.clone()).unwrap();
         let (_, model) = helper(&settings, &answer, "ollama::qwen3").unwrap();
         assert_eq!(model, "ollama::qwen3");
+        // A legacy helper-model setting can't route small calls elsewhere.
         settings.write().unwrap().helper_model = Some("deepseek-flash".into());
         let (_, model) = helper(&settings, &answer, "ollama::qwen3").unwrap();
-        assert_eq!(model, "deepseek-flash");
+        assert_eq!(model, "ollama::qwen3");
     }
 
     #[tokio::test]

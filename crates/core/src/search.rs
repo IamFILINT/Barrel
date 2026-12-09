@@ -1,6 +1,6 @@
 //! Web search, for finding new sources. SearXNG, run by the user, is the
 //! recommended backend. DuckDuckGo's HTML page needs no setup but may refuse
-//! automated searches. Brave, Tavily, and Exa take the user's API key.
+//! automated searches. No paid API-key backends remain.
 
 use std::time::Duration;
 
@@ -15,9 +15,6 @@ pub enum Backend {
     #[default]
     DuckDuckGo,
     SearXng,
-    Brave,
-    Tavily,
-    Exa,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -29,12 +26,9 @@ pub struct SearchSettings {
     pub searxng_url: Option<String>,
 }
 
-/// Search services that take a key, as (name, key variable).
-pub const KEYS: [(&str, &str); 3] = [
-    ("Brave Search", "BRAVE_SEARCH_API_KEY"),
-    ("Tavily", "TAVILY_API_KEY"),
-    ("Exa", "EXA_API_KEY"),
-];
+/// No search service takes a user API key. DuckDuckGo and SearXNG are the
+/// only backends and neither requires a key.
+pub const KEYS: [(&str, &str); 0] = [];
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Hit {
@@ -90,11 +84,6 @@ fn client() -> Result<reqwest::Client> {
 /// Searches with the backend chosen in Settings.
 pub async fn search(settings: &Settings, query: &str) -> Result<Vec<Hit>> {
     let http = client()?;
-    let key = |env: &str, name: &str| {
-        settings
-            .key(env)
-            .ok_or_else(|| Error::Invalid(format!("No API key for {name}. Add one in Settings.")))
-    };
     let hits = match settings.search.backend {
         Backend::DuckDuckGo => duckduckgo(&http, query).await?,
         Backend::SearXng => {
@@ -111,52 +100,6 @@ pub async fn search(settings: &Settings, query: &str) -> Result<Vec<Hit>> {
                 &[("q", query), ("format", "json")],
             )?;
             parse_searxng(&text(|| http.get(url.clone()), "SearXNG").await?)
-        }
-        Backend::Brave => {
-            let token = key("BRAVE_SEARCH_API_KEY", "Brave Search")?;
-            let url = url(
-                "https://api.search.brave.com/res/v1/web/search",
-                &[("q", query)],
-            )?;
-            parse_brave(
-                &text(
-                    || http.get(url.clone()).header("X-Subscription-Token", &token),
-                    "Brave Search",
-                )
-                .await?,
-            )
-        }
-        Backend::Tavily => {
-            let token = key("TAVILY_API_KEY", "Tavily")?;
-            let body = serde_json::json!({ "query": query, "max_results": PER_QUERY });
-            parse_tavily(
-                &text(
-                    || {
-                        http.post("https://api.tavily.com/search")
-                            .bearer_auth(&token)
-                            .header(reqwest::header::CONTENT_TYPE, "application/json")
-                            .body(body.to_string())
-                    },
-                    "Tavily",
-                )
-                .await?,
-            )
-        }
-        Backend::Exa => {
-            let token = key("EXA_API_KEY", "Exa")?;
-            let body = serde_json::json!({ "query": query, "numResults": PER_QUERY });
-            parse_exa(
-                &text(
-                    || {
-                        http.post("https://api.exa.ai/search")
-                            .header("x-api-key", &token)
-                            .header(reqwest::header::CONTENT_TYPE, "application/json")
-                            .body(body.to_string())
-                    },
-                    "Exa",
-                )
-                .await?,
-            )
         }
     };
     Ok(hits.into_iter().take(PER_QUERY).collect())
@@ -240,23 +183,6 @@ fn json(raw: &str) -> serde_json::Value {
 
 fn parse_searxng(raw: &str) -> Vec<Hit> {
     hits(json(raw).get("results"), "title", "url", "content")
-}
-
-fn parse_brave(raw: &str) -> Vec<Hit> {
-    hits(
-        json(raw).get("web").and_then(|w| w.get("results")),
-        "title",
-        "url",
-        "description",
-    )
-}
-
-fn parse_tavily(raw: &str) -> Vec<Hit> {
-    hits(json(raw).get("results"), "title", "url", "content")
-}
-
-fn parse_exa(raw: &str) -> Vec<Hit> {
-    hits(json(raw).get("results"), "title", "url", "text")
 }
 
 /// Reads the results out of a page; None when it finds none.
@@ -519,7 +445,7 @@ mod tests {
     }
 
     #[test]
-    fn api_results_are_read_from_each_service_shape() {
+    fn searxng_results_are_read() {
         let searxng = r#"{"results": [{"url": "https://a.org/x", "title": "A", "content": "about a"}, {"url": "ftp://no", "title": "B"}]}"#;
         assert_eq!(
             parse_searxng(searxng),
@@ -529,13 +455,6 @@ mod tests {
                 snippet: "about a".into()
             }]
         );
-        let brave = r#"{"web": {"results": [{"url": "https://b.org", "title": "B", "description": "about b"}]}}"#;
-        assert_eq!(parse_brave(brave)[0].snippet, "about b");
-        let tavily =
-            r#"{"results": [{"url": "https://t.org", "title": "T", "content": "about t"}]}"#;
-        assert_eq!(parse_tavily(tavily)[0].url, "https://t.org");
-        let exa = r#"{"results": [{"url": "https://e.org", "title": "E"}]}"#;
-        assert_eq!(parse_exa(exa)[0].title, "E");
         assert!(parse_searxng("not json").is_empty());
     }
 

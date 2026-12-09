@@ -11,7 +11,6 @@ import {
 	markdownOf,
 	type ChatSummary,
 	type Reading,
-	type Thinking,
 	type Turn
 } from '#lib/api.ts';
 import type { Notices } from '#lib/notices.svelte.ts';
@@ -70,7 +69,6 @@ export class Conversation {
 	#slug: () => string;
 	#notices: Notices;
 	#box: () => QuestionBox | undefined;
-	#choice: () => { model?: string; thinking?: Thinking } | undefined;
 	#onempty: () => void;
 	#onnote: () => Promise<void>;
 
@@ -79,8 +77,6 @@ export class Conversation {
 		notices: Notices;
 		/** The question box, once it is on the page. */
 		box: () => QuestionBox | undefined;
-		/** The model and thinking level picked for the next question, if any. */
-		choice: () => { model?: string; thinking?: Thinking } | undefined;
 		/** The page went back to a conversation with no turns. */
 		onempty: () => void;
 		/** An answer was saved as a note. */
@@ -89,7 +85,6 @@ export class Conversation {
 		this.#slug = options.slug;
 		this.#notices = options.notices;
 		this.#box = options.box;
-		this.#choice = options.choice;
 		this.#onempty = options.onempty;
 		this.#onnote = options.onnote;
 	}
@@ -160,12 +155,13 @@ export class Conversation {
 						}
 						api.chats(this.#slug()).then((list) => (this.chats = list));
 						const missing = saved.citations.filter((c) => !c.verified).length;
-						this.#notices.announcement = `Answer ready, with ${saved.citations.length} citations${missing ? `, ${missing} not found in the sources` : ''}.`;
+						this.#notices.announcement = saved.citations.length
+							? `Answer ready, with ${saved.citations.length} citations${missing ? `, ${missing} not found in the sources` : ''}.`
+							: 'Answer ready.';
 					},
 					error: fail
 				},
-				controller.signal,
-				this.#choice()
+				controller.signal
 			);
 			if (stillLive() && !live.error && !live.stopped) {
 				fail('The answer broke off before it finished.');

@@ -33,6 +33,10 @@ pub enum OcrScript {
     Korean,
     /// Arabic script.
     Arabic,
+    /// Persian (Farsi), which uses the Arabic script plus four extra letters.
+    /// The PP-OCRv5 Arabic recognizer already covers Persian, so this shares
+    /// its files and downloads nothing extra.
+    Persian,
     /// Hindi, Marathi, Nepali, Sanskrit, and other Devanagari scripts.
     Devanagari,
     /// Greek script.
@@ -46,12 +50,13 @@ pub enum OcrScript {
 }
 
 impl OcrScript {
-    pub const ALL: [OcrScript; 10] = [
+    pub const ALL: [OcrScript; 11] = [
         OcrScript::Latin,
         OcrScript::Cyrillic,
         OcrScript::Multilingual,
         OcrScript::Korean,
         OcrScript::Arabic,
+        OcrScript::Persian,
         OcrScript::Devanagari,
         OcrScript::Greek,
         OcrScript::Thai,
@@ -106,7 +111,7 @@ impl OcrScript {
                     "a88071c68c01707489baa79ebe0405b7beb5cca229f4fc94cc3ef992328802d7",
                 ),
             ),
-            OcrScript::Arabic => (
+            OcrScript::Arabic | OcrScript::Persian => (
                 (
                     "arabic_pp-ocrv5_mobile_rec.onnx",
                     "2768206d9a0ce48eba45b59619184e18161dde8f44115f029920ca17a9dc0384",
@@ -295,12 +300,15 @@ mod tests {
 
     #[test]
     fn every_ocr_script_has_valid_pinned_checksums() {
+        // Persian reuses the Arabic recognizer, so its files are expected to repeat.
+        assert_eq!(OcrScript::Persian.files(), OcrScript::Arabic.files());
         let mut recognizers = std::collections::HashSet::new();
         for script in OcrScript::ALL {
             let [det, rec, dict] = script.files();
             assert_eq!(det, DETECTOR);
+            let shared = matches!(script, OcrScript::Persian);
             assert!(
-                recognizers.insert(rec.0),
+                recognizers.insert(rec.0) || shared,
                 "duplicate recognizer for {script:?}"
             );
             for (name, sha) in [det, rec, dict] {

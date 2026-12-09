@@ -433,22 +433,16 @@ test('keeps the pictures of a web page and shows them beside their captions', as
 	}
 });
 
-test('tests the model and key from Settings and shows what the provider says', async ({ page }) => {
+test('Settings shows the fixed built-in model and keyless search backends', async ({ page }) => {
 	await page.goto('/settings#token=e2e');
-	const testButton = page.getByRole('button', { name: 'Test model and key' });
-	await testButton.click();
-	await expect(page.getByRole('status')).toHaveText('It works: DeepSeek answered.', { timeout: 60_000 });
-
-	const refusal = 'OpenRouter refused the request (402): Insufficient credits';
-	await page.route('**/api/settings/test', (route) => route.fulfill({ status: 502, json: { error: refusal } }));
-	await testButton.click();
-	await expect(page.getByRole('alert')).toHaveText(refusal);
-	await expect(page.getByRole('status')).toHaveCount(0);
-
-	// The test uses the saved name, so a name still being typed can't be tested.
-	await page.getByLabel('Model for answers').fill('another-model');
-	await expect(testButton).toBeDisabled();
-	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(page.getByText('There is no model, provider, or API key to configure.')).toBeVisible();
+	await expect(page.getByLabel('Model for answers')).toHaveCount(0);
+	await expect(page.getByText('Search with')).toBeVisible();
+	await expect(page.getByLabel('DuckDuckGo')).toBeVisible();
+	await expect(page.getByLabel('Brave')).toHaveCount(0);
+	await expect(page.getByLabel('Tavily')).toHaveCount(0);
+	await expect(page.getByLabel('Exa')).toHaveCount(0);
 });
 
 test('signs in with the password and stays signed in without the token link', async ({ page, context }) => {
@@ -462,5 +456,5 @@ test('signs in with the password and stays signed in without the token link', as
 	await expect(page.getByRole('button', { name: 'New notebook' })).toBeVisible();
 	const tab = await context.newPage();
 	await tab.goto('/settings');
-	await expect(tab.getByLabel('Model for answers')).toBeVisible();
+	await expect(tab.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });

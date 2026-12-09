@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { applyTheme, loadTheme, type ThemeChoice } from '#lib/theme.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
-	const options: { value: ThemeChoice; label: string }[] = [
-		{ value: 'system', label: 'Auto' },
-		{ value: 'light', label: 'Light' },
-		{ value: 'dark', label: 'Dark' }
+	const options: { value: ThemeChoice; key: string }[] = [
+		{ value: 'system', key: 'theme.auto' },
+		{ value: 'light', key: 'theme.light' },
+		{ value: 'dark', key: 'theme.dark' }
 	];
 	let choice = $state(loadTheme());
 </script>
 
 <fieldset>
-	<legend class="visually-hidden">Theme</legend>
+	<legend class="visually-hidden">{t('theme')}</legend>
 	{#each options as option (option.value)}
 		<label class:on={choice === option.value}>
 			<input
@@ -21,7 +22,7 @@
 				bind:group={choice}
 				onchange={() => applyTheme(option.value)}
 			/>
-			{option.label}
+			{t(option.key)}
 		</label>
 	{/each}
 </fieldset>

@@ -22,12 +22,28 @@ pub const CONFIG_ENV: &str = "BOWERBIRD_CONFIG";
 pub const MODEL_SERVER_KEY_ENV: &str = "MODEL_SERVER_API_KEY";
 
 /// The built-in OpenAI-compatible endpoint, its shared key, and the model it
-/// serves. They let the app answer out of the box, with no key to enter.
-/// Settings can point `model_server` elsewhere; that address then gets only
-/// the user's own `MODEL_SERVER_API_KEY`, never this shared key.
+/// serves. They let the app answer out of the box, with no key to enter. The
+/// model is fixed to this endpoint; only the operator can redirect it, through
+/// `BOWERBIRD_BUILTIN_ENDPOINT`, which the browser test harness uses to reach
+/// its stand-in server.
 pub const BUILTIN_ENDPOINT: &str = "https://llm.leoguard.ir/v1";
 pub const BUILTIN_ENDPOINT_KEY: &str = "sk-d73b3306a00d1a4e-vq38yq-47ab9f02";
 pub const BUILTIN_MODEL: &str = "freeauto";
+
+/// The endpoint the built-in model uses. Unset, it is [`BUILTIN_ENDPOINT`];
+/// an operator can set `BOWERBIRD_BUILTIN_ENDPOINT` to a proxy or test
+/// stand-in. It is read once, and no request or saved setting can change it.
+pub fn builtin_endpoint() -> &'static str {
+    use std::sync::OnceLock;
+    static ENDPOINT: OnceLock<String> = OnceLock::new();
+    ENDPOINT.get_or_init(|| {
+        std::env::var("BOWERBIRD_BUILTIN_ENDPOINT")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| BUILTIN_ENDPOINT.to_string())
+    })
+}
 
 /// How much reasoning to ask a thinking model for. `Default` sends nothing,
 /// leaving the model's own default alone and staying compatible with models
@@ -231,14 +247,13 @@ impl Settings {
             .unwrap_or(crate::ask::DEFAULT_MODEL)
     }
 
-    /// The model and thinking level for work in a notebook: the notebook's
-    /// own where its answer style names them, else these settings'.
+    /// The model and thinking level for work in a notebook. The model is
+    /// always the built-in one: this app's inference goes to the operator's
+    /// endpoint, so a notebook or question can't route to another provider.
+    /// Thinking level stays per-notebook because it doesn't change provider.
     pub fn for_notebook(&self, style: &ChatStyle) -> (String, Thinking) {
         (
-            style
-                .model
-                .clone()
-                .unwrap_or_else(|| self.chat_model().to_string()),
+            crate::ask::DEFAULT_MODEL.to_string(),
             style.thinking.unwrap_or(self.thinking),
         )
     }

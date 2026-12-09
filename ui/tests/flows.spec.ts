@@ -1,6 +1,6 @@
-// Browser tests of the flows that need no real model: search, export, the
-// model list, profiles, and how the page copes when a request goes wrong.
-// The app's model is the stand-in server in model-server.mjs. Run them with
+// Browser tests of the flows that need no real model: search, export, and how
+// the page copes when a request goes wrong. The app's built-in endpoint is
+// pointed at the stand-in server in model-server.mjs. Run them with
 // `npm run test:flows`; they need no API key.
 
 import { readFile } from 'node:fs/promises';
@@ -8,21 +8,19 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { MODEL_SERVER, TOKEN } from './flows-env.ts';
 
 const auth = { Authorization: `Bearer ${TOKEN}` };
-const WRITER = 'stand-in-writer:1b';
-const THINKER = 'stand-in-thinker:1b';
 
 const BOWERS =
 	'The satin bowerbird decorates its bower with ultramarine bottle caps, feathers and berries. Females inspect several bowers before they choose a mate.';
 const PEACE =
 	'The Peace of Westphalia was signed in 1648 in Münster and Osnabrück. It ended the Thirty Years War in the Holy Roman Empire.';
 
-// Every test starts from the same settings: the stand-in server answers, and
-// no profile is saved. Set before any page opens, so nothing here can reach
-// a real provider, whatever keys this machine has.
+// Every test starts from the same settings. The stand-in takes the built-in
+// endpoint's place before the server starts, so nothing here can reach a real
+// provider, whatever keys this machine has.
 test.beforeEach(async ({ request }) => {
 	const saved = await request.put('/api/settings', {
 		headers: auth,
-		data: { chat_model: WRITER, helper_model: '', thinking: 'default', profiles: [], model_server: MODEL_SERVER }
+		data: { thinking: 'default', search: { backend: 'duckduckgo' } }
 	});
 	expect(saved.ok()).toBeTruthy();
 	await request.delete(`${MODEL_SERVER}/asked`);
@@ -48,11 +46,6 @@ async function ask(page: Page, question: string) {
 	await page.getByLabel('Question').press('Enter');
 	await expect(page.locator('.mark:not(.unverified)').first()).toBeVisible();
 	await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
-}
-
-/** What the stand-in model server was asked since the test began. */
-async function asked(request: APIRequestContext): Promise<{ model: string; effort: string | null; question: string }[]> {
-	return (await request.get(`${MODEL_SERVER}/asked`)).json();
 }
 
 test('search in a notebook finds a word, opens its passage with the word marked, and comes back', async ({ page, request }) => {
@@ -112,57 +105,42 @@ test('a conversation exports as Markdown with its citation, and a notebook as Bi
 	expect((await readFile(await zip.path())).subarray(0, 2).toString()).toBe('PK');
 });
 
-test('the model list in Settings comes from the chosen server, narrows as you type, and fills the field', async ({ page }) => {
+test('model, provider and server choices are ignored, and no API keys are accepted', async ({ page, request }) => {
+	const saved = await request.put('/api/settings', {
+		headers: auth,
+		data: {
+			chat_model: 'another-model',
+			helper_model: 'helper-model',
+			model_server: 'http://example.test:11434',
+			profiles: [{ name: 'Fast', model: 'another-model', thinking: 'off' }],
+			thinking: 'low'
+		}
+	});
+	expect(saved.ok()).toBeTruthy();
+	const view = await saved.json();
+	expect(view.chat_model).toBe('freeauto');
+	expect(view.default_model).toBe('freeauto');
+	expect(view.helper_model).toBeNull();
+	expect(view.model_server).toBeNull();
+	expect(view.profiles).toEqual([]);
+	expect(view.providers).toEqual([]);
+	expect(view.search_keys).toEqual([]);
+	expect(view.thinking).toBe('low');
+
+	for (const env of ['ANTHROPIC_API_KEY', 'TAVILY_API_KEY', 'BRAVE_SEARCH_API_KEY']) {
+		const refused = await request.put('/api/settings', {
+			headers: auth,
+			data: { keys: { [env]: 'sk-test' } }
+		});
+		expect(refused.status()).toBe(400);
+	}
+
 	await page.goto(`/settings#token=${TOKEN}`);
-	await page.getByRole('button', { name: 'Browse models' }).click();
-	// Chosen by name: the list opens on the first provider that has a key, which depends on the machine.
-	await page.getByLabel('Provider', { exact: true }).selectOption('server');
-	await expect(page.getByText('Showing 3 of 3 models')).toBeVisible();
-
-	await page.getByLabel('Filter models').fill('thinker');
-	await expect(page.locator('.model-list li')).toHaveCount(1);
-	await page.locator('.model-list button').click();
-	await expect(page.getByLabel('Model for answers')).toHaveValue(THINKER);
-
-	await page.locator('form.model').first().getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText(`Saved. New questions use ${THINKER}.`)).toBeVisible();
-});
-
-test('a saved profile carries its model and its thinking into a question', async ({ page, request }) => {
-	const slug = await notebook(request, 'Profiles');
-	await page.goto(`/settings#token=${TOKEN}`);
-	const thinking = page.getByRole('group', { name: 'Thinking' });
-	const save = async (name: string, model: string, level: string) => {
-		await page.getByLabel('Model for answers').fill(model);
-		await thinking.getByText(level, { exact: true }).click();
-		await page.getByLabel('Profile name').fill(name);
-		await page.getByRole('button', { name: 'Save profile' }).click();
-		await expect(page.getByLabel('Profile name')).toHaveValue('');
-	};
-	await save('Careful', THINKER, 'Low');
-	await save('Plain', WRITER, 'Default');
-	const rows = page.locator('.profiles .row');
-	await expect(rows.filter({ hasText: 'Careful' })).toContainText(`${THINKER}, thinking: low`);
-	// A profile that leaves thinking to the model says nothing about it.
-	await expect(rows.filter({ hasText: 'Plain' }).locator('.status')).toHaveText(WRITER);
-
-	// Using a profile sets both of its halves, the model's own default included.
-	await rows.filter({ hasText: 'Careful' }).getByRole('button', { name: 'Use' }).click();
-	await expect(thinking.getByRole('radio', { name: 'Low' })).toBeChecked();
-	await rows.filter({ hasText: 'Plain' }).getByRole('button', { name: 'Use' }).click();
-	await expect(page.getByLabel('Model for answers')).toHaveValue(WRITER);
-	await expect(thinking.getByRole('radio', { name: 'Default' })).toBeChecked();
-
-	// Picked for one question, the profile's model answers it, at the profile's thinking level.
-	await open(page, slug);
-	await page.getByLabel('Model profile').selectOption('Careful');
-	await page.getByLabel('Question').fill('What ended the Thirty Years War?');
-	await page.getByLabel('Question').press('Enter');
-	await page.getByRole('button', { name: 'Show thinking' }).click();
-	await expect(page.getByRole('region', { name: "The model's thinking" })).toContainText('first passage');
-	await expect(page.locator('.mark:not(.unverified)').first()).toBeVisible();
-	const question = (await asked(request)).find((q) => q.question.startsWith('What ended'));
-	expect(question).toMatchObject({ model: THINKER, effort: 'low' });
+	await expect(page.getByText('There is no model, provider, or API key to configure.')).toBeVisible();
+	await expect(page.getByLabel('Model for answers')).toHaveCount(0);
+	await expect(page.getByLabel('Brave')).toHaveCount(0);
+	await expect(page.getByLabel('Tavily')).toHaveCount(0);
+	await expect(page.getByLabel('Exa')).toHaveCount(0);
 });
 
 test('links pasted together are all added even if the dialog closes first', async ({ page, request }) => {

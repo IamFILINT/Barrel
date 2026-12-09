@@ -7,9 +7,15 @@
 	import { replaceState } from '$app/navigation';
 	import { SIGN_IN_EVENT, signInNeeded, takeTokenFromUrl } from '#lib/api.ts';
 	import SignIn from '#lib/components/SignIn.svelte';
+	import { dir, lang } from '#lib/i18n.svelte.ts';
 
 	let { children } = $props();
 	let signingIn = $state(false);
+
+	$effect(() => {
+		document.documentElement.lang = lang.value;
+		document.documentElement.dir = dir();
+	});
 
 	// Runs before any page loads data, so the first request already carries the token.
 	const cleanUrl = takeTokenFromUrl(new URL(location.href));

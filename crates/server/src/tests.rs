@@ -123,72 +123,50 @@ async fn api_requires_the_token() {
 }
 
 #[tokio::test]
-async fn settings_take_keys_but_never_send_them_back() {
+async fn settings_refuse_every_key_and_save_thinking_and_search() {
     let addr = serve("settings").await;
-    let body = r#"{"chat_model":"claude-sonnet-5-5","thinking":"low","keys":{"ANTHROPIC_API_KEY":"sk-test-secret"}}"#;
-    let saved = call(addr, "PUT", "/api/settings", Some("right-token"), body).await;
+    let t = Some("right-token");
+    // No keys are accepted: inference keys stay operator-owned, and the
+    // search backends (DuckDuckGo and SearXNG) need none.
+    for env in [
+        "ANTHROPIC_API_KEY",
+        "TAVILY_API_KEY",
+        "BRAVE_SEARCH_API_KEY",
+        "EXA_API_KEY",
+        "PATH",
+    ] {
+        let body = format!(r#"{{"keys":{{"{env}":"secret"}}}}"#);
+        let rejected = call(addr, "PUT", "/api/settings", t, &body).await;
+        assert!(rejected.starts_with("HTTP/1.1 400"), "{env}: {rejected}");
+    }
+    let body = r#"{"thinking":"low","search":{"backend":"duckduckgo"}}"#;
+    let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
-    let read = call(addr, "GET", "/api/settings", Some("right-token"), "").await;
-    assert!(read.contains(r#""chat_model":"claude-sonnet-5-5""#));
-    assert!(read.contains(r#""thinking":"low""#), "{read}");
-    assert!(
-        read.contains(r#""key_env":"ANTHROPIC_API_KEY","has_key":true,"saved":true"#),
-        "{read}"
-    );
-    assert!(!saved.contains("sk-test-secret") && !read.contains("sk-test-secret"));
-    let dir = std::env::temp_dir().join(format!("bowerbird-settings-{}", std::process::id()));
-    let settings_file = std::fs::read_to_string(dir.join("settings.toml")).unwrap();
-    assert!(!settings_file.contains("sk-test-secret"));
-    assert!(!settings_file.contains("ANTHROPIC_API_KEY"));
-    let secrets_file = std::fs::read_to_string(dir.join("secrets.toml")).unwrap();
-    assert!(secrets_file.contains("sk-test-secret"));
-    let removed = call(
-        addr,
-        "PUT",
-        "/api/settings",
-        Some("right-token"),
-        r#"{"keys":{"ANTHROPIC_API_KEY":""}}"#,
-    )
-    .await;
-    assert!(removed.starts_with("HTTP/1.1 200"), "{removed}");
-    let read = call(addr, "GET", "/api/settings", Some("right-token"), "").await;
-    assert!(
-        read.contains(r#""key_env":"ANTHROPIC_API_KEY","has_key":false,"saved":false"#),
-        "{read}"
-    );
-    assert!(
-        !std::fs::read_to_string(dir.join("secrets.toml"))
-            .unwrap()
-            .contains("sk-test-secret")
-    );
-    let unknown = call(
-        addr,
-        "PUT",
-        "/api/settings",
-        Some("right-token"),
-        r#"{"keys":{"PATH":"x"}}"#,
-    )
-    .await;
-    assert!(unknown.starts_with("HTTP/1.1 400"));
+    let view = json_body(&saved);
+    assert_eq!(view["chat_model"], "freeauto");
+    assert_eq!(view["default_model"], "freeauto");
+    assert_eq!(view["helper_model"], serde_json::Value::Null);
+    assert!(view["providers"].as_array().unwrap().is_empty());
+    assert!(view["search_keys"].as_array().unwrap().is_empty());
+    assert_eq!(view["thinking"], "low");
+    assert_eq!(view["search"]["backend"], "duckduckgo");
 }
 
 #[tokio::test]
-async fn the_model_test_says_what_is_missing() {
-    let addr = serve("model-test").await;
+async fn legacy_model_and_provider_settings_are_ignored() {
+    let addr = serve("model-lock").await;
     let t = Some("right-token");
-    assert!(
-        call(addr, "POST", "/api/settings/test", None, "")
-            .await
-            .contains("401")
-    );
-    let body = r#"{"chat_model":"Heabsy:some-model"}"#;
-    call(addr, "PUT", "/api/settings", t, body).await;
-    let tested = call(addr, "POST", "/api/settings/test", t, "").await;
-    assert!(tested.starts_with("HTTP/1.1 502"), "{tested}");
-    assert_eq!(
-        json_body(&tested)["error"],
-        "No API key for Heabsy. Add one in Settings."
-    );
+    let body = r#"{"chat_model":"Heabsy:some-model","helper_model":"deepseek-flash","model_server":"http://127.0.0.1:11434","profiles":[{"name":"Fast","model":"deepseek-flash","thinking":"off"}],"thinking":"low"}"#;
+    let saved = call(addr, "PUT", "/api/settings", t, body).await;
+    assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
+    let view = json_body(&saved);
+    assert_eq!(view["chat_model"], "freeauto");
+    assert_eq!(view["default_model"], "freeauto");
+    assert_eq!(view["helper_model"], serde_json::Value::Null);
+    assert_eq!(view["model_server"], serde_json::Value::Null);
+    assert!(view["providers"].as_array().unwrap().is_empty());
+    assert!(view["profiles"].as_array().unwrap().is_empty());
+    assert_eq!(view["thinking"], "low");
 }
 
 #[tokio::test]
@@ -477,18 +455,31 @@ async fn notebook_and_library_search_find_passages_and_notes() {
 }
 
 #[tokio::test]
-async fn settings_persist_profiles_helper_model_and_ocr_script() {
+async fn settings_persist_thinking_and_ocr_script_but_not_byok() {
     let addr = serve("settings-extra").await;
     let t = Some("right-token");
     let body = r#"{"chat_model":"open_router::nvidia/nemotron-3.5-lightning:free","helper_model":"deepseek-flash","thinking":"low","ocr_script":"cyrillic","profiles":[{"name":"Fast","model":"deepseek-flash","thinking":"off"},{"name":"Plain","model":"deepseek-flash"}]}"#;
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&call(addr, "GET", "/api/settings", t, "").await);
-    assert_eq!(view["helper_model"], "deepseek-flash");
+    assert_eq!(view["chat_model"], "freeauto");
+    assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert_eq!(view["ocr_script"], "cyrillic");
-    assert_eq!(view["profiles"][0]["name"], "Fast");
-    assert_eq!(view["profiles"][0]["thinking"], "off");
-    assert_eq!(view["profiles"][1]["thinking"], "default");
+    assert_eq!(view["thinking"], "low");
+    assert!(view["profiles"].as_array().unwrap().is_empty());
+    let persian = call(
+        addr,
+        "PUT",
+        "/api/settings",
+        t,
+        r#"{"ocr_script":"persian"}"#,
+    )
+    .await;
+    assert!(persian.starts_with("HTTP/1.1 200"), "{persian}");
+    assert_eq!(
+        json_body(&call(addr, "GET", "/api/settings", t, "").await)["ocr_script"],
+        "persian"
+    );
 }
 
 #[tokio::test]
@@ -592,21 +583,24 @@ async fn links_reach_this_machine_only_when_private_links_are_allowed() {
 }
 
 #[tokio::test]
-async fn settings_take_a_search_backend_and_search_keys() {
+async fn settings_take_a_search_backend_without_keys() {
     let addr = serve("search-settings").await;
-    let body = r#"{"search":{"backend":"searxng","searxng_url":"http://localhost:8888"},"keys":{"TAVILY_API_KEY":"tvly-secret"}}"#;
+    let body = r#"{"search":{"backend":"searxng","searxng_url":"http://localhost:8888"}}"#;
     let saved = call(addr, "PUT", "/api/settings", Some("right-token"), body).await;
+    assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&saved);
     assert_eq!(view["search"]["backend"], "searxng");
     assert_eq!(view["search"]["searxng_url"], "http://localhost:8888");
-    let tavily = view["search_keys"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|k| k["key_env"] == "TAVILY_API_KEY")
-        .unwrap();
-    assert_eq!(tavily["saved"], true);
-    assert!(!saved.contains("tvly-secret"));
+    assert!(view["search_keys"].as_array().unwrap().is_empty());
+    let rejected = call(
+        addr,
+        "PUT",
+        "/api/settings",
+        Some("right-token"),
+        r#"{"keys":{"TAVILY_API_KEY":"tvly-secret"}}"#,
+    )
+    .await;
+    assert!(rejected.starts_with("HTTP/1.1 400"), "{rejected}");
 }
 
 #[test]

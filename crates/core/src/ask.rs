@@ -88,6 +88,32 @@ pub fn guide_system() -> String {
     format!("{GUIDE_SYSTEM}\n{CITE_RULES}")
 }
 
+/// The system prompt for a conversation with no sources to cite.
+pub fn plain_system_prompt(style: &ChatStyle) -> String {
+    let length = match style.length {
+        Length::Shorter => "Keep answers short: a few sentences or a short list.",
+        Length::Default => "Be direct and concise.",
+        Length::Longer => {
+            "Answer thoroughly: cover each relevant point in detail, with headings or lists where they help."
+        }
+    };
+    let mut out = format!(
+        "You are Barrel, a helpful assistant in a normal conversation. There are no sources to cite, so do not use citation markers.
+Write math in plain text with Unicode symbols, not LaTeX.
+Answer in the language of the question. {length}"
+    );
+    match style.goal {
+        Goal::Default => {}
+        Goal::Tutor => out.push_str(&format!("\n{TUTOR}")),
+        Goal::Custom if style.custom.trim().is_empty() => {}
+        Goal::Custom => out.push_str(&format!(
+            "\nThe user asked for answers written this way:\n{}\nFollow that.",
+            style.custom.trim()
+        )),
+    }
+    out
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Citation {
     /// Passage the citation resolved to. Differs from what the model wrote
@@ -517,6 +543,15 @@ mod tests {
         });
         assert!(custom.contains("museum guide") && custom.contains("Keep answers short"));
         assert!(custom.contains(CITE_RULES), "citation rules stay");
+    }
+
+    #[test]
+    fn plain_prompt_has_no_citation_rules() {
+        let plain = plain_system_prompt(&ChatStyle::default());
+        assert!(plain.contains("normal conversation"));
+        assert!(!plain.contains(CITE_RULES));
+        assert!(!plain.contains("passages below"));
+        assert!(plain.contains("Answer in the language of the question"));
     }
 
     #[test]

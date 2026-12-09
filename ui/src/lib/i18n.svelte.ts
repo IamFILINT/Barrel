@@ -1,0 +1,213 @@
+export type Lang = 'en' | 'fa';
+
+const KEY = 'barrel.lang';
+
+function initial(): Lang {
+	if (typeof localStorage === 'undefined') return 'en';
+	const stored = localStorage.getItem(KEY);
+	if (stored === 'fa' || stored === 'en') return stored;
+	const nav = navigator.language?.toLowerCase() || '';
+	if (nav.startsWith('fa') || nav.startsWith('pes')) return 'fa';
+	return 'en';
+}
+
+let _lang = $state<Lang>(initial());
+
+export const lang = {
+	get value(): Lang {
+		return _lang;
+	},
+	set value(v: Lang) {
+		_lang = v;
+		if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, v);
+	}
+};
+
+export function setLang(v: Lang) {
+	lang.value = v;
+}
+
+export function dir(l: Lang = lang.value) {
+	return l === 'fa' ? 'rtl' : 'ltr';
+}
+
+type Dict = Record<string, Record<Lang, string>>;
+
+export const dict: Dict = {
+	// General
+	'app.name': { en: 'Barrel', fa: 'بَرِل' },
+	'settings': { en: 'Settings', fa: 'تنظیمات' },
+	'library': { en: 'Library', fa: 'کتابخانه' },
+	'chat': { en: 'Chat', fa: 'چت' },
+	'close': { en: 'Close', fa: 'بستن' },
+	'cancel': { en: 'Cancel', fa: 'انصراف' },
+	'save': { en: 'Save', fa: 'ذخیره' },
+	'delete': { en: 'Delete', fa: 'حذف' },
+	'edit': { en: 'Edit', fa: 'ویرایش' },
+	'create': { en: 'Create', fa: 'ساختن' },
+	'add': { en: 'Add', fa: 'افزودن' },
+	'remove': { en: 'Remove', fa: 'حذف' },
+	'clear': { en: 'Clear', fa: 'پاک کردن' },
+	'search': { en: 'Search', fa: 'جستجو' },
+	'loading': { en: 'Loading…', fa: 'در حال بارگذاری…' },
+	'error': { en: 'Error', fa: 'خطا' },
+	'retry': { en: 'Retry', fa: 'تلاش مجدد' },
+
+	// Masthead / Navigation
+	'theme': { en: 'Theme', fa: 'تم' },
+	'theme.auto': { en: 'Auto', fa: 'خودکار' },
+	'theme.light': { en: 'Light', fa: 'روشن' },
+	'theme.dark': { en: 'Dark', fa: 'تیره' },
+	'language': { en: 'Language', fa: 'زبان' },
+	'language.en': { en: 'English', fa: 'انگلیسی' },
+	'language.fa': { en: 'Persian', fa: 'فارسی' },
+
+	// Chat landing
+	'chat.greeting': { en: 'Hi, what can I do for you?', fa: 'سلام، چطور می‌توانم کمکتان کنم؟' },
+	'chat.subtitle': {
+		en: 'Ask anything, or attach sources to answer from your own documents.',
+		fa: 'هر چیزی بپرسید، یا منبعی بیفزایید تا از اسناد خودتان پاسخ بگیرید.'
+	},
+	'chat.history': { en: 'Chats', fa: 'گفتگوها' },
+	'chat.new': { en: 'New chat', fa: 'گفتگوی جدید' },
+	'chat.history_empty': { en: 'No conversations yet.', fa: 'هنوز گفتگویی نیست.' },
+	'chat.turn_count': { en: '{count} turns', fa: '{count} نوبت' },
+	'chat.sources': { en: 'Sources', fa: 'منابع' },
+	'chat.add_source': { en: 'Add source', fa: 'افزودن منبع' },
+	'chat.citations': { en: 'Citations', fa: 'ارجاعات' },
+	'chat.close_citations': { en: 'Close citations', fa: 'بستن ارجاعات' },
+	'chat.unverified': { en: 'not found in the sources', fa: 'در منابع یافت نشد' },
+	'suggest.summarize': { en: 'Summarize a document', fa: 'خلاصه کردن یک سند' },
+	'suggest.compare': { en: 'Compare two sources', fa: 'مقایسه دو منبع' },
+	'suggest.explain': { en: 'Explain a topic simply', fa: 'توضیح ساده یک موضوع' },
+	'suggest.find': { en: 'Find the key ideas', fa: 'یافتن ایده‌های کلیدی' },
+	'chat.placeholder': { en: 'Message Barrel', fa: 'پیام به بَرِل' },
+	'chat.placeholder.with_sources': { en: 'Message Barrel, using the {count} sources', fa: 'پیام به بَرِل، با {count} منبع' },
+	'chat.placeholder.one_source': { en: 'Message Barrel, using the source', fa: 'پیام به بَرِل، با این منبع' },
+	'send': { en: 'Send', fa: 'ارسال' },
+	'stop': { en: 'Stop all', fa: 'توقف همه' },
+	'deep': { en: 'Deep search', fa: 'جستجوی عمیق' },
+	'deep_hint': {
+		en: 'Deep search reads every source\u2019s outline first, then whole sections that fit. Slower, finds more.',
+		fa: 'جستجوی عمیق نخست فهرست همه منابع را می‌خواند و سپس بخش‌های مرتبط را. کندتر، دقیق‌تر.'
+	},
+	'model_profile': { en: 'Model profile', fa: 'پروفایل مدل' },
+	'model.default': { en: 'Default model', fa: 'مدل پیش‌فرض' },
+
+	// Composer / Sources
+	'add_sources': { en: 'Add sources', fa: 'افزودن منابع' },
+	'sources_count': { en: '{count} sources', fa: '{count} منبع' },
+	'no_sources': { en: 'No sources', fa: 'بدون منبع' },
+
+	// Library
+	'library.title': { en: 'Notebooks', fa: 'دفترها' },
+	'library.empty': { en: 'A notebook holds the sources you want to ask about: PDFs, web pages, or pasted text.', fa: 'یک دفتر، منابعی را نگه می‌دارد که می‌خواهید درباره‌شان بپرسید: پی‌دی‌اف، صفحات وب، یا متن کپی‌شده.' },
+	'library.empty2': { en: 'Everything stays on this computer as plain files in your Barrel library.', fa: 'همه چیز روی این دستگاه، به عنوان فایل‌های ساده در کتابخانه بَرِل شما باقی می‌ماند.' },
+	'library.new': { en: 'New notebook', fa: 'دفتر جدید' },
+	'library.name_placeholder': { en: 'Name the notebook', fa: 'نام دفتر را وارد کنید' },
+	'library.creating': { en: 'Creating…', fa: 'در حال ساخت…' },
+	'library.search_placeholder': { en: 'Search across all notebooks…', fa: 'جستجو در همه دفترها…' },
+	'library.searching': { en: 'Searching…', fa: 'جستجو…' },
+	'library.no_matches': { en: 'No matches for “{query}”.', fa: 'هیچ نتیجه‌ای برای «{query}» یافت نشد.' },
+	'library.results.notebooks': { en: 'Notebooks', fa: 'دفترها' },
+	'library.results.passages': { en: 'Passages', fa: 'مقطعات' },
+	'library.results.notes': { en: 'Notes', fa: 'یادداشت‌ها' },
+	'library.results.chats': { en: 'Conversations', fa: 'مکالمات' },
+	'library.source_count': { en: '{count} sources', fa: '{count} منبع' },
+	'library.updated': { en: 'Updated {time}', fa: 'به‌روزرسانی {time}' },
+
+	// AddSources dialog
+	'add_sources.title': { en: 'Add sources', fa: 'افزودن منابع' },
+	'add_sources.drop_main': { en: 'Choose files or drop files/folders here', fa: 'فایل‌ها را انتخاب کنید یا اینجا رها کنید' },
+	'add_sources.drop_hint': { en: 'PDF, Word, EPUB, Markdown, plain text, audio/video recordings, or .zip archives, up to {mb} MB each', fa: 'پی‌دی‌اف، ورد، ای‌پاب، مارک‌داون، متن ساده، ضبط‌های صوتی/تصویری، یا آرشیوهای zip، حداکثر {mb} مگابایت' },
+	'add_sources.folder': { en: 'Or choose a folder', fa: 'یا یک پوشه انتخاب کنید' },
+	'add_sources.link_label': { en: 'Web page, PDF, or YouTube link', fa: 'صفحه وب، پی‌دی‌اف، یا لینک یوتیوب' },
+	'add_sources.link_placeholder': { en: 'https:// (supports YouTube videos & playlists)', fa: 'https:// (ویدیو و پلی‌لیست یوتیوب پشتیبانی می‌شود)' },
+	'add_sources.add_link': { en: 'Add link', fa: 'افزودن لینک' },
+	'add_sources.adding': { en: 'Adding…', fa: 'در حال افزودن…' },
+	'add_sources.multiple': { en: 'Add multiple links', fa: 'افزودن چند لینک' },
+	'add_sources.multiple_label': { en: 'One web page, PDF, or YouTube link per line', fa: 'یک صفحه وب، پی‌دی‌اف، یا لینک یوتیوب در هر خط' },
+	'add_sources.multiple_placeholder': { en: 'https://example.org/one\nhttps://example.org/two', fa: 'https://example.org/one\nhttps://example.org/two' },
+	'add_sources.add_links': { en: 'Add links', fa: 'افزودن لینک‌ها' },
+	'add_sources.adding_links': { en: 'Adding {done} of {total}…', fa: 'در حال افزودن {done} از {total}…' },
+	'add_sources.paste': { en: 'Paste text', fa: 'چسباندن متن' },
+	'add_sources.paste_title': { en: 'Title', fa: 'عنوان' },
+	'add_sources.paste_title_placeholder': { en: 'Pasted text', fa: 'متن چسبانده شده' },
+	'add_sources.paste_text_label': { en: 'Text', fa: 'متن' },
+	'add_sources.add_text': { en: 'Add text', fa: 'افزودن متن' },
+	'add_sources.find': { en: 'Find sources on the web', fa: 'یافتن منابع در وب' },
+	'add_sources.find_label': { en: 'What do you want to read about?', fa: 'درباره چه می‌خواهید بخوانید؟' },
+	'add_sources.find_placeholder': { en: 'How did the Peace of Westphalia change diplomacy?', fa: 'مثال: صلح وستفالیا چگونه دیپلماسی را تغییر داد؟' },
+	'add_sources.search': { en: 'Search', fa: 'جستجو' },
+	'add_sources.searching': { en: 'Searching…', fa: 'جستجو…' },
+	'add_sources.search_hint': { en: 'Writing searches and reading the results. This takes about half a minute.', fa: 'نوشتن جستجوها و خواندن نتایج. حدود نیم دقیقه طول می‌کشد.' },
+	'add_sources.nothing_found': { en: 'Nothing found. Try wording the question differently.', fa: 'هیچ نتیجه‌ای پیدا نشد. سوال را با کلمات دیگر بپرسید.' },
+	'add_sources.already': { en: 'already source {letter}', fa: 'منبع {letter} از قبل وجود دارد' },
+	'add_sources.add_chosen': { en: 'Add {count} source(s)', fa: 'افزودن {count} منبع' },
+	'add_sources.research': { en: 'Research & write report', fa: 'تحقیق و نوشتن گزارش' },
+	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
+
+	// Notebook page / Source pane
+	'source.pane.title': { en: 'Sources', fa: 'منابع' },
+	'source.pane.exclude': { en: 'Exclude', fa: 'استثنا' },
+	'source.pane.include': { en: 'Include', fa: 'شمول' },
+	'source.pane.remove': { en: 'Remove', fa: 'حذف' },
+	'source.pane.open': { en: 'Open', fa: 'باز کردن' },
+
+	// Sign in
+	'signin.title': { en: 'Sign in to Barrel', fa: 'ورود به بَرِل' },
+	'signin.password': { en: 'Password', fa: 'رمز عبور' },
+	'signin.submit': { en: 'Sign in', fa: 'ورود' },
+	'signin.incorrect': { en: 'Incorrect password', fa: 'رمز عبور نادرست' },
+
+	// Settings page
+	'settings.title': { en: 'Settings', fa: 'تنظیمات' },
+	'settings.providers': { en: 'Model providers', fa: 'ارائه‌دهندگان مدل' },
+	'settings.provider.name': { en: 'Name', fa: 'نام' },
+	'settings.provider.url': { en: 'Base URL', fa: 'آدرس پایه' },
+	'settings.provider.key': { en: 'API key', fa: 'کلید API' },
+	'settings.provider.has_key': { en: 'Key saved', fa: 'کلید ذخیره شده' },
+	'settings.provider.add': { en: 'Add provider', fa: 'افزودن ارائه‌دهنده' },
+	'settings.provider.remove': { en: 'Remove', fa: 'حذف' },
+	'settings.general': { en: 'General', fa: 'عمومی' },
+	'settings.data_dir': { en: 'Data directory', fa: 'پوشه داده‌ها' },
+	'settings.open_folder': { en: 'Open folder', fa: 'باز کردن پوشه' },
+	'settings.about': { en: 'About', fa: 'درباره' },
+	'settings.version': { en: 'Version', fa: 'نسخه' },
+
+	// Notes / Study
+	'note.new': { en: 'New note', fa: 'یادداشت جدید' },
+	'note.title': { en: 'Title', fa: 'عنوان' },
+	'note.content': { en: 'Content', fa: 'محتوا' },
+	'study.generate': { en: 'Generate study guide', fa: 'ساختن راهنمای مطالعه' },
+	'study.questions': { en: 'Generate questions', fa: 'تولید سوالات' },
+	'study.flashcards': { en: 'Generate flashcards', fa: 'تولید کارت‌های فیش' },
+
+	// Errors / Misc
+	'error.network': { en: 'Network error. Check your connection.', fa: 'خطای شبکه. اتصال را بررسی کنید.' },
+	'error.unauthorized': { en: 'Unauthorized. Please sign in again.', fa: 'غیرمجاز. دوباره وارد شوید.' },
+	'error.not_found': { en: 'Not found', fa: 'یافت نشد' },
+	'error.server': { en: 'Server error', fa: 'خطای سرور' },
+};
+
+function translate(key: string, params?: Record<string, string | number>) {
+	const entry = dict[key];
+	if (!entry) return key;
+	let text = entry[lang.value] ?? entry.en ?? key;
+	if (params) {
+		for (const [k, v] of Object.entries(params)) {
+			text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+		}
+	}
+	return text;
+}
+
+export function t(key: string, params?: Record<string, string | number>) {
+	// Accessing lang.value makes this reactive
+	const _ = lang.value;
+	return translate(key, params);
+}
+
+export function isRTL(): boolean {
+	return lang.value === 'fa';
+}

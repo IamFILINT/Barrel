@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { UPLOAD_MB, describe, type Found, type Research } from '#lib/api.ts';
 	import { droppedFiles } from '#lib/drop.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		onfiles,
@@ -175,8 +176,8 @@
 	}}
 >
 	<header>
-		<h2 id="add-title">Add sources</h2>
-		<button class="close" onclick={() => dialog.close()} aria-label="Close">
+		<h2 id="add-title">{t('add_sources.title')}</h2>
+		<button class="close" onclick={() => dialog.close()} aria-label={t('close')}>
 			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
 		</button>
 	</header>
@@ -204,73 +205,73 @@
 			accept=".pdf,.docx,.epub,.md,.markdown,.txt,.zip,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm,.mp4,.m4v,.mov,.mkv"
 			onchange={(e) => pick(e.currentTarget.files)}
 		/>
-		<span class="drop-main"><span class="link">Choose files</span> or drop files/folders here</span>
-		<span class="hint">PDF, Word, EPUB, Markdown, plain text, audio/video recordings, or .zip archives, up to {UPLOAD_MB} MB each</span>
+		<span class="drop-main">{t('add_sources.drop_main')}</span>
+		<span class="hint">{t('add_sources.drop_hint', { mb: UPLOAD_MB })}</span>
 	</label>
 	<p class="folder-row">
-		<button type="button" class="folder-pick" onclick={() => folderInput.click()}>Or choose a folder</button>
+		<button type="button" class="folder-pick" onclick={() => folderInput.click()}>{t('add_sources.folder')}</button>
 	</p>
 
 	<form class="field" onsubmit={addUrl}>
-		<label for="add-url">Web page, PDF, or YouTube link</label>
+		<label for="add-url">{t('add_sources.link_label')}</label>
 		<div class="inline">
 			<input
 				id="add-url"
 				type="url"
-				placeholder="https:// (supports YouTube videos & playlists)"
+				placeholder={t('add_sources.link_placeholder')}
 				bind:value={url}
 				required
 				aria-invalid={urlError ? 'true' : undefined}
 				aria-describedby={urlError ? 'add-url-error' : undefined}
 			/>
-			<button disabled={!url.trim() || busy !== null}>{busy === 'url' ? 'Adding…' : 'Add link'}</button>
+			<button disabled={!url.trim() || busy !== null}>{busy === 'url' ? t('add_sources.adding') : t('add_sources.add_link')}</button>
 		</div>
 		{#if urlError}<p class="problem" id="add-url-error" role="alert">{urlError}</p>{/if}
 	</form>
 
 	<details>
-		<summary>Add multiple links</summary>
+		<summary>{t('add_sources.multiple')}</summary>
 		<form class="field" onsubmit={addBulkUrls}>
-			<label for="bulk-urls">One web page, PDF, or YouTube link per line</label>
-			<textarea id="bulk-urls" rows="4" bind:value={bulkUrls} placeholder="https://example.org/one&#10;https://example.org/two" required></textarea>
+			<label for="bulk-urls">{t('add_sources.multiple_label')}</label>
+			<textarea id="bulk-urls" rows="4" bind:value={bulkUrls} placeholder={t('add_sources.multiple_placeholder')} required></textarea>
 			{#each bulkFailures as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}
 			<button disabled={!bulkUrls.trim() || busy !== null}>
-				{bulkProgress ? `Adding ${bulkProgress.done + 1} of ${bulkProgress.total}…` : 'Add links'}
+				{bulkProgress ? t('add_sources.adding_links', { done: bulkProgress.done + 1, total: bulkProgress.total }) : t('add_sources.add_links')}
 			</button>
 		</form>
 	</details>
 
 	<details>
-		<summary>Paste text</summary>
+		<summary>{t('add_sources.paste')}</summary>
 		<form class="field" onsubmit={addText}>
-			<label for="add-title-field">Title</label>
-			<input id="add-title-field" placeholder="Pasted text" bind:value={title} />
-			<label for="add-text">Text</label>
+			<label for="add-title-field">{t('add_sources.paste_title')}</label>
+			<input id="add-title-field" placeholder={t('add_sources.paste_title_placeholder')} bind:value={title} />
+			<label for="add-text">{t('add_sources.paste_text_label')}</label>
 			<textarea id="add-text" rows="6" bind:value={text} required></textarea>
 			{#if textError}<p class="problem" role="alert">{textError}</p>{/if}
-			<button disabled={!text.trim() || busy !== null}>{busy === 'text' ? 'Adding…' : 'Add text'}</button>
+			<button disabled={!text.trim() || busy !== null}>{busy === 'text' ? t('add_sources.adding') : t('add_sources.add_text')}</button>
 		</form>
 	</details>
 
 	<details>
-		<summary>Find sources on the web</summary>
+		<summary>{t('add_sources.find')}</summary>
 		<form class="field" onsubmit={find}>
-			<label for="find-question">What do you want to read about?</label>
+			<label for="find-question">{t('add_sources.find_label')}</label>
 			<div class="inline">
 				<input
 					id="find-question"
 					bind:value={question}
-					placeholder="How did the Peace of Westphalia change diplomacy?"
+					placeholder={t('add_sources.find_placeholder')}
 					required
 				/>
-				<button disabled={!question.trim() || finding}>{finding ? 'Searching…' : 'Search'}</button>
+				<button disabled={!question.trim() || finding}>{finding ? t('add_sources.searching') : t('add_sources.search')}</button>
 			</div>
-			{#if finding}<p class="hint" role="status">Writing searches and reading the results. This takes about half a minute.</p>{/if}
+			{#if finding}<p class="hint" role="status">{t('add_sources.search_hint')}</p>{/if}
 			{#if findError}<p class="problem" role="alert">{findError}</p>{/if}
 		</form>
 		{#if found}
 			{#if found.length === 0}
-				<p class="hint">Nothing found. Try wording the question differently.</p>
+				<p class="hint">{t('add_sources.nothing_found')}</p>
 			{:else}
 				<ul class="found">
 					{#each found as page (page.url)}
@@ -285,9 +286,9 @@
 								/>
 								<span class="found-text">
 									<span class="found-title">{page.title}</span>
-									<span class="hint">
-										{host(page.url)}{#if page.already}, already source {page.already}{/if}
-									</span>
+<span class="hint">
+	{host(page.url)}{#if page.already}{t('add_sources.already', { letter: page.already })}{/if}
+</span>
 									{#if page.snippet}<span class="snippet">{page.snippet}</span>{/if}
 								</span>
 							</label>
@@ -297,14 +298,12 @@
 				<div class="field found-actions">
 					<button disabled={chosen.size === 0 || progress !== null} onclick={addChosen}>
 						{progress
-							? `Adding ${progress.done + 1} of ${progress.total}…`
-							: chosen.size === 1
-								? 'Add 1 source'
-								: `Add ${chosen.size} sources`}
+							? t('add_sources.adding_links', { done: progress.done + 1, total: progress.total })
+							: t('add_sources.add_chosen', { count: chosen.size })}
 					</button>
 					{#if onresearch}
 						<button disabled={chosen.size === 0 || researching} onclick={startResearch}>
-							{researching ? 'Adding sources and writing report…' : 'Research & write report'}
+							{researching ? t('add_sources.researching') : t('add_sources.research')}
 						</button>
 					{/if}
 					{#each failures as failure (failure)}<p class="problem" role="alert">{failure}</p>{/each}
@@ -411,10 +410,6 @@
 	.drop:has(:focus-visible) {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-	.link {
-		color: var(--rubric);
-		font-weight: 600;
 	}
 	.hint {
 		font-size: var(--t-xs);

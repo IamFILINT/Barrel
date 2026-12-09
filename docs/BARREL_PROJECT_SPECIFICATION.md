@@ -821,7 +821,7 @@ The friend-provided endpoint is known: `https://llm.leoguard.ir/v1`, OpenAI-comp
     re-checks every hop and rejects private, loopback, link-local and reserved
     ranges. `--allow-private-links` is opt-in for reaching a local model server.
   - Search providers in `crates/core/src/search.rs`: DuckDuckGo (HTTPS API),
-    Brave, Tavily, Exa (HTTPS), and a user-configured SearXNG address.
+    DuckDuckGo (HTTPS) and a user-configured SearXNG address.
   - YouTube playlist/transcript/metadata, all `https://www.youtube.com/*`.
   - Model weight downloads: Hugging Face `resolve/main` URLs for EmbeddingGemma,
     Whisper, Kokoro and OAR-OCR.

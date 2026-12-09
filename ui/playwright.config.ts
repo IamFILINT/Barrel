@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 // End-to-end tests run against a real bowerbird-server and a throwaway library.
-// Asking calls the model, so DEEPSEEK_API_KEY must be set.
+// Asking calls the built-in model endpoint.
 const port = 7491;
 // Not 127.0.0.1: under WSL's mirrored networking a connection to a closed
 // port there hangs instead of being refused, which stalls the check

@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
-import { APP_PORT, HOST, MODEL_PORT, TOKEN } from './tests/flows-env.ts';
+import { APP_PORT, HOST, MODEL_PORT, MODEL_SERVER, TOKEN } from './tests/flows-env.ts';
 
 // Browser tests that need no API key. The app answers from a stand-in model
 // server (tests/model-server.mjs), reached the way a user reaches Ollama on
@@ -29,7 +29,10 @@ export default defineConfig({
 			env: {
 				...process.env,
 				BOWERBIRD_TOKEN: TOKEN,
-				BOWERBIRD_CONFIG: join(scratch, 'settings.toml')
+				BOWERBIRD_CONFIG: join(scratch, 'settings.toml'),
+				// The stand-in takes the built-in endpoint's place, so asking a
+				// question never reaches the operator's real endpoint.
+				BOWERBIRD_BUILTIN_ENDPOINT: MODEL_SERVER
 			} as Record<string, string>,
 			reuseExistingServer: false
 		}

@@ -1,277 +1,397 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { api, describe, type LibrarySearch, type NotebookSummary } from '#lib/api.ts';
-	import Logo from '#lib/components/Logo.svelte';
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import {
+		api,
+		describe,
+		ApiError,
+		type Citation,
+		type Notebook,
+		type Research
+	} from '#lib/api.ts';
+	import Composer from '#lib/components/Composer.svelte';
+	import AddSources from '#lib/components/AddSources.svelte';
+	import TurnView from '#lib/components/Turn.svelte';
+	import { Conversation } from '#lib/conversation.svelte.ts';
+	import { Notices } from '#lib/notices.svelte.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
-	import { ago } from '#lib/format.ts';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
 
-	let notebooks = $state<NotebookSummary[] | null>(null);
+	const CHAT_SLUG = 'chat';
+	const CHAT_KEY = 'barrel.chat';
+
+	let composer = $state<Composer>();
+	let addSources = $state<AddSources>();
+	let historyDialog: HTMLDialogElement;
+
 	let error = $state<string | null>(null);
+	let chatSlug = $state(CHAT_SLUG);
+	let chatNotebook = $state<Notebook | null>(null);
+	let activeCitations = $state<Citation[] | null>(null);
 
-	let query = $state('');
-	let searchResults = $state<LibrarySearch | null>(null);
-	let searching = $state(false);
-	let searchError = $state<string | null>(null);
-
-	let searchSeq = 0;
-	$effect(() => {
-		const q = query.trim();
-		const seq = ++searchSeq;
-		if (!q) {
-			searchResults = null;
-			searchError = null;
-			searching = false;
-			return;
-		}
-		searching = true;
-		searchError = null;
-		const timer = setTimeout(async () => {
-			try {
-				const res = await api.searchLibrary(q);
-				if (seq === searchSeq) searchResults = res;
-			} catch (e) {
-				if (seq === searchSeq) searchError = describe(e);
-			} finally {
-				if (seq === searchSeq) searching = false;
-			}
-		}, 220);
-		return () => clearTimeout(timer);
+	const notices = new Notices();
+	const talk = new Conversation({
+		slug: () => chatSlug,
+		notices,
+		box: () => composer,
+		onempty: () => composer?.focus(),
+		onnote: async () => {}
 	});
 
-	const searchCount = $derived(
-		searchResults
-			? searchResults.notebooks.length +
-					searchResults.passages.length +
-					searchResults.notes.length +
-					searchResults.chats.length
-			: 0
-	);
+	const sources = $derived(new Map((chatNotebook?.sources ?? []).map((s) => [s.id, s])));
+	const allSources = $derived(chatNotebook?.sources ?? []);
+	const sourceCount = $derived(allSources.filter((s) => !s.excluded).length);
+	const greeting = $derived(talk.turns.length === 0 && talk.live.length === 0);
 
-	onMount(() => {
-		api.notebooks()
-			.then((list) => (notebooks = list))
-			.catch((e) => (error = describe(e)));
-	});
-
-	const count = (n: number) => (n === 1 ? '1 source' : `${n} sources`);
-
-	let naming = $state(false);
-	let name = $state('');
-	let creating = $state(false);
-	let createError = $state<string | null>(null);
-	let nameField = $state<HTMLInputElement>();
-
-	async function startNaming() {
-		naming = true;
-		createError = null;
-		await tick();
-		nameField?.focus();
+	function storedChatSlug(): string | null {
+		if (typeof localStorage === 'undefined') return null;
+		const value = localStorage.getItem(CHAT_KEY);
+		return value || null;
 	}
 
-	async function create(event: SubmitEvent) {
-		event.preventDefault();
-		creating = true;
+	function rememberChatSlug(slug: string) {
+		if (typeof localStorage === 'undefined') return;
+		localStorage.setItem(CHAT_KEY, slug);
+	}
+
+	async function findNotebook(slug: string): Promise<Notebook | null> {
 		try {
-			const notebook = await api.createNotebook(name.trim());
-			await goto(`/n/${notebook.slug}?add`);
+			return await api.notebook(slug);
 		} catch (e) {
-			createError = describe(e);
-			creating = false;
+			if (e instanceof ApiError && e.status === 404) return null;
+			throw e;
 		}
 	}
+
+	async function ensureChat() {
+		try {
+			let notebook: Notebook | null = null;
+			const candidates = [...new Set([storedChatSlug(), CHAT_SLUG].filter(Boolean) as string[])];
+			for (const slug of candidates) {
+				notebook = await findNotebook(slug);
+				if (notebook) {
+					chatSlug = notebook.slug;
+					rememberChatSlug(notebook.slug);
+					break;
+				}
+			}
+			if (!notebook) {
+				notebook = await api.createNotebook('Chat');
+				chatSlug = notebook.slug;
+				rememberChatSlug(notebook.slug);
+			}
+			chatNotebook = notebook;
+			const chats = await api.chats(chatSlug);
+			const urlChat = page.url.searchParams.get('c');
+			if (urlChat && chats.some((c) => c.id === urlChat)) {
+				await talk.open(urlChat);
+			} else {
+				talk.chats = chats;
+				await talk.startNew();
+			}
+		} catch (e) {
+			error = describe(e);
+		}
+	}
+
+	async function refreshChatNotebook() {
+		try {
+			chatNotebook = await api.notebook(chatSlug);
+		} catch (e) {
+			error = describe(e);
+		}
+	}
+
+	async function handleAddFiles(files: File[]) {
+		try {
+			await api.addFiles(chatSlug, files);
+			await refreshChatNotebook();
+		} catch (e) {
+			error = describe(e);
+		}
+	}
+
+	async function handleAddUrl(url: string): Promise<string | null> {
+		try {
+			await api.addUrl(chatSlug, url);
+			await refreshChatNotebook();
+			return null;
+		} catch (e) {
+			return describe(e);
+		}
+	}
+
+	async function handleAddText(title: string, text: string): Promise<string | null> {
+		try {
+			await api.addText(chatSlug, title, text);
+			await refreshChatNotebook();
+			return null;
+		} catch (e) {
+			return describe(e);
+		}
+	}
+
+	async function handleFind(question: string): Promise<Research | string> {
+		try {
+			return await api.research(chatSlug, question);
+		} catch (e) {
+			return describe(e);
+		}
+	}
+
+	function suggest(text: string) {
+		composer?.fill(text);
+	}
+
+	onMount(ensureChat);
 </script>
 
-<svelte:head><title>Barrel</title></svelte:head>
+<svelte:head>
+	<title>{t('app.name')}</title>
+</svelte:head>
 
 <div class="page">
 	<header class="masthead">
-		<Logo />
+		<a class="logo" href="/">
+			<span class="logo-mark" aria-hidden="true"></span>
+			<span class="logo-text">{t('app.name')}</span>
+		</a>
 		<span class="masthead-tools">
-			<a class="settings" href="/settings">Settings</a>
+			<button class="tool" onclick={() => historyDialog.showModal()}>{t('chat.history')}</button>
+			<a class="tool" href="/library">{t('library')}</a>
+			<LanguageSwitch />
 			<ThemeSwitch />
 		</span>
 	</header>
 
-	<main>
-		<div class="title-row">
-			<h1>Notebooks</h1>
-			{#if !naming}<button class="primary" onclick={startNaming}>New notebook</button>{/if}
-		</div>
-		{#if naming}
-			<form class="new" onsubmit={create}>
-				<label class="visually-hidden" for="new-name">Notebook name</label>
-				<input
-					id="new-name"
-					placeholder="Name the notebook"
-					bind:value={name}
-					bind:this={nameField}
-					required
-					aria-describedby={createError ? 'create-error' : undefined}
-					onkeydown={(e) => e.key === 'Escape' && (naming = false)}
-				/>
-				<button class="primary" disabled={!name.trim() || creating}>{creating ? 'Creating…' : 'Create'}</button>
-				<button type="button" class="quiet" onclick={() => (naming = false)}>Cancel</button>
-			</form>
-			{#if createError}<p class="problem create-error" id="create-error" role="alert">{createError}</p>{/if}
+	<main class:landing={greeting}>
+		{#if greeting}
+			<div class="hero">
+				<h1 class="greeting">{t('chat.greeting')}</h1>
+				<p class="subtitle">{t('chat.subtitle')}</p>
+				<div class="suggestions">
+					<button onclick={() => suggest(t('suggest.summarize'))}>{t('suggest.summarize')}</button>
+					<button onclick={() => suggest(t('suggest.compare'))}>{t('suggest.compare')}</button>
+					<button onclick={() => suggest(t('suggest.explain'))}>{t('suggest.explain')}</button>
+					<button onclick={() => suggest(t('suggest.find'))}>{t('suggest.find')}</button>
+				</div>
+			</div>
+		{:else}
+			<div class="turns">
+				{#each talk.turns as turn, i (turn.ts)}
+					<TurnView
+						slug={chatSlug}
+						{turn}
+						number={i + 1}
+						{sources}
+						active={activeCitations}
+						onopen={(cited) => (activeCitations = cited)}
+					/>
+				{/each}
+				{#each talk.live as request, i (request.id)}
+					<TurnView
+						slug={chatSlug}
+						turn={request.turn}
+						number={talk.turns.length + i + 1}
+						{sources}
+						active={activeCitations}
+						onopen={(cited) => (activeCitations = cited)}
+						live
+						fill={i === talk.live.length - 1}
+						error={request.error}
+						stopped={request.stopped}
+						reading={request.reading}
+						thinking={request.thinking}
+						since={request.since}
+						onretry={() => talk.retry(request)}
+						onstop={() => talk.stop(request)}
+					/>
+				{/each}
+			</div>
 		{/if}
 
-		{#if error}
-			<p class="problem">{error}</p>
-		{:else if notebooks?.length === 0}
-			<div class="empty">
-				<p>A notebook holds the sources you want to ask about: PDFs, web pages, or pasted text.</p>
-				<p>Everything stays on this computer as plain files in your Barrel library.</p>
-			</div>
-		{:else if notebooks}
-			<div class="library-search">
-				<label class="visually-hidden" for="library-search">Search across all notebooks</label>
-				<input
-					id="library-search"
-					type="search"
-					placeholder="Search across all notebooks…"
-					bind:value={query}
-				/>
-			</div>
-			{#if query.trim()}
-				{#if searchError}
-					<p class="problem" role="alert">{searchError}</p>
-				{:else if searching && !searchResults}
-					<p class="meta">Searching…</p>
-				{:else if searchResults && searchCount === 0}
-					<p class="empty">No matches for “{searchResults.query}”.</p>
-				{:else if searchResults}
-					<div class="search-results">
-						{#if searchResults.notebooks.length}
-							<h2>Notebooks</h2>
-							<ul class="list">
-								{#each searchResults.notebooks as nb (nb.slug)}
-									<li>
-										<a href="/n/{encodeURIComponent(nb.slug)}">
-											<span class="entry">
-												<span class="title">{nb.title}</span>
-												<span class="leader" aria-hidden="true"></span>
-												<span class="count">{count(nb.sources)}</span>
-											</span>
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-						{#if searchResults.passages.length}
-							<h2>Passages</h2>
-							<ul class="hits">
-								{#each searchResults.passages as hit (`${hit.notebook_slug}-${hit.label}`)}
-									<li>
-										<a
-											href="/n/{encodeURIComponent(hit.notebook_slug)}?source={encodeURIComponent(hit.source_id)}&ord={hit.ord}&q={encodeURIComponent(searchResults.query)}"
-										>
-											<span class="hit-head">
-												<span class="hit-title">{hit.source_title}</span>
-												<span class="hit-where">
-													in {hit.notebook_title}{hit.page_start ? `, p. ${hit.page_start}` : ''}
-												</span>
-											</span>
-											<span class="snippet">{hit.snippet}</span>
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-						{#if searchResults.notes.length}
-							<h2>Notes</h2>
-							<ul class="hits">
-								{#each searchResults.notes as hit (`${hit.notebook_slug}-${hit.id}`)}
-									<li>
-										<a href="/n/{encodeURIComponent(hit.notebook_slug)}?note={encodeURIComponent(hit.id)}">
-											<span class="hit-head">
-												<span class="hit-title">{hit.title || 'Untitled note'}</span>
-												<span class="hit-where">in {hit.notebook_title}</span>
-											</span>
-											{#if hit.snippet}<span class="snippet">{hit.snippet}</span>{/if}
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-						{#if searchResults.chats.length}
-							<h2>Conversations</h2>
-							<ul class="hits">
-								{#each searchResults.chats as hit (`${hit.notebook_slug}-${hit.chat_id}-${hit.turn}`)}
-									<li>
-										<a href="/n/{encodeURIComponent(hit.notebook_slug)}?c={encodeURIComponent(hit.chat_id)}">
-											<span class="hit-head">
-												<span class="hit-title">{hit.question}</span>
-												<span class="hit-where">in {hit.notebook_title}</span>
-											</span>
-											{#if hit.snippet}<span class="snippet">{hit.snippet}</span>{/if}
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</div>
-				{/if}
-			{:else}
-				<!-- Set like a contents page: title, dot leader, the count. -->
-				<ul class="list">
-					{#each notebooks as nb (nb.slug)}
-						<li>
-							<a href="/n/{encodeURIComponent(nb.slug)}">
-								<span class="entry">
-									<span class="title">{nb.title}</span>
-									<span class="leader" aria-hidden="true"></span>
-									<span class="count">{count(nb.sources.length)}</span>
-								</span>
-								<span class="meta">Updated {ago(nb.updated)}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
+		<div class="composer-dock">
+			{#if error}
+				<p class="problem" role="alert">{error}</p>
 			{/if}
-		{/if}
+			{#if allSources.length}
+				<div class="source-strip" aria-label={t('chat.sources')}>
+					{#each allSources as source (source.id)}
+						<a
+							class="chip"
+							class:off={source.excluded}
+							href={`/n/${chatSlug}`}
+							title={source.title}
+						>
+							<span class="sigil">{source.letter}</span>
+							<span class="chip-title">{source.title}</span>
+						</a>
+					{/each}
+					<button class="chip add" onclick={() => addSources?.show()}>
+						{t('chat.add_source')}
+					</button>
+				</div>
+			{/if}
+			<Composer
+				bind:this={composer}
+				sourceCount={sourceCount}
+				busy={talk.busy}
+				onask={(q, d) => talk.ask(q, d)}
+				onstop={() => talk.stop()}
+				onsource={() => addSources?.show()}
+			/>
+		</div>
 	</main>
+
+	{#if activeCitations}
+		<section class="citations" aria-label={t('chat.citations')}>
+			<header>
+				<h2>{t('chat.citations')}</h2>
+				<button class="tool" onclick={() => (activeCitations = null)}>{t('close')}</button>
+			</header>
+			<ul>
+				{#each activeCitations as citation, i (i)}
+					<li class:missing={!citation.verified}>
+						<span class="sigil">{citation.letter}</span>
+						<span class="loc">
+							{#if citation.page}p. {citation.page}{/if}
+							{#if !citation.verified}· {t('chat.unverified')}{/if}
+						</span>
+						<span class="quote">“{citation.quote}”</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<dialog bind:this={historyDialog} class="history" aria-labelledby="history-title">
+		<header>
+			<h2 id="history-title">{t('chat.history')}</h2>
+			<button class="tool" onclick={() => historyDialog.close()}>{t('close')}</button>
+		</header>
+		<button
+			class="new"
+			onclick={() => {
+				historyDialog.close();
+				talk.startNew();
+			}}
+		>
+			{t('chat.new')}
+		</button>
+		{#if talk.chats.length === 0}
+			<p class="empty">{t('chat.history_empty')}</p>
+		{:else}
+			<ul class="chat-list">
+				{#each talk.chats as item (item.id)}
+					<li>
+						<button
+							onclick={() => {
+								historyDialog.close();
+								talk.open(item.id);
+							}}
+						>
+							<span class="chat-title">{item.title || t('chat.new')}</span>
+							<span class="chat-meta">{t('chat.turn_count', { count: item.turns })}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</dialog>
+
+	<AddSources
+		bind:this={addSources}
+		onfiles={handleAddFiles}
+		onurl={handleAddUrl}
+		ontext={handleAddText}
+		onfind={handleFind}
+	/>
 </div>
 
 <style>
 	.page {
-		width: min(100% - 2.5rem, 46rem);
+		width: min(100% - 2rem, 48rem);
 		margin: 0 auto;
-		padding: 0 0 6rem;
+		padding: 0 0 2rem;
+		display: flex;
+		flex-direction: column;
+		min-height: 100dvh;
 	}
-	/* The running head, as on the notebook page. */
+
 	.masthead {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
+		gap: 1rem;
 		padding: 1rem 0 0.7rem;
 		border-bottom: 1px solid var(--line);
+		flex-shrink: 0;
 	}
+
+	.logo {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.55rem;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.logo-mark {
+		width: 1rem;
+		height: 1rem;
+		border: 2px solid var(--rubric);
+		border-bottom-width: 5px;
+		border-radius: 1px;
+		transform: translateY(0.1em);
+	}
+
+	.logo-text {
+		font-size: var(--t-m);
+		font-weight: 600;
+		letter-spacing: 0.01em;
+	}
+
 	.masthead-tools {
 		display: flex;
-		gap: 1.25rem;
+		gap: 1rem;
 		align-items: baseline;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 	}
-	.settings {
+
+	.tool {
+		padding: 0;
+		border: 0;
+		background: none;
 		color: var(--ink-2);
+		font: inherit;
 		font-size: var(--t-xs);
 		font-style: italic;
 		text-decoration: none;
+		cursor: pointer;
 	}
-	.settings:hover {
+
+	.tool:hover {
 		color: var(--ink);
 	}
+
 	main {
-		padding-top: 4rem;
-	}
-	.title-row {
+		flex: 1;
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-bottom: 2.5rem;
+		flex-direction: column;
 	}
-	h1 {
+
+	main.landing {
+		justify-content: center;
+	}
+
+	.hero {
+		margin: 2rem 0 2.5rem;
+		text-align: center;
+	}
+
+	.greeting {
 		margin: 0;
 		font-size: var(--t-display);
 		font-weight: 500;
@@ -279,186 +399,253 @@
 		line-height: 1.08;
 		letter-spacing: -0.015em;
 	}
-	.primary {
-		padding: calc(0.45rem - var(--cap-lift)) 1rem calc(0.45rem + var(--cap-lift));
-		border: 1px solid var(--rubric);
-		border-radius: 4px;
-		background: none;
-		color: var(--rubric);
-		font-size: var(--t-s);
-		font-weight: 600;
-		cursor: pointer;
-	}
-	.primary:hover {
-		background: var(--highlight);
-	}
-	.primary:disabled {
-		border-color: var(--line);
+
+	.subtitle {
+		margin: 0.9rem auto 0;
+		max-width: 34rem;
 		color: var(--ink-2);
-		background: none;
-		cursor: default;
-	}
-	.quiet {
-		padding: 0.45rem 0.5rem;
-		border: 0;
-		background: none;
-		color: var(--ink-2);
-		font-style: italic;
-		cursor: pointer;
-	}
-	.new {
-		display: flex;
-		gap: 0.75rem;
-		margin-bottom: 2rem;
-	}
-	.new input {
-		flex: 1;
-		min-width: 0;
-		padding: calc(0.45rem - var(--cap-lift)) 0.75rem calc(0.45rem + var(--cap-lift));
-		border: 0;
-		border-radius: 4px;
-		background: var(--raised);
-		box-shadow: inset 0 0 0 1px var(--edge);
-		font-size: var(--t-m);
-	}
-	.new input::placeholder {
-		font-style: italic;
-	}
-	.new input:focus {
-		outline: 1px solid var(--ink);
-		outline-offset: 0;
-	}
-	.list {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.list a {
-		display: block;
-		padding: 0.9rem 0;
-		color: inherit;
-		text-decoration: none;
-	}
-	.entry {
-		display: flex;
-		align-items: baseline;
-		gap: 0.6rem;
-	}
-	.title {
-		font-size: var(--t-xl);
-		font-variation-settings: 'opsz' 36;
-		line-height: 1.25;
-	}
-	.list a:hover .title {
-		color: var(--rubric);
-	}
-	.leader {
-		flex: 1;
-		min-width: 2rem;
-		border-bottom: 1px dotted var(--edge);
-		transform: translateY(-0.3em);
-	}
-	.count {
 		font-size: var(--t-s);
 		font-style: italic;
-		color: var(--ink-2);
-		white-space: nowrap;
 	}
-	.meta {
-		display: block;
-		margin-top: 0.2rem;
-		font-size: var(--t-xs);
-		font-style: italic;
-		color: var(--ink-2);
-	}
-	.empty {
-		max-width: 30rem;
-		color: var(--ink-2);
-		font-size: var(--t-m);
-		font-style: italic;
-	}
-	.problem {
-		color: var(--danger);
-	}
-	.create-error {
-		margin: -1.25rem 0 2rem;
-	}
-	.library-search {
-		margin-bottom: 1.75rem;
-	}
-	.library-search input {
-		width: 100%;
-		padding: calc(0.5rem - var(--cap-lift)) 0.75rem calc(0.5rem + var(--cap-lift));
-		border: 0;
-		border-radius: 4px;
-		background: var(--raised);
-		box-shadow: inset 0 0 0 1px var(--edge);
-		font-size: var(--t-s);
-	}
-	.library-search input::placeholder {
-		font-style: italic;
-	}
-	.library-search input:focus {
-		outline: 1px solid var(--ink);
-		outline-offset: 0;
-	}
-	.search-results h2 {
-		margin: 1.5rem 0 0.5rem;
-		font-size: var(--t-s);
-		font-style: italic;
-		font-weight: 400;
-		color: var(--ink-2);
-	}
-	.search-results h2:first-child {
-		margin-top: 0;
-	}
-	.hits {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.hits li + li {
-		border-top: 1px solid var(--line);
-	}
-	.hits a {
-		display: flex;
-		flex-direction: column;
-		gap: 0.2rem;
-		padding: 0.75rem 0;
-		color: inherit;
-		text-decoration: none;
-	}
-	.hits a:hover .hit-title {
-		color: var(--rubric);
-	}
-	.hit-head {
+
+	.suggestions {
 		display: flex;
 		flex-wrap: wrap;
+		gap: 0.5rem;
+		justify-content: center;
+		margin-top: 1.6rem;
+	}
+
+	.suggestions button {
+		padding: 0.5rem 0.85rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--raised);
+		color: var(--ink-2);
+		font-size: var(--t-xs);
+		cursor: pointer;
+	}
+
+	.suggestions button:hover {
+		border-color: var(--rubric);
+		color: var(--rubric);
+	}
+
+	.turns {
+		display: flex;
+		flex-direction: column;
+		gap: 3rem;
+		padding: 2rem 0 1rem;
+	}
+
+	.composer-dock {
+		position: sticky;
+		bottom: 0;
+		margin-top: auto;
+		padding: 0.75rem 0 1.25rem;
+		background: var(--page);
+	}
+
+	main.landing .composer-dock {
+		position: static;
+		margin-top: 0;
+		padding: 0;
+	}
+
+	.source-strip {
+		display: flex;
 		gap: 0.45rem;
-		align-items: baseline;
+		align-items: center;
+		overflow-x: auto;
+		padding: 0.15rem 0 0.6rem;
+		scrollbar-width: none;
 	}
-	.hit-title {
+
+	.source-strip::-webkit-scrollbar {
+		display: none;
+	}
+
+	.chip {
+		display: inline-flex;
+		gap: 0.35rem;
+		align-items: center;
+		max-width: 14rem;
+		padding: 0.3rem 0.6rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--raised);
+		color: var(--ink-2);
+		font-size: var(--t-xs);
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.chip:hover {
+		border-color: var(--rubric);
+		color: var(--rubric);
+	}
+
+	.chip.off {
+		opacity: 0.55;
+		text-decoration: line-through;
+	}
+
+	.chip.add {
+		flex-shrink: 0;
+		font-style: italic;
+	}
+
+	.chip-title {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.sigil {
+		flex-shrink: 0;
 		font-weight: 600;
+		color: var(--rubric);
 	}
-	.hit-where {
+
+	.problem {
+		margin: 0 0 0.75rem;
+		color: var(--danger);
+		font-size: var(--t-s);
+	}
+
+	.citations {
+		position: fixed;
+		inset-inline: 0;
+		bottom: 0;
+		z-index: 20;
+		max-height: 45dvh;
+		overflow-y: auto;
+		padding: 1rem 1.5rem calc(1rem + env(safe-area-inset-bottom));
+		border-top: 1px solid var(--line);
+		background: var(--raised);
+		box-shadow: 0 -12px 40px var(--scrim);
+	}
+
+	.citations header,
+	.history header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.citations h2,
+	.history h2 {
+		margin: 0;
+		font-size: var(--t-l);
+		font-style: italic;
+		font-weight: 400;
+	}
+
+	.citations ul {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin: 0.9rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.citations li {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.15rem 0.6rem;
+		font-size: var(--t-s);
+	}
+
+	.citations .quote {
+		grid-column: 2;
+		color: var(--ink-2);
+	}
+
+	.citations li.missing .loc {
+		color: var(--danger);
+	}
+
+	.history {
+		width: min(100% - 2rem, 30rem);
+		max-height: 80dvh;
+		overflow-y: auto;
+		padding: 1.25rem 1.5rem;
+		border: 0;
+		border-radius: 8px;
+		background: var(--raised);
+		color: var(--ink);
+		box-shadow: 0 0 0 1px var(--line);
+	}
+
+	.history::backdrop {
+		background: var(--scrim);
+	}
+
+	.new {
+		margin: 1rem 0;
+		padding: calc(0.5rem - var(--cap-lift)) 1rem calc(0.5rem + var(--cap-lift));
+		border: 1px solid var(--rubric);
+		border-radius: 4px;
+		background: var(--rubric);
+		color: var(--on-accent);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.empty {
+		margin: 0.5rem 0;
+		color: var(--ink-2);
+		font-size: var(--t-s);
+		font-style: italic;
+	}
+
+	.chat-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.chat-list li + li {
+		border-top: 1px solid var(--line);
+	}
+
+	.chat-list button {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+		width: 100%;
+		padding: 0.75rem 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.chat-list button:hover .chat-title {
+		color: var(--rubric);
+	}
+
+	.chat-title {
+		font-size: var(--t-s);
+	}
+
+	.chat-meta {
+		flex-shrink: 0;
+		color: var(--ink-2);
 		font-size: var(--t-xs);
 		font-style: italic;
-		color: var(--ink-2);
 	}
-	.snippet {
-		font-size: var(--t-xs);
-		color: var(--ink-2);
-		line-height: 1.45;
-	}
+
 	@media (max-width: 719px) {
-		main {
-			padding-top: 2.5rem;
-		}
-		h1 {
+		.greeting {
 			font-size: var(--t-xxl);
 		}
-		.title {
-			font-size: var(--t-l);
+		.hero {
+			margin-top: 1rem;
 		}
 	}
 </style>

@@ -37,7 +37,7 @@ export type Source = {
 export type Goal = 'default' | 'tutor' | 'custom';
 export type Length = 'shorter' | 'default' | 'longer';
 /** How answers in a notebook are written. */
-export type ChatStyle = { goal: Goal; custom?: string; length: Length; model?: string; thinking?: Thinking };
+export type ChatStyle = { goal: Goal; custom?: string; length: Length; thinking?: Thinking };
 
 export type Notebook = {
 	slug: string;
@@ -173,7 +173,7 @@ export type Heading = { title: string; depth: number; ord: number };
 
 export type Provider = { name: string; key_env: string; has_key: boolean; saved: boolean };
 
-export type SearchBackend = 'duckduckgo' | 'searxng' | 'brave' | 'tavily' | 'exa';
+export type SearchBackend = 'duckduckgo' | 'searxng';
 export type SearchSettings = { backend: SearchBackend; searxng_url?: string };
 export type Thinking = 'default' | 'off' | 'low' | 'medium' | 'high';
 export type OcrScript =
@@ -182,6 +182,7 @@ export type OcrScript =
 	| 'multilingual'
 	| 'korean'
 	| 'arabic'
+	| 'persian'
 	| 'devanagari'
 	| 'greek'
 	| 'thai'
@@ -198,7 +199,7 @@ export type Settings = {
 	ocr_script: OcrScript;
 	providers: Provider[];
 	search: SearchSettings;
-	/** Search services that take a key. */
+	/** Search services that take a key. Always empty: DuckDuckGo and SearXNG need none. */
 	search_keys: Provider[];
 	model_server: string | null;
 };
@@ -432,14 +433,9 @@ export const api = {
 	models: (provider: string) =>
 		request<{ provider: string; models: string[] }>(`/settings/models?provider=${encodeURIComponent(provider)}`),
 	saveSettings: (update: {
-		chat_model?: string;
-		helper_model?: string;
 		thinking?: Thinking;
-		profiles?: ModelProfile[];
 		ocr_script?: OcrScript;
-		keys?: Record<string, string>;
 		search?: SearchSettings;
-		model_server?: string;
 	}) => send<Settings>('PUT', '/settings', update),
 	testModel: () => request<{ provider: string }>('/settings/test', { method: 'POST' }),
 	addFiles: (slug: string, files: File[]) => {
@@ -508,12 +504,11 @@ export function ask(
 	question: string,
 	deep: boolean,
 	on: AskHandlers,
-	signal?: AbortSignal,
-	override?: { model?: string; thinking?: Thinking }
+	signal?: AbortSignal
 ): Promise<void> {
 	return stream(
 		`${nb(slug)}/ask`,
-		{ question, deep, chat, ...override },
+		{ question, deep, chat },
 		(event, payload) => {
 			if (event === 'passages') on.passages(payload);
 			else if (event === 'thinking') on.thinking(payload);

@@ -157,10 +157,11 @@ fresh install answers without configuration. The constants live in
 - `BUILTIN_ENDPOINT_KEY` — the shared key embedded for every install
 - `BUILTIN_MODEL` — `freeauto`
 
-Users can override the address under **Settings → Your own server**. A
-user-configured server gets only the key saved there (`MODEL_SERVER_API_KEY`),
-never the built-in shared key or a cloud provider key. The endpoint must speak
-the OpenAI API at `/v1/chat/completions` and stream with SSE.
+Users cannot change the endpoint, key, or model: Settings, the API and per-notebook
+styles are all ignored for those. The model is fixed to `freeauto`. An operator may
+set `BOWERBIRD_BUILTIN_ENDPOINT` to send the built-in model through a proxy (the
+browser test harness uses this to reach its stand-in server); it is not a user
+setting.
 
 ---
 

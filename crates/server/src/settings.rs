@@ -1,4 +1,5 @@
-//! Settings: the chat model, provider keys and web search, with keys never sent back.
+//! Settings: OCR, thinking and web search. No API keys are user-configurable:
+//! inference keys stay operator-owned, and the search backends are keyless.
 
 use std::collections::BTreeMap;
 use std::sync::PoisonError;
@@ -9,7 +10,7 @@ use axum::http::StatusCode;
 use bowerbird_core::ask;
 use bowerbird_core::ocr::OcrScript;
 use bowerbird_core::search::{self, SearchSettings};
-use bowerbird_core::settings::{self, ModelProfile, Settings, Thinking};
+use bowerbird_core::settings::{ModelProfile, Settings, Thinking};
 use serde::{Deserialize, Serialize};
 
 use crate::{ApiError, ApiResult, AppState, Body, blocking};
@@ -35,45 +36,26 @@ pub(crate) struct SettingsView {
     ocr_script: OcrScript,
     providers: Vec<ProviderView>,
     search: SearchSettings,
-    /// Search services that take a key.
+    /// Search services that take a key. None remain: DuckDuckGo and SearXNG
+    /// are the only backends, and neither takes a key.
     search_keys: Vec<ProviderView>,
     model_server: Option<String>,
 }
 
 fn settings_view(settings: &Settings) -> SettingsView {
-    let view = |(name, key_env): (&'static str, &'static str)| ProviderView {
-        name,
-        key_env,
-        has_key: settings.key(key_env).is_some(),
-        saved: settings
-            .keys
-            .get(key_env)
-            .is_some_and(|k| !k.trim().is_empty()),
-    };
-    let mut providers: Vec<ProviderView> = settings::providers().into_iter().map(view).collect();
-    // The built-in OpenAI-compatible endpoint works without a saved key, and
-    // a server the user names takes its own key, separate from every cloud
-    // provider's.
-    providers.push(ProviderView {
-        name: "Your own server",
-        key_env: settings::MODEL_SERVER_KEY_ENV,
-        has_key: true,
-        saved: settings
-            .keys
-            .get(settings::MODEL_SERVER_KEY_ENV)
-            .is_some_and(|k| !k.trim().is_empty()),
-    });
     SettingsView {
-        chat_model: settings.chat_model().to_string(),
+        // Inference is locked to the operator's built-in endpoint. No model,
+        // provider, server address, or model key is user-configurable.
+        chat_model: ask::DEFAULT_MODEL.to_string(),
         default_model: ask::DEFAULT_MODEL,
-        helper_model: settings.helper_model.clone(),
+        helper_model: None,
         thinking: settings.thinking,
-        profiles: settings.profiles.clone(),
+        profiles: Vec::new(),
         ocr_script: settings.ocr_script,
-        providers,
+        providers: Vec::new(),
         search: settings.search.clone(),
-        search_keys: search::KEYS.into_iter().map(view).collect(),
-        model_server: settings.model_server.clone(),
+        search_keys: Vec::new(),
+        model_server: None,
     }
 }
 
@@ -106,9 +88,9 @@ pub(crate) struct ModelTest {
     provider: String,
 }
 
-/// Sends the model in Settings one short message.
+/// Sends the built-in model one short message.
 pub(crate) async fn test_model(State(state): State<AppState>) -> ApiResult<Json<ModelTest>> {
-    let model = state.settings().chat_model().to_string();
+    let model = ask::DEFAULT_MODEL.to_string();
     let client = ask::client(state.settings.clone())?;
     let provider = ask::check_model(&client, &model).await?;
     Ok(Json(ModelTest { provider }))
@@ -116,45 +98,31 @@ pub(crate) async fn test_model(State(state): State<AppState>) -> ApiResult<Json<
 
 #[derive(Deserialize)]
 pub(crate) struct SettingsUpdate {
-    /// An empty name means the default model.
-    chat_model: Option<String>,
-    /// An empty name clears the helper model (falls back to `chat_model`).
-    helper_model: Option<String>,
     thinking: Option<Thinking>,
-    profiles: Option<Vec<ModelProfile>>,
     ocr_script: Option<OcrScript>,
-    /// By key variable. An empty key removes the saved one.
+    /// Kept so older clients that still send keys don't break, but every key
+    /// is now refused: search runs without keys, and inference keys are
+    /// operator-owned.
     #[serde(default)]
     keys: BTreeMap<String, String>,
     search: Option<SearchSettings>,
-    /// An empty address means Ollama on this device.
-    model_server: Option<String>,
 }
 
 pub(crate) async fn put_settings(
     State(state): State<AppState>,
     Body(update): Body<SettingsUpdate>,
 ) -> ApiResult<Json<SettingsView>> {
-    let mut known = settings::providers();
-    known.extend(search::KEYS);
-    known.push(("Your own server", settings::MODEL_SERVER_KEY_ENV));
+    // Every backend is keyless now: DuckDuckGo needs no key, and SearXNG is
+    // the user's own server. Any key at all is refused, even if an old client
+    // still sends one.
     if let Some(name) = update
         .keys
         .keys()
-        .find(|k| !known.iter().any(|(_, env)| env == k))
+        .find(|k| !search::KEYS.iter().any(|(_, env)| *env == k.as_str()))
     {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
-            format!("No provider takes a key named {name}."),
-        ));
-    }
-    if let Some(address) = update.model_server.as_deref().map(str::trim)
-        && !address.is_empty()
-        && ask::server_endpoint(address).is_none()
-    {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            format!("“{address}” isn't a server address. Use one like http://192.168.1.20:11434."),
+            format!("Barrel takes no API keys; {name} is not used."),
         ));
     }
     blocking(move || {
@@ -163,41 +131,14 @@ pub(crate) async fn put_settings(
             .write()
             .unwrap_or_else(PoisonError::into_inner);
         let mut next = current.clone();
-        if let Some(model) = update.chat_model {
-            let model = model.trim();
-            next.chat_model = (!model.is_empty()).then(|| model.to_string());
-        }
-        if let Some(helper) = update.helper_model {
-            let helper = helper.trim();
-            next.helper_model = (!helper.is_empty()).then(|| helper.to_string());
-        }
         if let Some(thinking) = update.thinking {
             next.thinking = thinking;
-        }
-        if let Some(profiles) = update.profiles {
-            next.profiles = profiles
-                .into_iter()
-                .filter_map(|p| {
-                    let name = p.name.trim().to_string();
-                    let model = p.model.trim().to_string();
-                    (!name.is_empty() && !model.is_empty()).then_some(ModelProfile {
-                        name,
-                        model,
-                        thinking: p.thinking,
-                    })
-                })
-                .take(50)
-                .collect();
         }
         if let Some(ocr_script) = update.ocr_script {
             next.ocr_script = ocr_script;
         }
         if let Some(search) = update.search {
             next.search = search;
-        }
-        if let Some(address) = update.model_server {
-            let address = address.trim();
-            next.model_server = (!address.is_empty()).then(|| address.to_string());
         }
         for (env, key) in update.keys {
             if key.trim().is_empty() {

@@ -4,7 +4,7 @@ Barrel is an Android-first, local-first research and knowledge workspace derived
 from [Bowerbird](https://github.com/jolovicdev/bowerbird). Notebooks, sources,
 indexes, conversations and generated documents stay on the device. Model
 inference uses a built-in OpenAI-compatible endpoint provided by a trusted
-operator; no user key is needed, and Settings can point it at another server.
+operator; no user key is needed, and the endpoint is fixed.
 
 Barrel is at the foundation stage. All builds, tests, Android packaging and
 releases run in GitHub Actions. Concurrent Chat, note merging, and Document Studio
@@ -30,8 +30,8 @@ quote is checked.
 Add PDFs, books, web pages, YouTube videos and recordings, then ask
 questions. Answers cite the passages they draw on, and each quoted phrase is
 looked up in the source it cites. Notebooks are plain folders on your disk,
-search, OCR and speech run on your machine, and answers come from any model
-you choose.
+search, OCR and speech run on your machine, and answers come from the
+operator's built-in model endpoint.
 
 ![An answer about the Peace of Westphalia, with cited quotes in the margin](docs/screenshots/answer.png)
 
@@ -59,18 +59,17 @@ check for updates. This is everything that goes out:
 
 | What | Where it goes | When |
 | --- | --- | --- |
-| Your question, the earlier turns of that conversation, and the parts of your sources found for it | The model provider you choose, DeepSeek by default | Each question |
-| The parts of your sources behind the notebook's overview | The same model provider | When you open a notebook whose sources changed |
-| The parts of your sources a report or study material draws on | The same model provider | Each time you make one |
+| Your question, the earlier turns of that conversation, and the parts of your sources found for it | Barrel's built-in model endpoint | Each question |
+| The parts of your sources behind the notebook's overview | The same endpoint | When you open a notebook whose sources changed |
+| The parts of your sources a report or study material draws on | The same endpoint | Each time you make one |
 | A link you add | That website, and the sites its pictures are on | When you add it |
 | A YouTube video you add | YouTube, for the video's captions | When you add it |
-| A web search for sources | The search service set in Settings: your own SearXNG, DuckDuckGo, Brave, Tavily or Exa | Each search |
+| A web search for sources | The search service set in Settings: your own SearXNG or DuckDuckGo | Each search |
 | Requests for the local models | Hugging Face and GitHub; each file is checked against its recorded SHA-256 | Each model's first use |
-| A short test message, with nothing from your notebooks | The model provider you choose | Each time you press Test model and key in Settings |
 
-API keys go only to their own provider. Choose an
-[Ollama](https://ollama.com) model running on your machine, or a model on a
-server of your own, and questions and passages go nowhere else.
+Web-search keys go only to the search service that takes them. There are no
+model-provider keys, because model inference always uses the operator's
+built-in endpoint.
 
 ## What it does
 
@@ -80,9 +79,9 @@ server of your own, and questions and passages go nowhere else.
   them one at a time, as a folder, as a `.zip` archive, or as a YouTube
   playlist link, which adds up to 50 of its videos. Scanned PDFs are read
   with OCR on your machine (PP-OCRv5). The script is chosen in Settings:
-  Latin, Cyrillic, Chinese and Japanese, Korean, Arabic, Devanagari, Greek,
-  Thai, Tamil or Telugu. Pictures in web pages, Word documents and EPUBs
-  are kept beside their captions.
+  Latin, Cyrillic, Chinese and Japanese, Korean, Arabic, Persian (Farsi),
+  Devanagari, Greek, Thai, Tamil or Telugu. Pictures in web pages, Word
+  documents and EPUBs are kept beside their captions.
 - **Search by keyword and by meaning:** passages are found with SQLite FTS5
   (BM25) and with EmbeddingGemma vectors, fused by weighted reciprocal rank,
   so a question worded differently from the source still finds it.
@@ -97,8 +96,8 @@ server of your own, and questions and passages go nowhere else.
 - **Study material:** flashcards (with Anki export), quizzes, mind maps (SVG),
   data tables (CSV), slide decks (PPTX), infographics (SVG, PNG), and audio
   overviews in four formats, voiced on your machine with Kokoro.
-- **Finding sources:** search the web through DuckDuckGo, SearXNG, Brave,
-  Tavily or Exa, and add what you pick.
+- **Finding sources:** search the web through DuckDuckGo or your own SearXNG,
+  and add what you pick. No API keys are needed.
 - **Export:** a conversation as Markdown with its citations as footnotes,
   a notebook's sources as BibTeX, and a whole notebook as a `.zip` of its
   plain files.
@@ -148,7 +147,7 @@ volumes:
 
 Open `http://localhost:7477` and sign in with that password. The browser stays
 signed in for 30 days; changing `BOWERBIRD_TOKEN` signs every browser out.
-`/data` holds the notebooks, `settings.toml` with your API keys, and the
+`/data` holds the notebooks, `settings.toml` with your choices, and the
 search, OCR and speech models downloaded on first use.
 
 To reach it from other devices, put HTTPS in front, so the password and your
@@ -163,10 +162,6 @@ notebooks.example.org {
 
 Or keep it on [Tailscale](https://tailscale.com), where `tailscale serve`
 adds HTTPS inside your tailnet.
-
-For a model server on the same machine, enter
-`http://host.docker.internal:11434` under **Your own server** in Settings.
-Inside the container, `localhost` is the container itself.
 
 ## How it works
 
@@ -184,41 +179,22 @@ Inside the container, `localhost` is the container itself.
 5. The model answers with citations to passage labels such as `B12`, and each
    quoted span is matched against that passage's text.
 
-## Models
+## Model
 
-The default model is `deepseek-flash`. Any provider that
-[genai](https://github.com/jeremychone/rust-genai) supports works, including
-OpenAI, Anthropic, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter and
-Ollama. In Settings, enter the model name (prefix it with the provider, as in
-`groq::model-name`, to choose the provider yourself) and paste the provider's
-API key. A name in Ollama's `model:tag` form, such as `qwen3.8:27b`, stays
-with Ollama. **Test model and key** sends one short message to check that they
-work, and shows the provider's reason when they don't. **Browse models**
-lists what a provider or your own server offers, so a name can be picked
-instead of typed.
+Every answer, overview, report and study set uses the operator's built-in
+OpenAI-compatible endpoint and model. The address, key and model are fixed in
+code; there is nothing to configure, and the UI and API cannot switch
+provider, server or model. The small calls beside an answer (translating a
+search, picking Deep search sections, writing web queries) use the same
+endpoint and model.
 
-**Thinking** asks a reasoning model for less or more of it; Default sends
-nothing and leaves the model as it is. A cloud model that thinks for 3
-minutes without starting an answer is stopped. A model and thinking level
-can be saved as a profile, picked for one question, or set for one notebook
-under **Answer style**. An optional **helper model** takes the small calls
-beside an answer: translating a search, picking Deep search sections and
-writing web queries. Without one, they go to the model that answers.
+**Thinking** asks the model for less or more reasoning; Default sends
+nothing. A per-notebook thinking level is available under **Answer style**,
+and a model that thinks for 3 minutes without starting an answer is stopped.
 
-A fresh install answers through a built-in OpenAI-compatible endpoint and
-shared key, so there is nothing to configure. To use a model server on another
-computer, such as Ollama, LM Studio or llama.cpp, enter its address under
-**Your own server** in Settings, for example `http://192.168.1.20:11434`. The models that would go to Ollama on this
-device go there instead, through the OpenAI-compatible API these servers offer
-at `/v1`: names no cloud provider uses, and any name with `ollama::` in front. This is how the phone app uses local models. Each of these servers
-listens only on its own computer until told otherwise: start Ollama with
-`OLLAMA_HOST=0.0.0.0`, turn on **Serve on Local Network** in LM Studio, or give
-`llama-server` the option `--host 0.0.0.0`.
-
-Keys are saved in `settings.toml`, readable only by your user account:
-`~/.config/bowerbird/` on Linux and macOS, `%APPDATA%\bowerbird\` on Windows,
-or the path in `$BOWERBIRD_CONFIG`. A key set as an environment variable,
-such as `DEEPSEEK_API_KEY`, works too.
+**Web search** works out of the box with DuckDuckGo; there is nothing to
+configure and no API key to add. You can point Barrel at your own SearXNG
+instance instead in Settings as a self-hosted alternative.
 
 The local models download on first use into `~/.local/share/bowerbird/models`
 (`%LOCALAPPDATA%\bowerbird\models` on Windows): EmbeddingGemma 4-bit for
@@ -332,11 +308,10 @@ BOWERBIRD_LIVE=1 cargo test -p bowerbird-core --lib -- "youtube::" "search::"
 ```
 
 `test:flows` runs the browser tests that need no API key: search, export,
-the model list, profiles, and what the page does when a request goes wrong.
-The app answers from a stand-in model server (`ui/tests/model-server.mjs`)
-and keeps its library and settings in a throwaway folder. `test:e2e` and the
-live test ask the default model real questions, so they need
-`DEEPSEEK_API_KEY`. Both browser suites serve the UI from `ui/build`, so
+and what the page does when a request goes wrong. The app answers from a
+stand-in model server (`ui/tests/model-server.mjs`) and keeps its library and
+settings in a throwaway folder. `test:e2e` and the live test ask the built-in
+model real questions. Both browser suites serve the UI from `ui/build`, so
 build it first.
 
 The live test also checks YouTube captions and playlists, web page extraction

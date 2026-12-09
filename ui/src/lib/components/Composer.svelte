@@ -1,21 +1,19 @@
 <script lang="ts">
-	import type { ModelProfile } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		sourceCount,
 		busy = false,
-		profiles = [],
-		selectedProfile = $bindable(''),
 		onask,
-		onstop
+		onstop,
+		onsource
 	}: {
 		sourceCount: number;
 		busy?: boolean;
-		profiles?: ModelProfile[];
-		/** Name of a saved profile selected for this question, or '' for notebook/Settings default. */
-		selectedProfile?: string;
 		onask: (question: string, deep: boolean) => void;
 		onstop: () => void;
+		/** Opens the source dialog; left out where the page offers no sources. */
+		onsource?: () => void;
 	} = $props();
 
 	let question = $state('');
@@ -24,6 +22,13 @@
 
 	export function focus() {
 		field.focus();
+	}
+
+	/** Puts a suggested question in the box and focuses it. */
+	export function fill(text: string) {
+		question = text;
+		field.focus();
+		requestAnimationFrame(grow);
 	}
 
 	/** Puts a question back after its answer failed, unless a new one is already typed. */
@@ -68,33 +73,32 @@
 	<textarea
 		id="question"
 		rows="1"
-		placeholder={sourceCount === 1 ? 'Ask this source' : `Ask the ${sourceCount} sources`}
+		placeholder={sourceCount === 0 ? t('chat.placeholder') : sourceCount === 1 ? t('chat.placeholder.one_source') : t('chat.placeholder.with_sources', { count: sourceCount })}
 		bind:value={question}
 		bind:this={field}
 		oninput={grow}
 		onkeydown={keydown}
 	></textarea>
 	<div class="controls">
-		{#if profiles.length > 0}
-			<select class="profile-select" aria-label="Model profile" bind:value={selectedProfile}>
-				<option value="">Default model</option>
-				{#each profiles as p (p.name)}
-					<option value={p.name}>{p.name}</option>
-				{/each}
-			</select>
+		{#if sourceCount > 0}
+			<label class="deep">
+				<input class="check" type="checkbox" bind:checked={deep} aria-describedby="deep-hint" />
+				{t('deep')}
+			</label>
 		{/if}
-		<label class="deep">
-			<input class="check" type="checkbox" bind:checked={deep} aria-describedby="deep-hint" />
-			Deep search
-		</label>
-		<button type="submit" disabled={!question.trim()}>Ask</button>
+		{#if onsource}
+			<button type="button" class="source" onclick={onsource}>
+				{sourceCount === 0 ? t('add_sources') : t('sources_count', { count: sourceCount })}
+			</button>
+		{/if}
+		<button type="submit" disabled={!question.trim()}>{t('send')}</button>
 		{#if busy}
-			<button type="button" class="stop" onclick={onstop}>Stop all</button>
+			<button type="button" class="stop" onclick={onstop}>{t('stop')}</button>
 		{/if}
 	</div>
 </form>
 <p id="deep-hint" class={deep ? 'hint' : 'visually-hidden'}>
-	Deep search reads every source's outline first, then whole sections that fit. Slower, finds more.
+	{t('deep_hint')}
 </p>
 
 <style>
@@ -131,20 +135,6 @@
 		gap: 0.75rem;
 		align-items: center;
 	}
-	.profile-select {
-		max-width: 9.5rem;
-		padding: 0.25rem 0.45rem;
-		border: 1px solid var(--line);
-		border-radius: 4px;
-		background: var(--page);
-		color: var(--ink-2);
-		font-size: var(--t-xs);
-		font-style: italic;
-	}
-	.profile-select:focus {
-		outline: 1px solid var(--ink);
-		color: var(--ink);
-	}
 	.deep {
 		display: flex;
 		gap: 0.45rem;
@@ -175,6 +165,16 @@
 		color: var(--ink-2);
 		cursor: default;
 	}
+	button.source {
+		border-color: var(--line);
+		background: transparent;
+		color: var(--ink-2);
+		font-weight: 500;
+	}
+	button.source:hover {
+		border-color: var(--rubric);
+		color: var(--rubric);
+	}
 	.stop {
 		background: transparent;
 		color: var(--rubric);
@@ -198,6 +198,13 @@
 		.controls {
 			flex: 1;
 			justify-content: space-between;
+		}
+		.controls::before {
+			content: '';
+			flex: 1;
+		}
+		button.source {
+			order: -1;
 		}
 	}
 </style>

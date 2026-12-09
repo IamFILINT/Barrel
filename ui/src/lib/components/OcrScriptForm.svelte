@@ -10,6 +10,7 @@
 		{ value: 'multilingual', label: 'Chinese, Japanese & English (Multilingual)' },
 		{ value: 'korean', label: 'Korean (Hangul & English)' },
 		{ value: 'arabic', label: 'Arabic' },
+		{ value: 'persian', label: 'Persian (Farsi)' },
 		{ value: 'devanagari', label: 'Devanagari (Hindi, Marathi, Nepali)' },
 		{ value: 'greek', label: 'Greek' },
 		{ value: 'thai', label: 'Thai' },
