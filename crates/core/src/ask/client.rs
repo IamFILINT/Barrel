@@ -993,9 +993,9 @@ mod tests {
             .into(),
             ..Default::default()
         }));
-        let client = client(settings).unwrap();
+        let test_client1 = client(settings).unwrap();
         assert_eq!(
-            check_model(&client, "freeauto").await.unwrap(),
+            check_model(&test_client1, "freeauto").await.unwrap(),
             address.trim_start_matches("http://")
         );
         let raw = request.await.unwrap().to_ascii_lowercase();
@@ -1009,8 +1009,8 @@ mod tests {
             keys: [("OPENAI_API_KEY".to_string(), "cloud-secret".to_string())].into(),
             ..Default::default()
         }));
-        let client = client(settings).unwrap();
-        check_model(&client, "freeauto").await.unwrap();
+        let test_client2 = client(settings).unwrap();
+        check_model(&test_client2, "freeauto").await.unwrap();
         let raw = request.await.unwrap().to_ascii_lowercase();
         assert!(!raw.contains("cloud-secret"), "{raw}");
         assert!(raw.contains("authorization: bearer none"), "{raw}");
@@ -1018,8 +1018,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_fresh_install_reaches_the_builtin_endpoint() {
-        let client = client(Arc::default()).unwrap();
-        let target = client.resolve_service_target("freeauto").await.unwrap();
+        let test_client = client(Arc::default()).unwrap();
+        let target = test_client.resolve_service_target("freeauto").await.unwrap();
         assert_eq!(target.model.adapter_kind, AdapterKind::OpenAI);
         assert_eq!(
             target.model.model_name.namespace_and_name().1,
