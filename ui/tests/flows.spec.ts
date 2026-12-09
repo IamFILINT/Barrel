@@ -72,6 +72,7 @@ test('search across the library finds a passage in another notebook and opens it
 	const word = `quillwort${Date.now()}`;
 	const slug = await notebook(request, 'Library', { Ferns: `The ${word} grows at the edge of cold lakes.` });
 	await page.goto(`/#token=${TOKEN}`);
+	await expect(page.getByLabel('Search across all notebooks')).toBeVisible();
 	await page.getByLabel('Search across all notebooks').fill(word);
 	const hit = page.locator(`.search-results .hits a[href^="/n/${slug}?source="]`);
 	await expect(hit).toHaveCount(1);
@@ -136,6 +137,7 @@ test('model, provider and server choices are ignored, and no API keys are accept
 	}
 
 	await page.goto(`/settings#token=${TOKEN}`);
+	await page.getByRole('button', { name: 'Model' }).click();
 	await expect(page.getByText('There is no model, provider, or API key to configure.')).toBeVisible();
 	await expect(page.getByLabel('Model for answers')).toHaveCount(0);
 	await expect(page.getByLabel('Brave')).toHaveCount(0);
