@@ -2,16 +2,33 @@ export type Lang = 'en' | 'fa';
 
 const KEY = 'barrel.lang';
 
+/** The language the device asks for, used until a choice is made. */
+function detect(): Lang {
+	if (typeof navigator === 'undefined') return 'en';
+	const langs: readonly string[] =
+		navigator.languages?.length ? navigator.languages : [navigator.language || ''];
+	return langs.some((l) => /^(fa|pes|prs)([-_]|$)/i.test(l)) ? 'fa' : 'en';
+}
+
+/** What the reader stored: a language, or 'auto' to follow the system. */
+function stored(): Lang | 'auto' | null {
+	if (typeof localStorage === 'undefined') return null;
+	const saved = localStorage.getItem(KEY);
+	return saved === 'fa' || saved === 'en' || saved === 'auto' ? saved : null;
+}
+
+/** The language to start with: a stored choice, or the system's. */
 function initial(): Lang {
-	if (typeof localStorage === 'undefined') return 'en';
-	const stored = localStorage.getItem(KEY);
-	if (stored === 'fa' || stored === 'en') return stored;
-	const nav = navigator.language?.toLowerCase() || '';
-	if (nav.startsWith('fa') || nav.startsWith('pes')) return 'fa';
-	return 'en';
+	const saved = stored();
+	return saved === null || saved === 'auto' ? detect() : saved;
 }
 
 let _lang = $state<Lang>(initial());
+let _auto = $state(stored() === 'auto');
+
+function persist(saved: Lang | 'auto') {
+	if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, saved);
+}
 
 export const lang = {
 	get value(): Lang {
@@ -19,12 +36,41 @@ export const lang = {
 	},
 	set value(v: Lang) {
 		_lang = v;
-		if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, v);
+		_auto = false;
+		persist(v);
+	}
+};
+
+/** Auto mode: follow the system language until a choice is made. */
+export const langAuto = {
+	get value(): boolean {
+		return _auto;
+	},
+	/** Go back to following the system language. */
+	system() {
+		_auto = true;
+		persist('auto');
+		_lang = detect();
+	},
+	/** Move through auto → fa → en → auto. */
+	cycle() {
+		const current: Lang | 'auto' = _auto ? 'auto' : _lang;
+		const order: readonly (Lang | 'auto')[] = ['auto', 'fa', 'en'];
+		const next = order[(order.indexOf(current) + 1) % order.length];
+		if (next === 'auto') this.system();
+		else lang.value = next;
 	}
 };
 
 export function setLang(v: Lang) {
 	lang.value = v;
+}
+
+// While following the system, a change to the device language changes the UI.
+if (typeof window !== 'undefined') {
+	window.addEventListener('languagechange', () => {
+		if (langAuto.value) _lang = detect();
+	});
 }
 
 export function dir(l: Lang = lang.value) {
@@ -59,6 +105,7 @@ export const dict: Dict = {
 	'theme.light': { en: 'Light', fa: 'روشن' },
 	'theme.dark': { en: 'Dark', fa: 'تیره' },
 	'language': { en: 'Language', fa: 'زبان' },
+	'language.auto': { en: 'Auto (system)', fa: 'خودکار (سیستم)' },
 	'language.en': { en: 'English', fa: 'انگلیسی' },
 	'language.fa': { en: 'Persian', fa: 'فارسی' },
 

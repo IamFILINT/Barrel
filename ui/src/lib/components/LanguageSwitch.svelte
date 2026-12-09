@@ -1,13 +1,19 @@
 <script lang="ts">
-	import { lang, t } from '#lib/i18n.svelte.ts';
+	import { lang, langAuto, t } from '#lib/i18n.svelte.ts';
 
-	function toggle() {
-		lang.value = lang.value === 'fa' ? 'en' : 'fa';
+	function cycle() {
+		langAuto.cycle();
 	}
 </script>
 
-<button class="lang" onclick={toggle} aria-label={t('language')} title={t('language')}>
-	{lang.value === 'fa' ? t('language.en') : t('language.fa')}
+<button class="lang" onclick={cycle} aria-label={t('language')} title={t('language')}>
+	{#if langAuto.value}
+		{t('language.auto')}
+	{:else if lang.value === 'fa'}
+		{t('language.en')}
+	{:else}
+		{t('language.fa')}
+	{/if}
 </button>
 
 <style>
