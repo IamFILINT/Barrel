@@ -81,7 +81,7 @@
 	let showThinking = $state(false);
 	let thinkingBox = $state<HTMLElement>();
 	let followThinking = true;
-	const hasThinkingText = $derived(thinking.trim().length > 0);
+	const hasThinkingText = $derived(thinking.trim().length > 0 || (turn.thinking?.trim().length ?? 0) > 0);
 	// The newest reasoning stays in view unless the reader scrolled up to read.
 	$effect(() => {
 		if (!thinking) {
@@ -191,6 +191,16 @@
 			</div>
 		{/if}
 	{:else}
+		{#if hasThinkingText}
+			<button
+				class="action"
+				aria-expanded={showThinking}
+				aria-controls="thinking-{number}"
+				onclick={() => (showThinking = !showThinking)}
+			>
+				{showThinking ? 'Hide thinking' : 'Show thinking'}
+			</button>
+		{/if}
 		<p class="meta tail" bind:this={tail}>
 			{turn.model}{#if turn.deep}, Deep search{/if}, {seconds(turn.timings.total_ms)} s.
 			{#if total === 0}
@@ -209,7 +219,12 @@
 			{/if}
 		</p>
 		{#if saveError}<p class="meta problem" role="alert">{saveError}</p>{/if}
-		{#if onsuggest}
+		{#if hasThinkingText && showThinking}
+			<div class="thinking" id="thinking-{number}" role="region" aria-label="The model's thinking">
+				{turn.thinking?.trim() ? turn.thinking : thinking}
+			</div>
+		{/if}
+{#if onsuggest}
 			<nav class="followups" aria-label={t('chat.follow_up')}>
 				<span class="ask">{t('chat.follow_up')}</span>
 				{#if turn.follow_ups?.length}

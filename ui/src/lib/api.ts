@@ -77,6 +77,8 @@ export type Turn = {
 	follow_ups?: string[];
 	/** Pictures in the passages the answer cites; none while it streams. */
 	figures?: Figure[];
+	/** The model's reasoning trace, if any. */
+	thinking?: string;
 };
 
 /** A picture from a web source. */

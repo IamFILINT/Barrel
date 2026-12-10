@@ -380,6 +380,7 @@ mod tests {
             timings: Timings::default(),
             deep: false,
             follow_ups: Vec::new(),
+            thinking: String::new(),
         }
     }
 

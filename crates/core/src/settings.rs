@@ -51,8 +51,8 @@ pub fn builtin_endpoint() -> &'static str {
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Thinking {
-    #[default]
     Default,
+    #[default]
     Off,
     Low,
     Medium,

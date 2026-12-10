@@ -101,6 +101,7 @@ async fn answers_with_a_verified_citation() {
         prompt,
         &ctx,
         &[],
+        bowerbird_core::settings::Thinking::Off,
         |_| {},
     )
     .await

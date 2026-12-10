@@ -321,6 +321,7 @@ async fn run_ask(
         prompt,
         &ctx,
         &[],
+        thinking,
         |event| {
             let _ = match event {
                 Event::Text(t) => write!(out, "{t}"),

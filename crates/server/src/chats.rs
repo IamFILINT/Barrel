@@ -256,6 +256,7 @@ async fn run_ask(
     } else {
         ask::system_prompt(&nb.chat)
     };
+    let mut thinking_buf = String::new();
     let mut answer = ask::answer(
         &client,
         &model,
@@ -265,13 +266,18 @@ async fn run_ask(
         prompt,
         &ctx,
         &history,
+        thinking,
         |event| match event {
             ask::Event::Text(text) => send_event(&tx, "text", text),
             ask::Event::Citation(c) => send_event(&tx, "cite", c),
-            ask::Event::Thinking(text) => send_event(&tx, "thinking", text),
+            ask::Event::Thinking(text) => {
+                thinking_buf.push_str(text);
+                send_event(&tx, "thinking", text);
+            }
         },
     )
     .await?;
+    answer.thinking = thinking_buf;
     answer.deep = body.deep && !plain;
 
     // Suggestions for what to ask next. A failure here must not lose the answer

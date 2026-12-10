@@ -87,12 +87,12 @@
 			<label for="notebook-thinking">{t('style.thinking')}</label>
 			<select id="notebook-thinking" bind:value={thinking}>
 				<option value="">{t('style.thinking_default')}</option>
-				<option value="default">{t('style.thinking_model')}</option>
 				<option value="off">{t('style.thinking_off')}</option>
 				<option value="low">{t('style.thinking_low')}</option>
 				<option value="medium">{t('style.thinking_medium')}</option>
 				<option value="high">{t('style.thinking_high')}</option>
 			</select>
+			<p class="hint">{t('style.thinking_hint')}</p>
 		</div>
 		{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 		<button class="submit" disabled={saving || (goal === 'custom' && !custom.trim())}>{saving ? t('saving') : t('save')}</button>

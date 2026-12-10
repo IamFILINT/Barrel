@@ -93,6 +93,7 @@ async fn guide_job(state: AppState, slug: String) -> ApiResult<Json<GuideState>>
         prompt,
         &ctx,
         &[],
+        thinking,
         |_| {},
     )
     .await?;

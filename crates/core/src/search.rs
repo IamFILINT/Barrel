@@ -51,7 +51,14 @@ pub async fn queries(client: &genai::Client, model: &str, question: &str) -> Res
     struct Queries {
         queries: Vec<String>,
     }
-    let reply = ask::complete(client, model, QUERIES_SYSTEM, question.to_string()).await?;
+    let reply = ask::complete(
+        client,
+        model,
+        QUERIES_SYSTEM,
+        question.to_string(),
+        crate::settings::Thinking::Off,
+    )
+    .await?;
     let parsed = ask::json_object(&reply)
         .and_then(|json| serde_json::from_str::<Queries>(json).ok())
         .map(|q| q.queries)

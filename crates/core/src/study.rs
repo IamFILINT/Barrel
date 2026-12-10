@@ -315,7 +315,18 @@ pub async fn write(
     ctx: &Context,
     now: u64,
 ) -> Result<StudySet> {
-    write_streaming(client, model, request, prompt, ctx, now, |_| {}, |_| {}).await
+    write_streaming(
+        client,
+        model,
+        request,
+        prompt,
+        ctx,
+        now,
+        |_| {},
+        |_| {},
+        crate::settings::Thinking::Off,
+    )
+    .await
 }
 
 /// Streaming variant of `write` that reports live reasoning chunks and
@@ -333,6 +344,7 @@ pub async fn write_streaming(
     now: u64,
     on_thinking: impl FnMut(&str),
     mut on_writing: impl FnMut(usize),
+    thinking: crate::settings::Thinking,
 ) -> Result<StudySet> {
     let system = match request.kind {
         Kind::Flashcards => FLASHCARDS_SYSTEM,
@@ -349,10 +361,18 @@ pub async fn write_streaming(
         format!("{system}\n{NO_LABELS}\n{NO_QUOTE_COUNTS}")
     };
     let mut chars = 0usize;
-    let reply = ask::complete_streaming(client, model, &system, prompt, on_thinking, |chunk| {
-        chars += chunk.chars().count();
-        on_writing(chars);
-    })
+    let reply = ask::complete_streaming(
+        client,
+        model,
+        &system,
+        prompt,
+        thinking,
+        on_thinking,
+        |chunk| {
+            chars += chunk.chars().count();
+            on_writing(chars);
+        },
+    )
     .await?;
     let mut set = parse(&reply, request, ctx, now).ok_or_else(|| {
         let what = match request.kind {

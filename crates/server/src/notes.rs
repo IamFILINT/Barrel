@@ -295,6 +295,7 @@ async fn report_job(
         prompt,
         &ctx,
         &[],
+        thinking,
         |event| match event {
             ask::Event::Text(text) => send_event(&tx, "text", text),
             ask::Event::Citation(c) => send_event(&tx, "cite", c),

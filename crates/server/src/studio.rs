@@ -291,6 +291,7 @@ async fn study_job(
                 );
             }
         },
+        thinking,
     )
     .await?;
     let (view, recorder) = blocking({

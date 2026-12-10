@@ -12,7 +12,7 @@ use crate::index::Index;
 use crate::notebook::{ChatStyle, Goal, Length, Notebook};
 use crate::retrieve::{self, Context, SectionRef};
 use crate::retry;
-use crate::settings::Settings;
+use crate::settings::{Settings, Thinking};
 use crate::{Error, Result};
 
 mod client;
@@ -178,6 +178,9 @@ pub struct Answer {
     /// Questions a reader could ask next, written from the answer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub follow_ups: Vec<String>,
+    /// The model's reasoning trace, when it streamed one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub thinking: String,
 }
 
 /// Settings shared with the model client, which reads keys at request time,
@@ -301,6 +304,7 @@ pub async fn answer(
     prompt: String,
     ctx: &Context,
     history: &[Exchange],
+    thinking: Thinking,
     mut on: impl FnMut(Event),
 ) -> Result<Answer> {
     let mut messages = vec![ChatMessage::system(system)];
@@ -328,7 +332,7 @@ pub async fn answer(
         model,
         server.as_deref(),
         silence_limit(model),
-        thinking_limit(model),
+        thinking_limit(model, thinking),
         started,
         &mut timings,
         ctx,
@@ -348,6 +352,7 @@ pub async fn answer(
         timings,
         deep: false,
         follow_ups: Vec::new(),
+        thinking: String::new(),
     })
 }
 
@@ -404,6 +409,7 @@ pub(crate) async fn complete_streaming(
     model: &str,
     system: &str,
     user: String,
+    thinking: Thinking,
     mut on_thinking: impl FnMut(&str),
     mut on_text: impl FnMut(&str),
 ) -> Result<String> {
@@ -417,7 +423,11 @@ pub(crate) async fn complete_streaming(
     .await
     .map_err(|e| model_error(model, server.as_deref(), e))?;
 
-    let mut watch = StallWatch::new(provider, silence_limit(model), thinking_limit(model));
+    let mut watch = StallWatch::new(
+        provider,
+        silence_limit(model),
+        thinking_limit(model, thinking),
+    );
     let mut text = String::new();
     let mut stop = None;
     loop {
@@ -456,11 +466,12 @@ pub(crate) async fn complete(
     model: &str,
     system: &str,
     user: String,
+    thinking: Thinking,
 ) -> Result<String> {
     let request = ChatRequest::new(vec![ChatMessage::system(system), ChatMessage::user(user)]);
     let server = own_server(client, model).await;
     let provider = server.as_deref().unwrap_or(provider_name(model));
-    let limit = thinking_limit(model);
+    let limit = thinking_limit(model, thinking);
     let call = retry::with_retries(|| client.exec_chat(model, request.clone(), None), transient);
     let response = if limit == Duration::MAX {
         call.await
@@ -489,6 +500,7 @@ pub async fn translate_for_search(
         model,
         SEARCH_LANGUAGE_SYSTEM,
         format!("The sources begin:\n{sample}\n\nQuestion: {question}"),
+        Thinking::Off,
     )
     .await?;
     Ok(reply.trim().to_string())
@@ -510,6 +522,7 @@ pub async fn follow_ups(
             "Question: {question}\n\nAnswer:\n{}\n\nWrite the three questions now.",
             plain_text(answer)
         ),
+        Thinking::Off,
     )
     .await?;
     let mut questions = Vec::new();
@@ -543,6 +556,7 @@ pub async fn pick_sections(
         model,
         DEEP_SYSTEM,
         format!("Outline:\n{outline}\nQuestion: {question}"),
+        Thinking::Off,
     )
     .await?;
     Ok(parse_picks(nb, &reply))
@@ -637,6 +651,7 @@ mod tests {
             timings: Timings::default(),
             deep: false,
             follow_ups: Vec::new(),
+            thinking: String::new(),
         };
         let guide = guide_from(answer, vec!["a".into()], &ctx);
         assert_eq!(guide.questions.len(), 3);
@@ -714,6 +729,7 @@ mod tests {
             timings: Timings::default(),
             deep: false,
             follow_ups: Vec::new(),
+            thinking: String::new(),
         };
         assert_eq!(
             answer.text_with_found_labels(),

@@ -12,6 +12,7 @@ use super::failure::{empty_reply_error, model_error};
 use super::{Citation, Event, Timings, ms_since, plain_text};
 use crate::cite::{self, Piece};
 use crate::retrieve::{Context, Passage};
+use crate::settings::Thinking;
 use crate::{Error, Result};
 
 /// How long a provider may send nothing before Bowerbird stops waiting. A
@@ -41,12 +42,19 @@ pub(super) fn silence_limit(model: &str) -> Duration {
     }
 }
 
-/// How long a model may think before starting an answer; unlimited on local hardware.
-pub(super) fn thinking_limit(model: &str) -> Duration {
+/// How long a model may think before starting an answer. Scales with the
+/// requested reasoning level, and is zero when thinking is off: a model that
+/// streams reasoning the caller didn't ask for is the way reasoning loops
+/// happen, so it is stopped at once.
+pub(super) fn thinking_limit(model: &str, thinking: Thinking) -> Duration {
     if provider_name(model) == AdapterKind::Ollama.as_str() {
-        Duration::MAX
-    } else {
-        THINKING_LIMIT
+        return Duration::MAX;
+    }
+    match thinking {
+        Thinking::Off => Duration::ZERO,
+        Thinking::Low => Duration::from_secs(60),
+        Thinking::Medium => THINKING_LIMIT,
+        Thinking::High | Thinking::Default => Duration::from_secs(300),
     }
 }
 
@@ -493,8 +501,8 @@ mod tests {
         );
         assert_eq!(silence_limit("open_router::x"), SILENCE);
         assert_eq!(silence_limit("llama3:8b"), Duration::MAX);
-        assert_eq!(thinking_limit("open_router::x"), THINKING_LIMIT);
-        assert_eq!(thinking_limit("llama3:8b"), Duration::MAX);
+        assert_eq!(thinking_limit("open_router::x", Thinking::Medium), THINKING_LIMIT);
+        assert_eq!(thinking_limit("llama3:8b", Thinking::Medium), Duration::MAX);
     }
 
     #[tokio::test]
