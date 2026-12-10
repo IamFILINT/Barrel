@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "bowerbird"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "bowerbird-core",
  "clap",
@@ -570,7 +570,7 @@ dependencies = [
 
 [[package]]
 name = "bowerbird-core"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "android-native-keyring-store",
  "dom_smoothie",
@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "bowerbird-desktop"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "axum",
  "bowerbird-core",
@@ -610,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "bowerbird-server"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "axum",
  "bowerbird-core",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "bowerbird-speech"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "bowerbird-core",
  "loqui-g2p",
