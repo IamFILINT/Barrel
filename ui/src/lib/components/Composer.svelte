@@ -61,7 +61,7 @@
 		event.preventDefault();
 		const q = question.trim();
 		if (!q) return;
-		onask(q, deep, web);
+		queueMicrotask(() => onask(q, deep, web));
 		question = '';
 		deep = false;
 		web = false;

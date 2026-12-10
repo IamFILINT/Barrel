@@ -51,8 +51,8 @@ let nextRequest = 0;
 
 /** Brings a new question to the top of the screen, so its answer is read
  * from its first line as it arrives, not chased from the bottom. */
-async function revealQuestion() {
-	await tick();
+function revealQuestion() {
+	tick();
 	document.querySelector('main .turn:last-of-type .question')?.scrollIntoView({ block: 'start' });
 }
 
