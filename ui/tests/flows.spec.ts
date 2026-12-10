@@ -316,13 +316,12 @@ test('two questions in flight keep their own streams and answers', async ({ page
 	await open(page, await notebook(request, 'Concurrent'));
 	const chats = new Set<string>();
 	const started: { question: string; at: number }[] = [];
-	await page.route('**/ask', async (route) => {
-		const body = await route.request().postDataJSON();
+	await page.route('**/ask', (route) => {
+		const body = route.request().postDataJSON();
 		chats.add(body.chat);
 		started.push({ question: body.question, at: Date.now() });
 		const answer = `${body.question} answer`;
 		const delay = body.question === 'First?' ? 8000 : 4000;
-		await new Promise((resolve) => setTimeout(resolve, delay));
 		const turn = {
 			ts: Date.now(),
 			question: body.question,
@@ -333,15 +332,17 @@ test('two questions in flight keep their own streams and answers', async ({ page
 			deep: false,
 			figures: []
 		};
-		await route.fulfill({
-			status: 200,
-			headers: { 'Content-Type': 'text/event-stream' },
-			body: [
-				`event: passages\ndata: ${JSON.stringify({ chat: body.chat, count: 1, sources: ['A'] })}\n\n`,
-				`event: text\ndata: ${JSON.stringify(answer)}\n\n`,
-				`event: done\ndata: ${JSON.stringify(turn)}\n\n`
-			].join('')
-		});
+		setTimeout(() => {
+			route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'text/event-stream' },
+				body: [
+					`event: passages\ndata: ${JSON.stringify({ chat: body.chat, count: 1, sources: ['A'] })}\n\n`,
+					`event: text\ndata: ${JSON.stringify(answer)}\n\n`,
+					`event: done\ndata: ${JSON.stringify(turn)}\n\n`
+				].join('')
+			});
+		}, delay);
 	});
 
 	const field = page.getByLabel('Question');
@@ -367,18 +368,10 @@ test('a failed concurrent answer leaves the other answer intact', async ({ page,
 		sessionStorage.setItem('bowerbird-token', 'flows');
 	});
 	await open(page, await notebook(request, 'Concurrent failure'));
-	await page.route('**/ask', async (route) => {
-		const body = await route.request().postDataJSON();
+	await page.route('**/ask', (route) => {
+		const body = route.request().postDataJSON();
 		const broken = body.question === 'Broken?';
-		await new Promise((resolve) => setTimeout(resolve, broken ? 1600 : 400));
-		if (broken) {
-			await route.fulfill({
-				status: 200,
-				headers: { 'Content-Type': 'text/event-stream' },
-				body: 'event: error\ndata: {"error":"Stopped for the test."}\n\n'
-			});
-			return;
-		}
+		const delay = broken ? 1600 : 400;
 		const turn = {
 			ts: Date.now(),
 			question: body.question,
@@ -389,15 +382,19 @@ test('a failed concurrent answer leaves the other answer intact', async ({ page,
 			deep: false,
 			figures: []
 		};
-		await route.fulfill({
-			status: 200,
-			headers: { 'Content-Type': 'text/event-stream' },
-			body: [
-				`event: passages\ndata: ${JSON.stringify({ chat: body.chat, count: 1, sources: ['A'] })}\n\n`,
-				`event: text\ndata: ${JSON.stringify(`${body.question} answer`)}\n\n`,
-				`event: done\ndata: ${JSON.stringify(turn)}\n\n`
-			].join('')
-		});
+		setTimeout(() => {
+			route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'text/event-stream' },
+				body: broken
+					? 'event: error\ndata: {"error":"Stopped for the test."}\n\n'
+					: [
+							`event: passages\ndata: ${JSON.stringify({ chat: body.chat, count: 1, sources: ['A'] })}\n\n`,
+							`event: text\ndata: ${JSON.stringify(`${body.question} answer`)}\n\n`,
+							`event: done\ndata: ${JSON.stringify(turn)}\n\n`
+						].join('')
+			});
+		}, delay);
 	});
 
 	const field = page.getByLabel('Question');
