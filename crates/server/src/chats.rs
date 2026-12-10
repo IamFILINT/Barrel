@@ -141,12 +141,7 @@ async fn add_web_sources(
     let outcomes =
         futures::future::join_all(queries.iter().map(|query| search::search(&settings, query)))
             .await;
-    let mut lists = Vec::new();
-    for outcome in outcomes {
-        if let Ok(hits) = outcome {
-            lists.push(hits);
-        }
-    }
+    let lists: Vec<_> = outcomes.into_iter().filter_map(Result::ok).collect();
     let mut hits = search::merge(lists);
     hits.truncate(WEB_SOURCES_MAX);
     if hits.is_empty() {
@@ -375,12 +370,10 @@ async fn run_ask(
     answer.thinking = thinking_buf;
     answer.deep = body.deep && !plain;
 
-    // Suggestions for what to ask next. A failure here must not lose the answer
-    // that has already been written, so it falls back to no suggestions.
-    if let Ok(next) = ask::follow_ups(&client, &model, &question, &answer.text).await {
-        answer.follow_ups = next;
-    }
-
+    // The answer is finished; hand it over before asking the model for
+    // follow-up questions. That is a second model call and used to hold the
+    // finished text behind a spinner for as long as it took.
+    let (ts, answer_text) = (answer.ts, answer.text.clone());
     let turn = {
         let state = state.clone();
         let slug = slug.clone();
@@ -395,6 +388,16 @@ async fn run_ask(
         .await?
     };
     send_event(&tx, "done", &turn);
+
+    // Suggestions for what to ask next. A failure here must not lose the answer
+    // that has already been written, so it falls back to no suggestions.
+    if let Ok(next) = ask::follow_ups(&client, &model, &question, &answer_text).await {
+        send_event(
+            &tx,
+            "followups",
+            &serde_json::json!({ "ts": ts, "follow_ups": next }),
+        );
+    }
     Ok(())
 }
 

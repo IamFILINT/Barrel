@@ -84,7 +84,7 @@
 		font-size: var(--t-m);
 		font-style: italic;
 		line-height: 1.4;
-		text-align: left;
+		text-align: start;
 		text-indent: -1.1rem;
 		cursor: pointer;
 	}

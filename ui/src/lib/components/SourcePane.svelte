@@ -639,20 +639,20 @@
 	}
 	.md-item {
 		position: relative;
-		padding-left: calc(1.3em + var(--depth) * 1.3em);
+		padding-inline-start: calc(1.3em + var(--depth) * 1.3em);
 	}
 	.text .md-item {
 		margin-bottom: 0.4em;
 	}
 	.marker {
 		position: absolute;
-		left: calc(var(--depth) * 1.3em);
+		inset-inline-start: calc(var(--depth) * 1.3em);
 		color: var(--rubric);
 	}
 	blockquote {
 		margin: 0 0 1em;
-		padding-left: 1em;
-		border-left: 2px solid var(--line);
+		padding-inline-start: 1em;
+		border-inline-start: 2px solid var(--line);
 		color: var(--ink-2);
 	}
 	pre {
@@ -674,9 +674,11 @@
 	}
 	th,
 	td {
-		padding: 0.35em 0.75em 0.35em 0;
+		padding-block: 0.35em;
+		padding-inline-start: 0;
+		padding-inline-end: 0.75em;
 		border-bottom: 1px solid var(--line);
-		text-align: left;
+		text-align: start;
 		vertical-align: top;
 	}
 	th {
@@ -709,7 +711,7 @@
 		list-style: none;
 	}
 	.contents li {
-		padding-left: calc((var(--depth) - 1) * 0.9rem);
+		padding-inline-start: calc((var(--depth) - 1) * 0.9rem);
 	}
 	.heading-link {
 		padding: 0.15rem 0;
@@ -718,7 +720,7 @@
 		color: var(--ink);
 		font-size: var(--t-xs);
 		line-height: 1.4;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.heading-link:hover {

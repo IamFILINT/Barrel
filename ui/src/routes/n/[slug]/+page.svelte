@@ -160,7 +160,7 @@
 
 	/** Writes the overview when the page would show it and the sources changed since. */
 	async function writeGuideIfNeeded() {
-		if (!notebook || guideWriting || talk.turns.length || talk.live.length || guide?.fresh) return;
+		if (!notebook || guideWriting || talk.turns.length || talk.busy || guide?.fresh) return;
 		if (!notebook.sources.some((s) => !s.excluded && s.chunks > 0)) return;
 		guideWriting = true;
 		guideError = null;
@@ -425,7 +425,7 @@
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
 			{/each}
-			{#if talk.turns.length && talk.live.length === 0}
+			{#if talk.turns.length && !talk.busy}
 				<p class="chat-tools">
 					<button class="action quiet" onclick={talk.startNew}>New conversation</button>
 					<button
@@ -463,7 +463,7 @@
 					<Composer
 						bind:this={composer}
 						sourceCount={included}
-						busy={talk.live.length > 0}
+						busy={talk.busy}
 						onask={talk.ask}
 						onstop={() => talk.stop()}
 					/>
@@ -618,7 +618,7 @@ onresearch={research}
 	.skip {
 		position: fixed;
 		top: 0.5rem;
-		left: 0.5rem;
+		inset-inline-start: 0.5rem;
 		z-index: 40;
 		padding: calc(0.5rem - var(--cap-lift)) 0.85rem calc(0.5rem + var(--cap-lift));
 		border-radius: 4px;
@@ -647,8 +647,8 @@ onresearch={research}
 	@media (min-width: 1240px) and (pointer: fine) {
 		.spread > :global(.contents) {
 			--scrollbar-thumb: transparent;
-			margin-right: -2rem;
-			padding-right: calc(2rem - var(--scrollbar));
+			margin-inline-end: -2rem;
+			padding-inline-end: calc(2rem - var(--scrollbar));
 			scrollbar-gutter: stable;
 		}
 		.spread > :global(.contents:hover),
@@ -716,7 +716,7 @@ onresearch={research}
 	}
 	.notice .action,
 	.problem .action {
-		margin-left: 0.75rem;
+		margin-inline-start: 0.75rem;
 	}
 	.problem {
 		color: var(--danger);

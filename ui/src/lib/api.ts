@@ -463,6 +463,8 @@ export type AskHandlers = {
 	text: (text: string) => void;
 	cite: (citation: Citation) => void;
 	done: (turn: Turn) => void;
+	/** Suggestions for the next question, arriving after the answer is done. */
+	followups?: (update: { ts: number; follow_ups: string[] }) => void;
 	error: (message: string) => void;
 };
 
@@ -520,6 +522,7 @@ export function ask(
 			else if (event === 'text') on.text(payload);
 			else if (event === 'cite') on.cite(payload);
 			else if (event === 'done') on.done(payload);
+			else if (event === 'followups') on.followups?.(payload);
 			else if (event === 'error') on.error(payload.error);
 		},
 		signal

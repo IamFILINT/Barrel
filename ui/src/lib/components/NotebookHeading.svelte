@@ -240,7 +240,7 @@
 		display: flex;
 		gap: 1.1rem;
 		align-items: baseline;
-		margin-left: auto;
+		margin-inline-start: auto;
 	}
 	.export-group {
 		display: inline-flex;
@@ -310,7 +310,7 @@
 		margin: 0 0 0.5rem;
 	}
 	.confirm .action + .action {
-		margin-left: 1rem;
+		margin-inline-start: 1rem;
 	}
 	.lede {
 		margin: 0 0 1.25rem;
@@ -322,7 +322,7 @@
 		color: var(--danger);
 	}
 	.problem .action {
-		margin-left: 0.75rem;
+		margin-inline-start: 0.75rem;
 	}
 	.contents-toggle,
 	.short {

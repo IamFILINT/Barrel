@@ -376,7 +376,7 @@
 			color: var(--ink);
 			font-size: var(--t-m);
 			line-height: 1.35;
-			text-align: left;
+			text-align: start;
 			cursor: pointer;
 		}
 		.topic.root {

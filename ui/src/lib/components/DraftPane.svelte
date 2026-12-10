@@ -127,9 +127,11 @@
 	.thinking {
 		max-height: 10rem;
 		margin: 0.5rem 0 0;
-		padding: 0.1rem 0 0.1rem 0.75rem;
+		padding-block: 0.1rem;
+		padding-inline-start: 0.75rem;
+		padding-inline-end: 0;
 		overflow-y: auto;
-		border-left: 2px solid var(--line);
+		border-inline-start: 2px solid var(--line);
 		color: var(--ink-2);
 		font-size: var(--t-xs);
 		font-style: italic;

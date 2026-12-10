@@ -267,7 +267,7 @@
 		border: 0;
 		background: none;
 		color: inherit;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.plate :global(img) {
@@ -290,7 +290,7 @@
 		color: var(--ink);
 	}
 	.caption .siglum {
-		margin-right: 0.15em;
+		margin-inline-end: 0.15em;
 		color: var(--rubric);
 		font-weight: 600;
 	}
@@ -327,7 +327,7 @@
 	.number {
 		position: absolute;
 		top: 0.45em;
-		right: calc(100% + 1rem);
+		inset-inline-end: calc(100% + 1rem);
 		color: var(--rubric);
 		font-size: var(--t-xs);
 		font-style: normal;
@@ -342,7 +342,7 @@
 		color: var(--danger);
 	}
 	.action {
-		margin-left: 0.6rem;
+		margin-inline-start: 0.6rem;
 		padding: 0;
 		border: 0;
 		background: none;
@@ -371,7 +371,7 @@
 		scroll-margin-bottom: 7.5rem;
 	}
 	.action.problem {
-		margin-left: 0;
+		margin-inline-start: 0;
 		font-style: italic;
 		font-weight: inherit;
 		text-decoration: underline;
@@ -387,7 +387,7 @@
 		margin: 0.5rem 0 0;
 		padding: 0.1rem 0 0.1rem 0.85rem;
 		overflow-y: auto;
-		border-left: 2px solid var(--line);
+		border-inline-start: 2px solid var(--line);
 		color: var(--ink-2);
 		font-size: var(--t-xs);
 		font-style: italic;
@@ -411,7 +411,7 @@
 	@media (max-width: 719px) {
 		.number {
 			position: static;
-			margin-right: 0.35em;
+			margin-inline-end: 0.35em;
 		}
 		.tail {
 			scroll-margin-bottom: calc(7rem + var(--strip, 0px));
@@ -430,6 +430,7 @@
 		font-style: italic;
 	}
 	.chip {
+		max-width: 100%;
 		padding: 0.3rem 0.6rem;
 		border: 1px solid var(--line);
 		border-radius: 999px;
@@ -437,6 +438,8 @@
 		color: var(--ink-2);
 		font-size: var(--t-xs);
 		cursor: pointer;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.chip:hover {

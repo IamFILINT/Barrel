@@ -68,14 +68,14 @@
 	.pane {
 		position: fixed;
 		top: 0;
-		right: 0;
 		bottom: 0;
+		inset-inline-end: 0;
 		z-index: 11;
 		display: flex;
 		flex-direction: column;
 		width: var(--pane-width, 30rem);
 		background: var(--raised);
-		border-left: 1px solid var(--line);
+		border-inline-start: 1px solid var(--line);
 		animation: slide-in 180ms var(--ease);
 	}
 	.pane.wide {
@@ -180,10 +180,10 @@
 	@media (max-width: 719px) {
 		.pane {
 			top: auto;
-			left: 0;
+			inset-inline-start: 0;
 			width: auto;
 			max-height: 86dvh;
-			border-left: 0;
+			border-inline-start: 0;
 			border-radius: 14px 14px 0 0;
 			box-shadow: 0 -1px 0 var(--line);
 			animation-name: rise;

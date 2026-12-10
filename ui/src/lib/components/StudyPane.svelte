@@ -486,22 +486,24 @@
 	.cited {
 		display: block;
 		margin: 0 0 1.25rem;
-		padding: 0 0 0 0.6rem;
+		padding-block: 0;
+		padding-inline-start: 0.6rem;
+		padding-inline-end: 0;
 		border: 0;
-		border-left: 1px solid var(--line);
+		border-inline-start: 1px solid var(--line);
 		background: none;
 		color: var(--ink-2);
 		font-size: var(--t-xs);
 		line-height: 1.45;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.cited:hover {
-		border-left-color: var(--rubric);
+		border-inline-start-color: var(--rubric);
 		color: var(--ink);
 	}
 	.siglum {
-		margin-right: 0.35em;
+		margin-inline-end: 0.35em;
 		color: var(--rubric);
 		font-style: italic;
 		font-weight: 600;
@@ -530,7 +532,7 @@
 		color: var(--rubric);
 	}
 	kbd {
-		margin-left: 0.4rem;
+		margin-inline-start: 0.4rem;
 		font: inherit;
 		font-weight: 400;
 		opacity: 0.7;
@@ -562,7 +564,7 @@
 		box-shadow: inset 0 0 0 1px var(--line);
 		font-size: var(--t-s);
 		line-height: 1.4;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.choice:not(:disabled):hover {
@@ -626,7 +628,7 @@
 		font-style: italic;
 		font-weight: 400;
 		color: var(--ink-2);
-		text-align: left;
+		text-align: start;
 		white-space: nowrap;
 	}
 	td {

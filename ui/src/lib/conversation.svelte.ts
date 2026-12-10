@@ -94,6 +94,9 @@ export class Conversation {
 		// A conversation id is fixed before the first request, so questions
 		// submitted while it is still answering land in the same conversation.
 		if (!this.chat) this.chat = newChatId();
+		// A stopped or failed answer stays on screen until the next question
+		// replaces it, so the box starts from a clean slate.
+		this.live = this.live.filter((r) => !r.stopped && !r.error);
 		const chat = this.chat;
 		const controller = new AbortController();
 		const request: LiveRequest = {
@@ -161,6 +164,12 @@ export class Conversation {
 						this.#notices.announcement = saved.citations.length
 							? `Answer ready, with ${saved.citations.length} citations${missing ? `, ${missing} not found in the sources` : ''}.`
 							: 'Answer ready.';
+					},
+					followups: ({ ts, follow_ups }) => {
+						const turn = this.turns.find((t) => t.ts === ts);
+						if (!turn) return;
+						turn.follow_ups = follow_ups;
+						this.turns = this.turns.slice();
 					},
 					error: fail
 				},

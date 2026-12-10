@@ -106,28 +106,33 @@
 	/* The quote in the margin, floated out of the text column so it sits on
 	   the line that cites it. Floats stack, so notes never overlap. */
 	.note {
-		float: right;
-		clear: right;
+		float: inline-end;
+		clear: inline-end;
 		width: var(--margin);
-		margin: 0.2rem calc(-1 * (var(--margin) + var(--margin-gap))) 0.75rem 0;
-		padding: 0 0 0 0.6rem;
+		margin-block-start: 0.2rem;
+		margin-block-end: 0.75rem;
+		margin-inline-end: calc(-1 * (var(--margin) + var(--margin-gap)));
+		margin-inline-start: 0;
+		padding-block: 0;
+		padding-inline-start: 0.6rem;
+		padding-inline-end: 0;
 		border: 0;
-		border-left: 1px solid var(--line);
+		border-inline-start: 1px solid var(--line);
 		background: none;
 		color: var(--ink);
 		font: 400 var(--t-s) / 1.45 var(--serif);
-		text-align: left;
+		text-align: start;
 		white-space: normal;
 		hyphens: manual;
 		cursor: pointer;
 	}
 	.note:hover,
 	.note.active {
-		border-left-color: var(--rubric);
+		border-inline-start-color: var(--rubric);
 		color: var(--ink);
 	}
 	.siglum {
-		margin-right: 0.35em;
+		margin-inline-end: 0.35em;
 		color: var(--rubric);
 		font-style: italic;
 		font-weight: 600;

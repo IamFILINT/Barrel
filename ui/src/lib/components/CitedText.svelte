@@ -91,17 +91,17 @@
 		color: var(--ink);
 		font-size: var(--t-s);
 		line-height: 1.45;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.siglum {
-		margin-right: 0.3em;
+		margin-inline-end: 0.3em;
 		color: var(--rubric);
 		font-style: italic;
 		font-weight: 600;
 	}
 	.loc {
-		margin-right: 0.3em;
+		margin-inline-end: 0.3em;
 		font-style: italic;
 	}
 	@media (max-width: 959px) {

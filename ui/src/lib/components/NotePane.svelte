@@ -291,14 +291,14 @@
 	}
 	.editor :global(.prose blockquote) {
 		margin: 0 0 0.9em;
-		padding-left: 0.9rem;
-		border-left: 1px solid var(--rubric);
+		padding-inline-start: 0.9rem;
+		border-inline-start: 1px solid var(--rubric);
 		color: var(--ink-2);
 	}
 	.editor :global(.prose ul),
 	.editor :global(.prose ol) {
 		margin: 0 0 0.9em;
-		padding-left: 1.3rem;
+		padding-inline-start: 1.3rem;
 	}
 	.editor :global(.prose code) {
 		font-family: var(--mono);

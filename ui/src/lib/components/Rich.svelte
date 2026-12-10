@@ -47,14 +47,14 @@
 	}
 	ul,
 	ol {
-		padding-left: 1.3em;
+		padding-inline-start: 1.3em;
 	}
 	li + li {
 		margin-top: 0.35em;
 	}
 	blockquote {
-		padding-left: 1em;
-		border-left: 1px solid var(--rubric);
+		padding-inline-start: 1em;
+		border-inline-start: 1px solid var(--rubric);
 		color: var(--ink-2);
 	}
 	code {
@@ -63,6 +63,7 @@
 		background: var(--sunken);
 		font-family: var(--mono);
 		font-size: 0.85em;
+		overflow-wrap: anywhere;
 	}
 	pre {
 		padding: 0.75rem 1rem;

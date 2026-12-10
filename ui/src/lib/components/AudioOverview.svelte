@@ -193,11 +193,11 @@
 	}
 	.script li {
 		margin: 0 0 0.6rem;
-		padding-left: 0.75rem;
-		border-left: 2px solid transparent;
+		padding-inline-start: 0.75rem;
+		border-inline-start: 2px solid transparent;
 	}
 	.script li.current {
-		border-left-color: var(--rubric);
+		border-inline-start-color: var(--rubric);
 	}
 	.host {
 		margin: 1.1rem 0 0.25rem;
@@ -209,7 +209,7 @@
 		margin: 0;
 	}
 	.time {
-		margin-right: 0.5em;
+		margin-inline-end: 0.5em;
 		padding: 0;
 		border: 0;
 		background: none;
@@ -224,7 +224,7 @@
 		color: var(--rubric);
 	}
 	.siglum-button {
-		margin-left: 0.3em;
+		margin-inline-start: 0.3em;
 		padding: 0 0.15em;
 		border: 0;
 		background: none;

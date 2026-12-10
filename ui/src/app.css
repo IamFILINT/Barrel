@@ -64,6 +64,10 @@ html,
 body {
 	margin: 0;
 	height: 100%;
+	/* A chat scrolls down, never sideways. Stray wide content (a long link,
+	   a wide figure) is clipped rather than turning the page into a desktop
+	   document that scrolls left and right. */
+	overflow-x: clip;
 }
 
 body {
@@ -79,6 +83,7 @@ body {
 a {
 	color: var(--accent);
 	text-underline-offset: 0.2em;
+	overflow-wrap: anywhere;
 }
 
 button,

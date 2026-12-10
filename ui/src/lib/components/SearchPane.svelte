@@ -280,7 +280,7 @@
 		border: 0;
 		background: none;
 		color: inherit;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.hit:hover .hit-title {

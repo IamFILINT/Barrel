@@ -341,7 +341,7 @@
 		padding: 0.4rem 0;
 		border: 0;
 		background: none;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	/* The box is small; the label around it is the target, 24px and larger
@@ -411,7 +411,7 @@
 		padding: 0.35rem 0;
 		border: 0;
 		background: none;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.source:hover .title,
@@ -509,12 +509,14 @@
 		}
 		.contents.open {
 			position: fixed;
-			inset: 0 auto 0 0;
+			inset-block: 0;
+			inset-inline-start: 0;
+			inset-inline-end: auto;
 			z-index: 11;
 			width: min(22rem, 86vw);
 			padding: 1.5rem 1.5rem 2rem;
 			overflow-y: auto;
-			border-right: 1px solid var(--line);
+			border-inline-end: 1px solid var(--line);
 			background: var(--raised);
 			animation: from-left 180ms var(--ease);
 		}
@@ -536,7 +538,7 @@
 			display: block;
 			position: absolute;
 			top: 1.1rem;
-			right: 1.25rem;
+			inset-inline-end: 1.25rem;
 			padding: 0.25rem;
 			border: 0;
 			background: none;
@@ -620,18 +622,22 @@
 		}
 		.contents:not(.open) .add {
 			flex: none;
-			margin: 0 0 0 auto;
+			margin-block: 0;
+			margin-inline-start: auto;
+			margin-inline-end: 0;
 			padding: 0.5rem 0.25rem;
 			white-space: nowrap;
 		}
 		.contents:not(.open) .add span {
 			width: auto;
-			margin-right: 0.25rem;
+			margin-inline-end: 0.25rem;
 		}
 		.toggle {
 			display: block;
 			flex: none;
-			padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+			padding-block: 0.5rem;
+			padding-inline-start: 0.75rem;
+			padding-inline-end: 0.25rem;
 			border: 0;
 			background: none;
 			color: var(--ink);
@@ -642,7 +648,7 @@
 		.open .toggle {
 			position: absolute;
 			top: 1rem;
-			right: 1rem;
+			inset-inline-end: 1rem;
 		}
 		.scrim {
 			display: block;

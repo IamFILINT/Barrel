@@ -252,10 +252,19 @@ impl Settings {
     /// endpoint, so a notebook or question can't route to another provider.
     /// Thinking level stays per-notebook because it doesn't change provider.
     pub fn for_notebook(&self, style: &ChatStyle) -> (String, Thinking) {
-        (
-            crate::ask::DEFAULT_MODEL.to_string(),
-            style.thinking.unwrap_or(self.thinking),
-        )
+        // Reasoning is always the reader's choice, never the endpoint's. A
+        // legacy `Default` (which would send no effort and let the provider
+        // decide) is folded into `Off`, and a notebook's legacy `Default`
+        // follows the app setting. So every request carries an explicit level.
+        let fallback = match self.thinking {
+            Thinking::Default => Thinking::Off,
+            level => level,
+        };
+        let thinking = match style.thinking {
+            None | Some(Thinking::Default) => fallback,
+            Some(level) => level,
+        };
+        (crate::ask::DEFAULT_MODEL.to_string(), thinking)
     }
 
     /// Saves a key in the secure store and keeps it in the in-memory map.
