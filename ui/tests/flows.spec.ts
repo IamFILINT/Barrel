@@ -280,9 +280,11 @@ test('two study sets written at once each keep their own progress', async ({ pag
 test('two questions in flight keep their own streams and answers', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Concurrent'));
 	const chats = new Set<string>();
+	const started: { question: string; at: number }[] = [];
 	await page.route('**/ask', async (route) => {
 		const body = await route.request().postDataJSON();
 		chats.add(body.chat);
+		started.push({ question: body.question, at: Date.now() });
 		const answer = `${body.question} answer`;
 		const delay = body.question === 'First?' ? 8000 : 4000;
 		await new Promise((resolve) => setTimeout(resolve, delay));
@@ -312,6 +314,7 @@ test('two questions in flight keep their own streams and answers', async ({ page
 	await field.press('Enter');
 	await field.fill('Second?');
 	await field.press('Enter');
+	console.log('Concurrent /ask starts', started);
 	await expect(page.locator('.turn[aria-busy=true]')).toHaveCount(2);
 	await expect(page.locator('[aria-busy=true]')).toHaveCount(0, { timeout: 10_000 });
 
