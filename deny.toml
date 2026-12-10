@@ -38,4 +38,11 @@ ignore = [
     # zip crate SUID/SGID and symlink issues in 8.6.0 (fixed in 8.6.1); oar-ocr 0.10.3 pins ^8.6
     { id = "RUSTSEC-2026-0367", reason = "zip 8.6.0 SUID/SGID bits preserved; reached via oar-ocr which pins ^8.6" },
     { id = "RUSTSEC-2026-0368", reason = "zip 8.6.0 symlink path traversal; reached via oar-ocr which pins ^8.6" },
+    # New zip 8.6.0 vulnerabilities (Dec 2026); oar-ocr 0.10.3 pins ^8.6
+    { id = "RUSTSEC-2026-0369", reason = "zip 8.6.0 symlink permissions extraction; reached via oar-ocr which pins ^8.6" },
+    { id = "RUSTSEC-2026-0429", reason = "zip 8.6.0 symlink size allocation abort; reached via oar-ocr which pins ^8.6" },
+    { id = "RUSTSEC-2026-0545", reason = "zip 8.6.0 AES auth code check bypass; reached via oar-ocr which pins ^8.6" },
+    { id = "RUSTSEC-2026-0546", reason = "zip 8.6.0 chained symlink path traversal; reached via oar-ocr which pins ^8.6" },
+    { id = "RUSTSEC-2026-0547", reason = "zip 8.6.0 legacy decoder preallocation; reached via oar-ocr which pins ^8.6" },
+    { id = "RUSTSEC-2026-0548", reason = "zip 8.6.0 local/central header mismatch; reached via oar-ocr which pins ^8.6" },
 ]
