@@ -70,6 +70,9 @@ export const en = {
 	'deep_hint': 'Deep search reads every source\'s outline first, then whole sections that fit. Slower, finds more.',
 	'web': 'Search the web',
 	'web_hint': 'Searches the web for this question, adds the pages it finds as sources, then answers from them. Takes a moment.',
+	'web.searching': 'Web search',
+	'web.site': '1 site',
+	'web.sites': '{count} sites',
 	'model_profile': 'Model profile',
 	'model.default': 'Default model',
 

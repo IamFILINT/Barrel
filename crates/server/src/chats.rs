@@ -606,6 +606,7 @@ mod tests {
             Question {
                 question: "When was the peace signed?".to_string(),
                 deep: false,
+                web: false,
                 chat: None,
             },
             Instant::now(),
