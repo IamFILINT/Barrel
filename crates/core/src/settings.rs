@@ -321,10 +321,12 @@ mod tests {
         assert!(!raw.contains("sk-test"));
         let default_path = path.with_file_name("default.toml");
         Settings::default().save_to(&default_path).unwrap();
+        // The reasoning level is always written, so a missing value can never
+        // be mistaken for "let the endpoint decide" on a later load.
         assert!(
-            !std::fs::read_to_string(&default_path)
+            std::fs::read_to_string(&default_path)
                 .unwrap()
-                .contains("thinking")
+                .contains("thinking = \"off\"")
         );
         #[cfg(unix)]
         {
