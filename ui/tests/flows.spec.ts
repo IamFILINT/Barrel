@@ -71,7 +71,7 @@ test('search across the library finds a passage in another notebook and opens it
 	// by the notebook it is in.
 	const word = `quillwort${Date.now()}`;
 	const slug = await notebook(request, 'Library', { Ferns: `The ${word} grows at the edge of cold lakes.` });
-	await page.goto(`/#token=${TOKEN}`);
+	await page.goto(`/library#token=${TOKEN}`);
 	await expect(page.getByLabel('Search across all notebooks')).toBeVisible();
 	await page.getByLabel('Search across all notebooks').fill(word);
 	const hit = page.locator(`.search-results .hits a[href^="/n/${slug}?source="]`);
@@ -280,12 +280,12 @@ test('two study sets written at once each keep their own progress', async ({ pag
 test('two questions in flight keep their own streams and answers', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Concurrent'));
 	const chats = new Set<string>();
-	await page.route('**/ask', async (route) => {
-		const body = await route.request().postDataJSON();
-		chats.add(body.chat);
-		const answer = `${body.question} answer`;
-		const delay = body.question === 'First?' ? 2400 : 1200;
-		await new Promise((resolve) => setTimeout(resolve, delay));
+		await page.route('**/ask', async (route) => {
+			const body = await route.request().postDataJSON();
+			chats.add(body.chat);
+			const answer = `${body.question} answer`;
+			const delay = body.question === 'First?' ? 8000 : 4000;
+			await new Promise((resolve) => setTimeout(resolve, delay));
 		const turn = {
 			ts: Date.now(),
 			question: body.question,
