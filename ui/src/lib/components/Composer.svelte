@@ -71,7 +71,7 @@
 	function keydown(event: KeyboardEvent) {
 		if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
 			event.preventDefault();
-			field.form?.requestSubmit();
+			field.form?.dispatchEvent(new SubmitEvent('submit', { cancelable: true, bubbles: true }));
 		}
 	}
 </script>
