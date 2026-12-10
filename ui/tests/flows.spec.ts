@@ -294,6 +294,7 @@ test('two study sets written at once each keep their own progress', async ({ pag
 
 test('two questions in flight keep their own streams and answers', async ({ page, request }) => {
 	await page.addInitScript(() => {
+		sessionStorage.setItem('bowerbird-token', 'flows');
 		const originalFetch = window.fetch.bind(window);
 		window.fetch = async (input, init) => {
 			const url = typeof input === 'string' ? input : input.url;
@@ -362,6 +363,9 @@ test('two questions in flight keep their own streams and answers', async ({ page
 });
 
 test('a failed concurrent answer leaves the other answer intact', async ({ page, request }) => {
+	await page.addInitScript(() => {
+		sessionStorage.setItem('bowerbird-token', 'flows');
+	});
 	await open(page, await notebook(request, 'Concurrent failure'));
 	await page.route('**/ask', async (route) => {
 		const body = await route.request().postDataJSON();
