@@ -192,6 +192,10 @@ export class Conversation {
 			}
 		} catch (e) {
 			if (!controller.signal.aborted) fail(describe(e));
+		} finally {
+			if (stillLive()) {
+				this.live = this.live.filter((r) => r.id !== live.id);
+			}
 		}
 	};
 

@@ -289,6 +289,7 @@ tabs?.addEventListener('message', (e: MessageEvent) => {
 /** Waits briefly for another tab to share the token. */
 function borrowToken(): Promise<void> {
 	if (!tabs) return Promise.resolve();
+	if (token()) return Promise.resolve();
 	return new Promise((resolve) => {
 		const finish = () => {
 			clearTimeout(timer);
