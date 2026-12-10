@@ -507,12 +507,13 @@ export function ask(
 	chat: string | null,
 	question: string,
 	deep: boolean,
+	web: boolean,
 	on: AskHandlers,
 	signal?: AbortSignal
 ): Promise<void> {
 	return stream(
 		`${nb(slug)}/ask`,
-		{ question, deep, chat },
+		{ question, deep, web, chat },
 		(event, payload) => {
 			if (event === 'passages') on.passages(payload);
 			else if (event === 'thinking') on.thinking(payload);

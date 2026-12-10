@@ -149,7 +149,7 @@
 			const asked = page.url.searchParams.get('ask');
 			if (asked) {
 				replaceState(here, page.state);
-				talk.ask(asked, false);
+				talk.ask(asked, false, false);
 				return;
 			}
 			writeGuideIfNeeded();

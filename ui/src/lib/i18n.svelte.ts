@@ -145,6 +145,11 @@ export const dict: Dict = {
 		en: 'Deep search reads every source\u2019s outline first, then whole sections that fit. Slower, finds more.',
 		fa: 'جستجوی عمیق نخست فهرست همه منابع را می‌خواند و سپس بخش‌های مرتبط را. کندتر، دقیق‌تر.'
 	},
+	'web': { en: 'Search the web', fa: 'جست‌وجو در وب' },
+	'web_hint': {
+		en: 'Searches the web for this question, adds the pages it finds as sources, then answers from them. Takes a moment.',
+		fa: 'برای این پرسش در وب جست‌وجو می‌کند، صفحه‌های یافته‌شده را به منابع می‌افزاید و از آن‌ها پاسخ می‌دهد. کمی زمان می‌برد.'
+	},
 	'model_profile': { en: 'Model profile', fa: 'پروفایل مدل' },
 	'model.default': { en: 'Default model', fa: 'مدل پیش‌فرض' },
 

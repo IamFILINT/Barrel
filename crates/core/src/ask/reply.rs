@@ -501,7 +501,10 @@ mod tests {
         );
         assert_eq!(silence_limit("open_router::x"), SILENCE);
         assert_eq!(silence_limit("llama3:8b"), Duration::MAX);
-        assert_eq!(thinking_limit("open_router::x", Thinking::Medium), THINKING_LIMIT);
+        assert_eq!(
+            thinking_limit("open_router::x", Thinking::Medium),
+            THINKING_LIMIT
+        );
         assert_eq!(thinking_limit("llama3:8b", Thinking::Medium), Duration::MAX);
     }
 

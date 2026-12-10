@@ -239,7 +239,7 @@
 				bind:this={composer}
 				sourceCount={sourceCount}
 				busy={talk.busy}
-				onask={(q, d) => talk.ask(q, d)}
+				onask={(q, d, w) => talk.ask(q, d, w)}
 				onstop={() => talk.stop()}
 				onsource={() => addSources?.show()}
 			/>

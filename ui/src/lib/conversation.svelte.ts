@@ -34,6 +34,7 @@ export type LiveRequest = {
 	turn: Turn;
 	question: string;
 	deep: boolean;
+	web: boolean;
 	error: string | null;
 	stopped: boolean;
 	reading: Reading | null;
@@ -89,7 +90,7 @@ export class Conversation {
 		this.#onnote = options.onnote;
 	}
 
-	ask = async (question: string, deep: boolean) => {
+	ask = async (question: string, deep: boolean, web = false) => {
 		// A conversation id is fixed before the first request, so questions
 		// submitted while it is still answering land in the same conversation.
 		if (!this.chat) this.chat = newChatId();
@@ -108,6 +109,7 @@ export class Conversation {
 			},
 			question,
 			deep,
+			web,
 			error: null,
 			stopped: false,
 			reading: null,
@@ -132,6 +134,7 @@ export class Conversation {
 				chat,
 				question,
 				deep,
+				web,
 				{
 					passages: (r) => {
 						live.reading = r;
@@ -174,7 +177,7 @@ export class Conversation {
 	retry = (request: LiveRequest) => {
 		this.#box()?.forget(request.question);
 		this.live = this.live.filter((r) => r.id !== request.id);
-		this.ask(request.question, request.deep);
+		this.ask(request.question, request.deep, request.web);
 	};
 
 	/** Stops one request, or every request still writing when none is named. */

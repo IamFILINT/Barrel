@@ -15,6 +15,8 @@ use bowerbird_core::export;
 use bowerbird_core::index::Index;
 use bowerbird_core::notebook::Notebook;
 use bowerbird_core::retrieve::{self, Context};
+use bowerbird_core::search;
+use bowerbird_core::web;
 use futures::Stream;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +32,9 @@ pub(crate) struct Question {
     /// Let the model pick sections from the outline first.
     #[serde(default)]
     deep: bool,
+    /// Search the web for the question first and answer from the pages found.
+    #[serde(default)]
+    web: bool,
     /// Conversation to continue. Without one, the question starts a new one.
     chat: Option<String>,
 }
@@ -117,6 +122,69 @@ pub(crate) fn read_chat(nb: &Notebook, id: &str) -> ApiResult<Vec<Answer>> {
     }
 }
 
+/// How many web pages one question pulls in when it asks for a web search.
+const WEB_SOURCES_MAX: usize = 4;
+
+/// Searches the web for the question, adds the pages found as sources, and
+/// indexes them so the answer can cite them. Returns how many were added; a
+/// search or fetch that fails leaves the answer to carry on without it.
+async fn add_web_sources(
+    state: &AppState,
+    slug: &str,
+    question: &str,
+    client: &genai::Client,
+    model: &str,
+) -> ApiResult<usize> {
+    let settings = state.settings().clone();
+    let reach = state.reach;
+    let queries = search::queries(client, model, question).await?;
+    let outcomes =
+        futures::future::join_all(queries.iter().map(|query| search::search(&settings, query)))
+            .await;
+    let mut lists = Vec::new();
+    for outcome in outcomes {
+        if let Ok(hits) = outcome {
+            lists.push(hits);
+        }
+    }
+    let mut hits = search::merge(lists);
+    hits.truncate(WEB_SOURCES_MAX);
+    if hits.is_empty() {
+        return Ok(0);
+    }
+    // Fetched together, before the lock, so a slow site doesn't hold the notebook.
+    let fetches = futures::future::join_all(hits.into_iter().map(|hit| async move {
+        match web::fetch(&hit.url, reach).await {
+            Ok(page) => Some((hit.url, page)),
+            Err(_) => None,
+        }
+    }))
+    .await;
+    let pages: Vec<(String, web::Page)> = fetches.into_iter().flatten().collect();
+    if pages.is_empty() {
+        return Ok(0);
+    }
+    let (state, slug) = (state.clone(), slug.to_string());
+    blocking(move || {
+        let lock = state.lock_for(&slug);
+        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let dir = notebook_dir(&state.library, &slug)?;
+        let mut nb = Notebook::open(&dir)?;
+        let mut added = 0;
+        for (url, page) in &pages {
+            if nb.source_with_url(url).is_none() {
+                nb.add_web_page(url, page)?;
+                added += 1;
+            }
+        }
+        if added > 0 {
+            Index::open_synced(&nb)?;
+        }
+        Ok(added)
+    })
+    .await
+}
+
 async fn run_ask(
     state: AppState,
     slug: String,
@@ -126,7 +194,7 @@ async fn run_ask(
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
 
-    let (history, chat, search, foreign, deep, style, plain) = {
+    let (history, chat, mut search, mut foreign, deep, style, mut plain) = {
         let (state, slug, deep, chat, question) = (
             state.clone(),
             slug.clone(),
@@ -181,6 +249,33 @@ async fn run_ask(
     let client = ask::client_for_session(state.settings.clone(), thinking, &session)?;
     let (helper_client, helper_model) =
         ask::helper_for_session(&state.settings, &client, &model, &session)?;
+    // A web search pulls the pages it finds into the notebook as sources, so
+    // the answer can cite them. A failure leaves the answer to carry on plain.
+    if body.web
+        && let Ok(added) =
+            add_web_sources(&state, &slug, &question, &helper_client, &helper_model).await
+        && added > 0
+    {
+        plain = false;
+        let (state, slug, question, previous) = (
+            state.clone(),
+            slug.clone(),
+            question.clone(),
+            history.last().map(|e| e.question.clone()),
+        );
+        let (text, sample) = blocking(move || {
+            let lock = state.lock_for(&slug);
+            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+            let (index, _) = Index::open_synced(&nb)?;
+            let text = retrieve::search_text(&question, previous.as_deref());
+            let sample = retrieve::foreign_question(&index, &nb, &text)?;
+            Ok((text, sample))
+        })
+        .await?;
+        search = text;
+        foreign = sample;
+    }
     // A question in another language than the sources is searched in theirs
     // as well; the answer still follows the question's language.
     let search = match foreign {
