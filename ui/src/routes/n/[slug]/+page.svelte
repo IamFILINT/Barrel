@@ -10,7 +10,8 @@
 		type GuideState,
 		type Notebook,
 		type NoteSummary,
-		type Source
+		type Source,
+		type Thinking
 	} from '#lib/api.ts';
 	import { Additions } from '#lib/additions.svelte.ts';
 	import { Conversation, scroller } from '#lib/conversation.svelte.ts';
@@ -240,6 +241,16 @@
 		}
 	}
 
+	/** Sets this notebook's reasoning level from the composer, not the style dialog. */
+	async function setThinking(level: Thinking) {
+		if (!notebook) return;
+		try {
+			notebook = await api.setStyle(slug, { ...notebook.chat, thinking: level });
+		} catch (e) {
+			notices.failed(e);
+		}
+	}
+
 	/**
 	 * Adds the pages found for a research question, then asks for a report that
 	 * answers that question. The dialog closes when the writing starts; the
@@ -450,6 +461,8 @@
 					stopped={request.stopped}
 					reading={request.reading}
 					thinking={request.thinking}
+					queries={request.queries}
+					sites={request.sites}
 					since={request.since}
 					onopen={sheet.openCitations}
 					onretry={() => talk.retry(request)}
@@ -464,6 +477,8 @@
 						bind:this={composer}
 						sourceCount={included}
 						busy={talk.busy}
+						thinking={notebook.chat.thinking ?? 'off'}
+						onthinking={setThinking}
 						onask={talk.ask}
 						onstop={() => talk.stop()}
 					/>

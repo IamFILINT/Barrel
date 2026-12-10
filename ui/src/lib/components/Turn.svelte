@@ -17,6 +17,8 @@
 		stopped = false,
 		reading = null,
 		thinking = '',
+		queries = [],
+		sites = [],
 		since = 0,
 		onopen,
 		onretry,
@@ -43,6 +45,10 @@
 		reading?: Reading | null;
 		/** Reasoning the live answer's model has written so far. */
 		thinking?: string;
+		/** Web-search queries the model wrote, once it searched. */
+		queries?: string[];
+		/** Pages the web search read. */
+		sites?: string[];
 		/** When the live question was sent, in milliseconds since the epoch. */
 		since?: number;
 		onopen: (citations: Citation[], el: HTMLElement) => void;
@@ -56,6 +62,15 @@
 		/** Fill composer with a follow-up prompt. */
 		onsuggest?: (text: string) => void;
 	} = $props();
+
+	/** A short label for a page's host, so a source list stays readable. */
+	const host = (url: string) => {
+		try {
+			return new URL(url).host.replace(/^www\./, '');
+		} catch {
+			return url;
+		}
+	};
 
 	let saved = $state(false);
 	let saveError = $state<string | null>(null);
@@ -175,6 +190,24 @@
 			{/if}
 			{#if onstop}<button class="action" onclick={onstop}>Stop</button>{/if}
 		</p>
+		{#if queries.length || sites.length}
+			<div class="steps" aria-label={t('web.searching')}>
+				{#if queries.length}
+					<p class="step">
+						<span class="step-label">{t('web.searching')}</span>
+						{#each queries as query, k (k)}<span class="q">{query}</span>{/each}
+					</p>
+				{/if}
+				{#if sites.length}
+					<p class="step">
+						<span class="step-label">{sites.length === 1 ? t('web.site') : t('web.sites', { count: sites.length })}</span>
+						{#each sites as site, k (k)}
+							<a class="site" href={site} target="_blank" rel="noopener noreferrer">{host(site)}</a>
+						{/each}
+					</p>
+				{/if}
+			</div>
+		{/if}
 		{#if hasThinkingText && showThinking}
 			<!-- Scrolls, so it takes keyboard focus; no live region, since it changes with every word. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -381,6 +414,33 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
+	}
+	/* Tool calls: what the model searched and the pages it read, kept small
+	   and above the answer, like the steps row in other chat tools. */
+	.steps {
+		margin: 0.35rem 0 0;
+		font-size: var(--t-xs);
+		color: var(--ink-2);
+	}
+	.step {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		align-items: baseline;
+		margin: 0.2rem 0 0;
+	}
+	.step-label {
+		font-style: italic;
+	}
+	.q {
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		background: var(--sunken);
+		color: var(--ink-2);
+		white-space: normal;
+	}
+	.site {
+		color: var(--rubric);
 	}
 	.thinking {
 		max-height: 12rem;

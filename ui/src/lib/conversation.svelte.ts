@@ -39,6 +39,10 @@ export type LiveRequest = {
 	stopped: boolean;
 	reading: Reading | null;
 	thinking: string;
+	/** Web-search queries the model wrote, once it searched. */
+	queries: string[];
+	/** Pages the search read, until the answer cites them as sources. */
+	sites: string[];
 	since: number;
 	controller: AbortController;
 };
@@ -117,6 +121,8 @@ export class Conversation {
 			stopped: false,
 			reading: null,
 			thinking: '',
+			queries: [],
+			sites: [],
 			since: Date.now(),
 			controller
 		};
@@ -170,6 +176,12 @@ export class Conversation {
 						if (!turn) return;
 						turn.follow_ups = follow_ups;
 						this.turns = this.turns.slice();
+					},
+					web_search: ({ queries }) => {
+						live.queries = queries;
+					},
+					web_sources: ({ sites }) => {
+						live.sites = sites;
 					},
 					error: fail
 				},

@@ -1,15 +1,21 @@
 <script lang="ts">
+	import type { Thinking } from '#lib/api.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		sourceCount,
 		busy = false,
+		thinking,
+		onthinking,
 		onask,
 		onstop,
 		onsource
 	}: {
 		sourceCount: number;
 		busy?: boolean;
+		/** Current reasoning level; shown as a menu when `onthinking` is set. */
+		thinking?: Thinking;
+		onthinking?: (level: Thinking) => void;
 		onask: (question: string, deep: boolean, web: boolean) => void;
 		onstop: () => void;
 		/** Opens the source dialog; left out where the page offers no sources. */
@@ -90,6 +96,20 @@
 			<label class="deep">
 				<input class="check" type="checkbox" bind:checked={deep} aria-describedby="deep-hint" />
 				{t('deep')}
+			</label>
+		{/if}
+		{#if thinking && onthinking}
+			<label class="reason" title={t('style.thinking_hint')}>
+				<span class="visually-hidden">{t('style.thinking')}</span>
+				<select
+					value={thinking}
+					onchange={(e) => onthinking(e.currentTarget.value as Thinking)}
+				>
+					<option value="off">{t('style.thinking_off')}</option>
+					<option value="low">{t('style.thinking_low')}</option>
+					<option value="medium">{t('style.thinking_medium')}</option>
+					<option value="high">{t('style.thinking_high')}</option>
+				</select>
 			</label>
 		{/if}
 		{#if onsource}
@@ -188,6 +208,22 @@
 	}
 	.stop {
 		background: transparent;
+		color: var(--rubric);
+	}
+	.reason select {
+		max-width: 9rem;
+		padding: 0.2rem 0.35rem;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: transparent;
+		color: var(--ink-2);
+		font: inherit;
+		font-size: var(--t-xs);
+		font-style: italic;
+		cursor: pointer;
+	}
+	.reason select:hover {
+		border-color: var(--rubric);
 		color: var(--rubric);
 	}
 	.hint {

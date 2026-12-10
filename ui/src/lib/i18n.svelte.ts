@@ -150,6 +150,9 @@ export const dict: Dict = {
 		en: 'Searches the web for this question, adds the pages it finds as sources, then answers from them. Takes a moment.',
 		fa: 'برای این پرسش در وب جست‌وجو می‌کند، صفحه‌های یافته‌شده را به منابع می‌افزاید و از آن‌ها پاسخ می‌دهد. کمی زمان می‌برد.'
 	},
+	'web.searching': { en: 'Web search', fa: 'جست‌وجو در وب' },
+	'web.site': { en: '1 site', fa: '۱ سایت' },
+	'web.sites': { en: '{count} sites', fa: '{count} سایت' },
 	'model_profile': { en: 'Model profile', fa: 'پروفایل مدل' },
 	'model.default': { en: 'Default model', fa: 'مدل پیش‌فرض' },
 

@@ -134,10 +134,16 @@ async fn add_web_sources(
     question: &str,
     client: &genai::Client,
     model: &str,
+    tx: &tokio::sync::mpsc::UnboundedSender<SseEvent>,
 ) -> ApiResult<usize> {
     let settings = state.settings().clone();
     let reach = state.reach;
     let queries = search::queries(client, model, question).await?;
+    send_event(
+        tx,
+        "web_search",
+        &serde_json::json!({ "queries": &queries }),
+    );
     let outcomes =
         futures::future::join_all(queries.iter().map(|query| search::search(&settings, query)))
             .await;
@@ -159,6 +165,13 @@ async fn add_web_sources(
     if pages.is_empty() {
         return Ok(0);
     }
+    send_event(
+        tx,
+        "web_sources",
+        &serde_json::json!({
+            "sites": pages.iter().map(|(url, _)| url.clone()).collect::<Vec<_>>(),
+        }),
+    );
     let (state, slug) = (state.clone(), slug.to_string());
     blocking(move || {
         let lock = state.lock_for(&slug);
@@ -248,7 +261,7 @@ async fn run_ask(
     // the answer can cite them. A failure leaves the answer to carry on plain.
     if body.web
         && let Ok(added) =
-            add_web_sources(&state, &slug, &question, &helper_client, &helper_model).await
+            add_web_sources(&state, &slug, &question, &helper_client, &helper_model, &tx).await
         && added > 0
     {
         plain = false;
