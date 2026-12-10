@@ -65,6 +65,21 @@ test('search in a notebook finds a word, opens its passage with the word marked,
 	await expect(page.getByRole('heading', { name: 'Search notebook' })).toBeVisible();
 });
 
+test('the model server sees the Barrel system prompt before the question', async ({ page, request }) => {
+	const slug = await notebook(request, 'System prompt');
+	await open(page, slug);
+	const question = 'What does the bowerbird collect?';
+	await ask(page, question);
+
+	const asked = await (await request.get(`${MODEL_SERVER}/asked`)).json();
+	const answer = asked.find((entry: { question: string }) => entry.question === question);
+	expect(answer).toBeDefined();
+	expect(answer.messages[0].role).toBe('system');
+	expect(answer.messages[0].content).toContain('You are Barrel, a research assistant');
+	expect(answer.messages.at(-1)).toMatchObject({ role: 'user' });
+	expect(answer.messages.at(-1).content).toContain(question);
+});
+
 test('search across the library finds a passage in another notebook and opens it there', async ({ page, request }) => {
 	// A word no other notebook holds. Notebooks of other tests may still come
 	// up beside it, for passages close to it in meaning, so the hit is picked
@@ -278,6 +293,25 @@ test('two study sets written at once each keep their own progress', async ({ pag
 });
 
 test('two questions in flight keep their own streams and answers', async ({ page, request }) => {
+	await page.addInitScript(() => {
+		const originalFetch = window.fetch.bind(window);
+		window.fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.url;
+			if (url.includes('/ask')) {
+				console.log('[CLIENT] fetch /ask started', { url, at: Date.now() });
+				const start = Date.now();
+				try {
+					const response = await originalFetch(input, init);
+					console.log('[CLIENT] fetch /ask headers received', { url, at: Date.now(), duration: Date.now() - start, status: response.status });
+					return response;
+				} catch (e) {
+					console.log('[CLIENT] fetch /ask error', { url, at: Date.now(), duration: Date.now() - start, error: String(e) });
+					throw e;
+				}
+			}
+			return originalFetch(input, init);
+		};
+	});
 	await open(page, await notebook(request, 'Concurrent'));
 	const chats = new Set<string>();
 	const started: { question: string; at: number }[] = [];

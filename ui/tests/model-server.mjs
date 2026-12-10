@@ -31,7 +31,7 @@ async function chat(request, response) {
 	const { model, messages, stream, reasoning_effort: effort } = JSON.parse(body);
 	const prompt = messages.at(-1).content;
 	const text = typeof prompt === 'string' ? prompt : JSON.stringify(prompt);
-	asked.push({ model, effort: effort ?? null, question: /Question: (.*)/.exec(text)?.[1] ?? text.slice(0, 80) });
+	asked.push({ model, effort: effort ?? null, messages, question: /Question: (.*)/.exec(text)?.[1] ?? text.slice(0, 80) });
 	const reply = answer(text);
 	if (!stream) {
 		response.writeHead(200, { 'Content-Type': 'application/json' });
