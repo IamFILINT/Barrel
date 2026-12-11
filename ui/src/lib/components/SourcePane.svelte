@@ -17,6 +17,7 @@
 	import { clock, readingNote, sourceMeta, transcribingNote } from '#lib/format.ts';
 	import { markdownBlocks, type Run, type Span } from '#lib/passage.ts';
 	import { quoteRange } from '#lib/quote.ts';
+	import { siteName } from '#lib/webref.ts';
 	import FigureImage from './FigureImage.svelte';
 	import PageView from './PageView.svelte';
 	import Sheet from './Sheet.svelte';
@@ -356,10 +357,15 @@
 		{/if}
 		{#if entries}
 			<p class="where">{single ? where(entries[0].passage) : `${entries.length} passages`}</p>
+			{#if source.url}
+				<p class="where">
+					<a href={source.url} target="_blank" rel="noopener noreferrer">Open {siteName(source.url)} ↗</a>
+				</p>
+			{/if}
 		{:else}
 			<p class="where">
 				{sourceMeta(source.kind, source.pages)}{#if source.url},
-					<a href={source.url} target="_blank" rel="noopener noreferrer">open the page</a>{/if}
+					<a href={source.url} target="_blank" rel="noopener noreferrer">open {siteName(source.url)}</a>{/if}
 			</p>
 			<label class="use">
 				<input class="check" type="checkbox" checked={!source.excluded} onchange={(e) => onexclude(!e.currentTarget.checked)} />

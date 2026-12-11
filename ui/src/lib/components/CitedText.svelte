@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Citation, Piece, Source } from '#lib/api.ts';
 	import { citeRuns, joinPieces, parse } from '#lib/markdown.ts';
+	import { domain, siteName, webRefs } from '#lib/webref.ts';
 	import Mark, { clip } from './Mark.svelte';
 	import Rich from './Rich.svelte';
 
@@ -28,6 +29,14 @@
 	const noted = $derived(new Set(citeRuns(blocks).flatMap((run) => run.slice(0, 2))));
 	const groupCitations = (group: number) => joined.groups[group].map((i) => citations[i]);
 	const groupPage = (group: Citation[]) => group.find((c) => c.page !== null)?.page;
+	// Web pages are numbered in citation order, the same numbers the source
+	// strip under the answer shows.
+	const webNumbers = $derived(new Map(webRefs(citations, sources).map((ref) => [ref.source.id, ref.number])));
+	const webRef = (source: Source | undefined) => {
+		if (!source?.url) return null;
+		const number = webNumbers.get(source.id);
+		return number ? { number, site: siteName(source.url), host: domain(source.url) } : null;
+	};
 </script>
 
 <div class="answer">
@@ -35,9 +44,23 @@
 		{#snippet cite(group: number)}
 			{@const cited = groupCitations(group)}
 			{@const source = cited[0].source_id ? sources.get(cited[0].source_id) : undefined}
+			{@const webs = [
+				...new Map(
+					cited
+						.map((c) => webRef(c.source_id ? sources.get(c.source_id) : undefined))
+						.filter((r) => r !== null)
+						.map((r) => [r.number, r])
+				).values()
+			]}
+			{@const web = webs[0] ?? null}
 			<Mark
 				citations={cited}
 				title={source?.title ?? 'a removed source'}
+				web={web !== null}
+				site={web?.site ?? ''}
+				domain={web?.host ?? ''}
+				number={web?.number ?? 0}
+				count={webs.length}
 				active={active !== null && active[0] === cited[0]}
 				note={noted.has(group)}
 				onopen={(el) => onopen(cited, el)}
@@ -52,9 +75,11 @@
 		{#each joined.groups as _, group (group)}
 			{@const cited = groupCitations(group)}
 			{@const page = groupPage(cited)}
+			{@const source = cited[0].source_id ? sources.get(cited[0].source_id) : undefined}
+			{@const web = webRef(source)}
 			<li>
 				<button class="entry" onclick={(e) => onopen(cited, e.currentTarget)}>
-					<span class="siglum">{cited[0].letter}{#if !cited.every((c) => c.verified)}†{/if}</span>
+					<span class="siglum">{web ? web.site : cited[0].letter}{#if !cited.every((c) => c.verified)}†{/if}</span>
 					{#if page}<span class="loc">p. {page}</span>{/if}
 					“{clip(cited[0].quote, 120)}”
 				</button>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { Block, Inline } from '#lib/markdown.ts';
+	import { inline, type Block, type Inline } from '#lib/markdown.ts';
 
 	let { blocks, cite }: { blocks: Block[]; cite: Snippet<[number]> } = $props();
 </script>
@@ -25,6 +25,27 @@
 		<blockquote>{@render inlines(block.children)}</blockquote>
 	{:else if block.kind === 'pre'}
 		<pre><code>{block.text}</code></pre>
+	{:else if block.kind === 'table'}
+		<div class="table-wrap">
+			<table>
+				<thead>
+					<tr>
+						{#each block.head as cell, j (j)}
+							<th style:text-align={block.align[j] ?? 'start'}>{@render inlines(inline(cell))}</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					{#each block.rows as row, r (r)}
+						<tr>
+							{#each row as cell, c (c)}
+								<td style:text-align={block.align[c] ?? 'start'}>{@render inlines(inline(cell))}</td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{/if}
 {/each}
 
@@ -74,6 +95,26 @@
 	pre code {
 		padding: 0;
 		background: none;
+	}
+	.table-wrap {
+		margin: 0 0 0.85em;
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.92em;
+		line-height: 1.45;
+	}
+	th,
+	td {
+		padding: 0.35rem 0.55rem;
+		border: 1px solid var(--line);
+		vertical-align: top;
+	}
+	th {
+		background: var(--sunken);
+		font-weight: 600;
 	}
 	.glue {
 		white-space: nowrap;

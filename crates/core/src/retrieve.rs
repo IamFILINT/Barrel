@@ -353,8 +353,18 @@ pub fn outline(
             .pages(&source.id)?
             .map(|p| format!(", {p} pages"))
             .unwrap_or_default();
+        let origin = match source
+            .url
+            .as_deref()
+            .and_then(|url| reqwest::Url::parse(url).ok())
+            .and_then(|url| url.host_str().map(str::to_owned))
+        {
+            // The host lets the model name the site in its prose.
+            Some(host) => format!(", from the web at {host}"),
+            None => String::new(),
+        };
         out.push_str(&format!(
-            "{}. {} ({:?}{pages})\n",
+            "{}. {} ({:?}{origin}{pages})\n",
             source.letter, source.title, source.kind
         ));
         let sections = index.sections(&source.id)?;

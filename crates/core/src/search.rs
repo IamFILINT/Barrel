@@ -66,7 +66,8 @@ Write three queries that approach the question from different sides, each specif
 
 const DECIDE_SYSTEM: &str = "You decide whether a question needs fresh information from the web, and write the search queries when it does.
 Reply with JSON only, in the form {\"queries\": [\"…\", \"…\", \"…\"]}.
-Search the web when the answer depends on facts that may be recent, uncertain, or missing from the user's own documents: current events, prices, people, products, laws, statistics, or anything you are not sure you know. Reply {\"queries\": []} when the question is ordinary conversation, writing or coding help, maths, or is already covered by the documents listed below.
+Search the web when the answer depends on facts that may be recent, uncertain, or missing from the user's own documents: current events, prices, people, products, laws, statistics, or anything you are not sure you know. Pages fetched from the web earlier do not count as coverage; search again when the answer may have changed since then.
+Reply {\"queries\": []} only when the question is ordinary conversation, writing or coding help, maths, or is clearly answered by the user's uploaded documents listed below.
 When you do search, write three queries that approach the question from different sides, each specific enough to find in-depth articles, papers, or reference pages rather than news snippets. Write them in the language of the question.";
 
 /// Three search queries for a research question, written by the model. The
@@ -81,8 +82,9 @@ pub async fn queries(client: &genai::Client, model: &str, question: &str) -> Res
 }
 
 /// Search queries the model judges a question needs, or an empty list when it
-/// decides the web would add nothing. `owned` lists the titles of the user's
-/// own sources, so a question they already cover needs no search.
+/// decides the web would add nothing. `owned` lists the titles of the documents
+/// the user uploaded, so a question they already answer needs no search. Pages
+/// fetched from the web earlier are not included: they may be out of date.
 pub async fn queries_if_needed(
     client: &genai::Client,
     model: &str,
@@ -93,7 +95,7 @@ pub async fn queries_if_needed(
         question.to_string()
     } else {
         format!(
-            "The user's own documents are titled: {}.\n\nQuestion: {question}",
+            "The user's uploaded documents are titled: {}.\n\nQuestion: {question}",
             owned.join(", ")
         )
     };

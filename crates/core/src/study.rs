@@ -219,7 +219,8 @@ const INTERVALS: [u64; 6] = [0, 1, 3, 7, 16, 35];
 const NO_LABELS: &str = "Passage labels such as A3 belong only in cite fields. Never write a label in any text the reader sees, and don't refer to a passage or source by label or as \"the passage\"; state the facts themselves.";
 /// Loose on purpose, like `ask::CITE_RULES`, so reasoning models don't spend
 /// thousands of tokens counting words or verifying quotes before writing JSON.
-const NO_QUOTE_COUNTS: &str = "Bowerbird checks every quote against the passages itself, so don't count words or check quotes.";
+const NO_QUOTE_COUNTS: &str =
+    "Barrel checks every quote against the passages itself, so don't count words or check quotes.";
 const FLASHCARDS_SYSTEM: &str = "You write flashcards that help the user study their own sources, using only the passages below.
 Reply with JSON only, in the form {\"title\": \"…\", \"cards\": [{\"front\": \"…\", \"back\": \"…\", \"cite\": \"A3|exact words\"}]}.
 title names the deck in a few words. front is a question or a term; back answers it in at most two sentences. cite is the label of the passage that supports the back, a bar, then a short phrase copied from that passage.

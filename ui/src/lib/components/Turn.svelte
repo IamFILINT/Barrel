@@ -2,8 +2,10 @@
 	import type { Citation, Reading, Source, Turn } from '#lib/api.ts';
 	import { seconds } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
+	import { siteName } from '#lib/webref.ts';
 	import CitedText from './CitedText.svelte';
 	import FigureImage from './FigureImage.svelte';
+	import WebSources from './WebSources.svelte';
 
 	let {
 		slug,
@@ -64,13 +66,7 @@
 	} = $props();
 
 	/** A short label for a page's host, so a source list stays readable. */
-	const host = (url: string) => {
-		try {
-			return new URL(url).host.replace(/^www\./, '');
-		} catch {
-			return url;
-		}
-	};
+	const host = siteName;
 
 	let saved = $state(false);
 	let saveError = $state<string | null>(null);
@@ -138,6 +134,7 @@
 <article class="turn" class:fill aria-busy={writing} bind:this={article}>
 	<h2 class="question"><span class="number">§ {number}</span> {turn.question}</h2>
 	<CitedText pieces={turn.pieces} citations={turn.citations} {sources} {active} {onopen} />
+	<WebSources citations={turn.citations} {sources} />
 	{#if turn.figures?.length}
 		<div class="plates" bind:this={plates}>
 			{#each turn.figures as figure (figure.file)}

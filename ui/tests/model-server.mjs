@@ -17,7 +17,12 @@ let asked = [];
 
 /** An answer that quotes the first passage in the prompt, so its citation is found in the source. */
 function answer(prompt) {
-	const passage = /\n\[([A-Z]+\d+)\][^\n]*\n([^\n]+)/.exec(prompt);
+	const text = typeof prompt === 'string' ? prompt : JSON.stringify(prompt);
+	// A canned Markdown table, for the test that checks the answer renderer.
+	if (/table test/i.test(text)) {
+		return 'A comparison:\n\n| Name | Value |\n| :--- | ---: |\n| Alpha | 1 |\n| **Beta** | 2 |\n';
+	}
+	const passage = /\n\[([A-Z]+\d+)\][^\n]*\n([^\n]+)/.exec(text);
 	if (!passage) return 'OK';
 	const quote = passage[2].split(/\s+/).slice(0, 6).join(' ').replace(/[.,;:]+$/, '');
 	return `The sources say this: ${quote} [[${passage[1]}|${quote}]].`;

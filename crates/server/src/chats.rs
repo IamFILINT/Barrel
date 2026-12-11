@@ -122,8 +122,11 @@ pub(crate) fn read_chat(nb: &Notebook, id: &str) -> ApiResult<Vec<Answer>> {
     }
 }
 
-/// Returns the titles of the user's own sources, for the model to decide
-/// whether they already cover a question.
+/// Returns the titles of the documents the user uploaded, for the model to
+/// decide whether they already cover a question. Sources with an address came
+/// from the web, whether the reader added the link or Barrel found it. They
+/// stay out of this list: an old chat keeps them, but they are not the user's
+/// own documents and may be out of date, so they must not stop a fresh search.
 async fn owned_titles(state: &AppState, slug: &str) -> Vec<String> {
     let (state, slug) = (state.clone(), slug.to_string());
     blocking(move || -> ApiResult<Vec<String>> {
@@ -133,7 +136,7 @@ async fn owned_titles(state: &AppState, slug: &str) -> Vec<String> {
         Ok(nb
             .sources
             .iter()
-            .filter(|s| !s.excluded)
+            .filter(|s| !s.excluded && s.url.is_none())
             .map(|s| s.title.clone())
             .collect())
     })
@@ -317,10 +320,12 @@ async fn run_ask(
         ask::helper_for_session(&state.settings, &client, &model, &session)?;
     // A web search pulls the pages it finds into the notebook as sources, so
     // the answer can cite them. Runs automatically when enabled in settings.
+    // `search` carries the previous question into a short follow-up, so an old
+    // chat searches for what the follow-up is actually about.
     let auto_web_search = state.settings().search.auto_web_search;
     if auto_web_search
         && let Ok(added) =
-            add_web_sources(&state, &slug, &question, &helper_client, &helper_model, &tx).await
+            add_web_sources(&state, &slug, &search, &helper_client, &helper_model, &tx).await
         && added > 0
     {
         plain = false;

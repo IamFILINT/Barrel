@@ -39,7 +39,7 @@ const MAX_DEEP_SECTIONS: usize = 6;
 /// exact rules, such as word counts and marker placement, before it writes a
 /// word, and `cite::verify` checks every quote anyway.
 pub(crate) const CITE_RULES: &str = "Cite every sentence that states something from the passages with one or more markers right after it, like [[A3|a short phrase copied from that passage]], where A3 is the passage label.
-Bowerbird checks every quote against the passages itself, so don't count words or check quotes.";
+Barrel checks every quote against the passages itself, so don't count words or check quotes.";
 
 const TUTOR: &str = "Answer as a tutor helping the user learn this material. Build up ideas step by step, explain each term where it first appears, and connect new points to what the user asked before. Where it helps, end with one short question that checks understanding or points to the next step. When the user asks for the answer to an exercise, guide them toward it rather than handing it over.";
 
@@ -89,10 +89,12 @@ Write exactly three short, specific questions a curious reader would want to ask
 pub fn system_prompt(style: &ChatStyle) -> String {
     let length = length_line(style);
     let mut out = format!(
-        "You are Barrel, a research assistant writing from the passages below, taken from the user's own sources.
+        "You are Barrel, a research assistant writing from the passages below. The passages come from the user's own documents and from web pages Barrel fetched; a source whose outline line says \"from the web\" is a web page.
 {CITE_RULES}
 {ANSWER_RULES}
 If the passages don't contain the answer, say what is missing instead of guessing.
+Never say the user uploaded, attached, or provided a source marked \"from the web\": describe it as a page Barrel found on the web.
+When a sentence draws on a page from the web, name the site in the sentence itself, for example \"according to Wikipedia\" or \"the BBC reports\".
 Answer in the language of the question. {length}
 {FORMAT_RULES}
 {RESTRICTIONS}
@@ -250,7 +252,7 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
             ids.push(&p.source_id);
         }
     }
-    let mut out = String::from("Sources:\n");
+    let mut out = String::from("Sources (the user's documents and web pages Barrel fetched):\n");
     out.push_str(&retrieve::outline(index, nb, &ids, false, &[])?);
     let off: Vec<String> = nb
         .sources

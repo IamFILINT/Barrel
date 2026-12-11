@@ -13,12 +13,26 @@
 	let {
 		citations,
 		title,
+		web = false,
+		site = '',
+		domain = '',
+		number = 0,
+		count = 1,
 		active = false,
 		note = false,
 		onopen
 	}: {
 		citations: Citation[];
 		title: string;
+		/** A page from the web: marked with its site, not a letter. */
+		web?: boolean;
+		/** The recognizable site name shown in the chip. */
+		site?: string;
+		/** The full host, for the accessible label. */
+		domain?: string;
+		number?: number;
+		/** How many web sources this claim draws on. */
+		count?: number;
 		active?: boolean;
 		/** Also set the quote in the margin beside the line. */
 		note?: boolean;
@@ -28,8 +42,11 @@
 	const verified = $derived(citations.every((c) => c.verified));
 	const pages = $derived([...new Set(citations.map((c) => c.page).filter((p) => p !== null))]);
 	const where = $derived(pages.length === 1 ? `p. ${pages[0]}` : pages.length > 1 ? `pp. ${pages.join(', ')}` : '');
+	const marker = $derived(web ? site : citations[0].letter);
 	const label = $derived(
-		`Source ${citations[0].letter}, ${title}` +
+		(web
+			? `Web source ${number}, ${domain}${count > 1 ? ` and ${count - 1} more` : ''}, ${title}`
+			: `Source ${citations[0].letter}, ${title}`) +
 			(pages.length === 1 ? `, page ${pages[0]}` : pages.length > 1 ? `, pages ${pages.join(' and ')}` : '') +
 			'. ' +
 			(verified
@@ -42,15 +59,18 @@
 	let button: HTMLButtonElement;
 </script>
 
-<sup class="ref"
+<sup class="ref" class:web
 	><button
 		bind:this={button}
 		class="mark"
+		class:web
 		class:unverified={!verified}
 		class:active
 		aria-label={label}
 		title={label}
-		onclick={(e) => onopen(e.currentTarget)}>{citations[0].letter}{#if !verified}†{/if}</button
+		onclick={(e) => onopen(e.currentTarget)}>{marker}{#if web && count > 1}<span class="extra"
+				>+{count - 1}</span
+			>{/if}{#if !verified}†{/if}</button
 	></sup
 >{#if note}<button
 		class="note"
@@ -59,7 +79,7 @@
 		tabindex="-1"
 		aria-hidden="true"
 		onclick={() => onopen(button)}
-		><span class="siglum">{citations[0].letter}{#if !verified}†{/if}</span
+		><span class="siglum">{web ? site : citations[0].letter}{#if !verified}†{/if}</span
 		>{#if !verified}<span class="doubt">Not found in the source.</span>{' '}{/if}“{clip(citations[0].quote)}”{#if citations.length > 1}{' '}<span
 				class="more">and {citations.length - 1} more</span
 			>{/if}{#if where}{' '}<span class="loc">{where}</span>{/if}</button
@@ -101,6 +121,39 @@
 	}
 	.mark.unverified {
 		color: var(--ink-2);
+	}
+	/* Web pages carry their site's name, as in a search answer, rather than a
+	   letter from the apparatus. */
+	.ref.web {
+		vertical-align: baseline;
+		font-size: 0.9em;
+		line-height: 1.4;
+	}
+	.mark.web {
+		margin-inline-start: 0.2em;
+		max-width: 12rem;
+		padding: 0.05em 0.45em;
+		overflow: hidden;
+		border-radius: 999px;
+		background: var(--sunken);
+		color: var(--ink-2);
+		font-family: var(--serif);
+		font-size: 0.82em;
+		font-style: normal;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.mark.web:hover,
+	.mark.web.active {
+		background: var(--highlight);
+		box-shadow: inset 0 0 0 1px var(--rubric);
+		color: var(--ink);
+	}
+	.extra {
+		margin-inline-start: 0.3em;
+		color: var(--rubric);
+		font-weight: 700;
 	}
 
 	/* The quote in the margin, floated out of the text column so it sits on

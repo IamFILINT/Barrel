@@ -86,7 +86,97 @@ test('the model server sees the Barrel system prompt before the question', async
 	expect(answer.messages.at(-1).content).toContain(question);
 });
 
-test('search across the library finds a passage in another notebook and opens it there', async ({ page, request }) => {
+test('an answer renders a Markdown table', async ({ page, request }) => {
+	const made = await (
+		await request.post('/api/notebooks', { headers: auth, data: { title: `Tables ${Date.now()}` } })
+	).json();
+	await page.goto(`/n/${made.slug}#token=${TOKEN}`);
+	await expect(page.getByLabel('Question')).toBeVisible();
+	await page.getByLabel('Question').fill('table test');
+	await page.getByLabel('Question').press('Enter');
+
+	const table = page.locator('.answer table');
+	await expect(table).toBeVisible();
+	await expect(table.locator('thead th')).toHaveText(['Name', 'Value']);
+	await expect(table.locator('tbody tr')).toHaveCount(2);
+	await expect(table.locator('tbody tr').nth(1).locator('td').first()).toContainText('Beta');
+	await expect(table.locator('tbody tr').nth(1).locator('td').first().locator('strong')).toHaveText('Beta');
+});
+
+test('a web answer names its sites and links them under the answer', async ({ page, request }) => {
+	const slug = await notebook(request, 'Web sources');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const web = {
+		id: 'web-1',
+		title: 'Baroque music — Wikipedia',
+		kind: 'web',
+		letter: 'C',
+		color: 0,
+		url: 'https://en.wikipedia.org/wiki/Baroque_music',
+		pages: null,
+		chunks: 1,
+		error: null,
+		excluded: false
+	};
+	// The answer cites a page the notebook holds, so the client can name it.
+	await page.route(`**/api/notebooks/${slug}`, async (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		await route.fulfill({ json: { ...book, sources: [...book.sources, web] } });
+	});
+	const citation = {
+		label: 'C1',
+		letter: 'C',
+		source_id: 'web-1',
+		page: null,
+		quote: 'Baroque music flourished',
+		verified: true
+	};
+	await page.route('**/ask', (route) => {
+		const body = route.request().postDataJSON();
+		const turn = {
+			ts: Date.now(),
+			question: body.question,
+			model: 'stand-in-writer:1b',
+			pieces: [{ text: 'Baroque music flourished.' }, { cite: 0 }],
+			citations: [citation],
+			timings: { request_ms: 1, first_token_ms: 0, total_ms: 1 },
+			deep: false,
+			figures: []
+		};
+		route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'text/event-stream' },
+			body: [
+				`event: web_sources\ndata: ${JSON.stringify({ sites: [web.url] })}\n\n`,
+				`event: text\ndata: ${JSON.stringify('Baroque music flourished.')}\n\n`,
+				`event: cite\ndata: ${JSON.stringify(citation)}\n\n`,
+				`event: done\ndata: ${JSON.stringify(turn)}\n\n`
+			].join('')
+		});
+	});
+
+	await open(page, slug);
+	await page.getByLabel('Question').fill('When did Baroque music flourish?');
+	await page.getByLabel('Question').press('Enter');
+
+	// Inline: the publisher's name, not an apparatus letter.
+	const mark = page.locator('.answer .mark.web').first();
+	await expect(mark).toHaveText('wikipedia.org');
+	await expect(mark).toHaveAccessibleName(/Web source 1, en\.wikipedia\.org/);
+
+	// Below the answer: a numbered card with title, site, and an outside link.
+	const card = page.locator('.web-sources .wide .card').first();
+	await expect(card).toHaveAttribute('href', web.url);
+	await expect(card.locator('.title')).toHaveText(web.title);
+	await expect(card.locator('.host')).toHaveText('wikipedia.org');
+	await expect(page.locator('.web-sources .wide .count')).toHaveText('1 source');
+
+	// The preview carries the same site and a link out to it.
+	await mark.click();
+	await expect(page.getByRole('link', { name: /Open wikipedia\.org/ })).toHaveAttribute('href', web.url);
+});
+
+
 	// A word no other notebook holds. Notebooks of other tests may still come
 	// up beside it, for passages close to it in meaning, so the hit is picked
 	// by the notebook it is in.

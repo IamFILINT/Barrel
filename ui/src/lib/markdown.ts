@@ -13,12 +13,17 @@ export type Inline =
 	/** A citation with the word before it and the punctuation after it, kept on one line. */
 	| { kind: 'glue'; children: Inline[] };
 
+/** How a table column lines its cells up; `start` follows the text direction. */
+export type Align = 'start' | 'center' | 'end';
+
 export type Block =
 	| { kind: 'p'; children: Inline[] }
 	| { kind: 'h'; children: Inline[] }
 	| { kind: 'ul' | 'ol'; items: Inline[][] }
 	| { kind: 'quote'; children: Inline[] }
-	| { kind: 'pre'; text: string };
+	| { kind: 'pre'; text: string }
+	/** A Markdown table, kept as raw cells so cells can carry citations too. */
+	| { kind: 'table'; head: string[]; align: Align[]; rows: string[][] };
 
 const OPEN = '';
 const CLOSE = '';
@@ -124,6 +129,30 @@ function glue(nodes: Inline[]): Inline[] {
 	return out;
 }
 
+/** The cells of a Markdown table row, with `\|` read as a literal pipe. */
+function cells(line: string): string[] {
+	const inner = line
+		.trim()
+		.replace(/^\|/, '')
+		.replace(/\|$/, '');
+	return inner.split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, '|').trim());
+}
+
+/** The `| --- | :--: |` line under a table's header. */
+function tableRule(line: string): boolean {
+	return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+}
+
+function tableAlign(line: string): Align[] {
+	return cells(line).map((cell) => {
+		const left = cell.startsWith(':');
+		const right = cell.endsWith(':');
+		if (left && right) return 'center';
+		if (right) return 'end';
+		return 'start';
+	});
+}
+
 export function parse(src: string): Block[] {
 	const blocks: Block[] = [];
 	const lines = src.replace(/\r\n?/g, '\n').split('\n');
@@ -159,6 +188,22 @@ export function parse(src: string): Block[] {
 			flushPara();
 			flushList();
 			blocks.push({ kind: 'h', children: inline(heading[1]) });
+			continue;
+		}
+		if (line.includes('|') && i + 1 < lines.length && tableRule(lines[i + 1])) {
+			flushPara();
+			flushList();
+			const head = cells(line);
+			const align = tableAlign(lines[i + 1]);
+			while (align.length < head.length) align.push('start');
+			const rows: string[][] = [];
+			let j = i + 2;
+			for (; j < lines.length; j++) {
+				if (!lines[j].trim() || !lines[j].includes('|')) break;
+				rows.push(cells(lines[j]));
+			}
+			i = j - 1;
+			blocks.push({ kind: 'table', head, align, rows });
 			continue;
 		}
 		const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
@@ -200,11 +245,13 @@ export function citeRuns(blocks: Block[]): number[][] {
 		}
 		return out;
 	};
-	return blocks.flatMap((block) =>
-		block.kind === 'ul' || block.kind === 'ol'
-			? block.items.map((item) => collect(item, []))
-			: 'children' in block
-				? [collect(block.children, [])]
-				: []
-	);
+	return blocks.flatMap((block) => {
+		if (block.kind === 'ul' || block.kind === 'ol') {
+			return block.items.map((item) => collect(item, []));
+		}
+		if (block.kind === 'table') {
+			return [...block.head, ...block.rows.flat()].map((cell) => collect(inline(cell), []));
+		}
+		return 'children' in block ? [collect(block.children, [])] : [];
+	});
 }
