@@ -79,6 +79,8 @@ export type Turn = {
 	figures?: Figure[];
 	/** The model's reasoning trace, if any. */
 	thinking?: string;
+	/** Source IDs excluded in this chat session. */
+	excluded_sources?: string[];
 };
 
 /** A picture from a web source. */
@@ -178,7 +180,7 @@ export type Heading = { title: string; depth: number; ord: number };
 export type Provider = { name: string; key_env: string; has_key: boolean; saved: boolean };
 
 export type SearchBackend = 'duckduckgo' | 'searxng';
-export type SearchSettings = { backend: SearchBackend; searxng_url?: string };
+export type SearchSettings = { backend: SearchBackend; searxng_url?: string; auto_web_search: boolean };
 export type Thinking = 'default' | 'off' | 'low' | 'medium' | 'high';
 export type OcrScript =
 	| 'latin'
@@ -514,13 +516,13 @@ export function ask(
 	chat: string | null,
 	question: string,
 	deep: boolean,
-	web: boolean,
 	on: AskHandlers,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	excludedSources: string[] = []
 ): Promise<void> {
 	return stream(
 		`${nb(slug)}/ask`,
-		{ question, deep, web, chat },
+		{ question, deep, chat, excluded_sources: excludedSources },
 		(event, payload) => {
 			if (event === 'passages') on.passages(payload);
 			else if (event === 'thinking') on.thinking(payload);

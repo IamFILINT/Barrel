@@ -29,6 +29,17 @@
 	let chatSlug = $state(CHAT_SLUG);
 	let chatNotebook = $state<Notebook | null>(null);
 	let activeCitations = $state<Citation[] | null>(null);
+	let chatExcluded = $state<string[]>([]);
+
+	const toggleChatExclusion = (sourceId: string) => {
+		if (chatExcluded.includes(sourceId)) {
+			chatExcluded = chatExcluded.filter((id) => id !== sourceId);
+		} else {
+			chatExcluded = [...chatExcluded, sourceId];
+		}
+	};
+
+	const isChatExcluded = (sourceId: string) => chatExcluded.includes(sourceId);
 
 	const notices = new Notices();
 	const talk = new Conversation({
@@ -36,12 +47,26 @@
 		notices,
 		box: () => composer,
 		onempty: () => composer?.focus(),
-		onnote: async () => {}
+		onnote: async () => {},
+		excluded: () => chatExcluded
+	});
+
+	// Sync chat-level exclusions from saved turns (they carry excluded_sources from server)
+	$effect(() => {
+		for (const turn of talk.turns) {
+			if (turn.excluded_sources) {
+				for (const id of turn.excluded_sources) {
+					if (!chatExcluded.includes(id)) chatExcluded = [...chatExcluded, id];
+				}
+			}
+		}
 	});
 
 	const sources = $derived(new Map((chatNotebook?.sources ?? []).map((s) => [s.id, s])));
 	const allSources = $derived(chatNotebook?.sources ?? []);
-	const sourceCount = $derived(allSources.filter((s) => !s.excluded).length);
+	const sourceCount = $derived(
+		allSources.filter((s) => !s.excluded && !chatExcluded.includes(s.id)).length
+	);
 	const greeting = $derived(talk.turns.length === 0 && talk.live.length === 0);
 
 	function storedChatSlug(): string | null {
@@ -140,6 +165,15 @@
 		}
 	}
 
+	async function handleRemoveSource(sourceId: string) {
+		try {
+			await api.removeSource(chatSlug, sourceId);
+			await refreshChatNotebook();
+		} catch (e) {
+			error = describe(e);
+		}
+	}
+
 	function suggest(text: string) {
 		composer?.fill(text);
 	}
@@ -220,15 +254,41 @@
 			{#if allSources.length}
 				<div class="source-strip" aria-label={t('chat.sources')}>
 					{#each allSources as source (source.id)}
-						<a
-							class="chip"
-							class:off={source.excluded}
-							href={`/n/${chatSlug}`}
-							title={source.title}
-						>
-							<span class="sigil">{source.letter}</span>
-							<span class="chip-title">{source.title}</span>
-						</a>
+						<div class="chip-wrap">
+							<a
+								class="chip"
+								class:off={source.excluded || chatExcluded.includes(source.id)}
+								href={`/n/${chatSlug}`}
+								title={source.title}
+							>
+								<span class="sigil">{source.letter}</span>
+								<span class="chip-title">{source.title}</span>
+							</a>
+							<button
+								class="chip toggle"
+								class:excluded={chatExcluded.includes(source.id)}
+								onclick={() => toggleChatExclusion(source.id)}
+								aria-label={chatExcluded.includes(source.id)
+									? t('chat.include_source', { title: source.title })
+									: t('chat.exclude_source', { title: source.title })}
+								aria-pressed={chatExcluded.includes(source.id)}
+							>
+								<svg viewBox="0 0 16 16" aria-hidden="true">
+									{#if chatExcluded.includes(source.id)}
+										<path d="M4 8h8M8 4v8" />
+									{:else}
+										<path d="M4 4l8 8M12 4l-8 8" />
+									{/if}
+								</svg>
+							</button>
+							<button
+								class="chip remove"
+								onclick={() => handleRemoveSource(source.id)}
+								aria-label={t('chat.remove_source', { title: source.title })}
+							>
+								<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+							</button>
+						</div>
 					{/each}
 					<button class="chip add" onclick={() => addSources?.show()}>
 						{t('chat.add_source')}
@@ -239,7 +299,7 @@
 				bind:this={composer}
 				sourceCount={sourceCount}
 				busy={talk.busy}
-				onask={(q, d, w) => talk.ask(q, d, w)}
+				onask={(q, d) => talk.ask(q, d)}
 				onstop={() => talk.stop()}
 				onsource={() => addSources?.show()}
 			/>
@@ -488,7 +548,8 @@
 		color: var(--rubric);
 	}
 
-	.chip.off {
+	.chip.off,
+	.chip.excluded {
 		opacity: 0.55;
 		text-decoration: line-through;
 	}
@@ -496,6 +557,39 @@
 	.chip.add {
 		flex-shrink: 0;
 		font-style: italic;
+	}
+
+	.chip-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+	}
+
+	.chip.remove {
+		display: grid;
+		place-items: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--ink-2);
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.chip.remove:hover {
+		background: var(--highlight);
+		color: var(--danger);
+	}
+
+	.chip.remove svg {
+		width: 0.875rem;
+		height: 0.875rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
 	}
 
 	.chip-title {

@@ -381,6 +381,7 @@ mod tests {
             deep: false,
             follow_ups: Vec::new(),
             thinking: String::new(),
+            excluded_sources: Vec::new(),
         }
     }
 

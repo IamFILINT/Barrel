@@ -90,7 +90,7 @@ async fn answers_with_a_verified_citation() {
 
     let question = "How does the Vogelkop bowerbird arrange its decorations?";
     let started = Instant::now();
-    let ctx = retrieve::gather(&index, &nb, question).unwrap();
+    let ctx = retrieve::gather(&index, &nb, question, &[]).unwrap();
     let prompt = ask::prompt(&index, &nb, &ctx, question).unwrap();
     let answer = ask::answer(
         &client,

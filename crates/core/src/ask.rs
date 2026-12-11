@@ -181,6 +181,9 @@ pub struct Answer {
     /// The model's reasoning trace, when it streamed one.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub thinking: String,
+    /// Source IDs excluded from this chat.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_sources: Vec<String>,
 }
 
 /// Settings shared with the model client, which reads keys at request time,
@@ -248,7 +251,7 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
         }
     }
     let mut out = String::from("Sources:\n");
-    out.push_str(&retrieve::outline(index, nb, &ids, false)?);
+    out.push_str(&retrieve::outline(index, nb, &ids, false, &[])?);
     let off: Vec<String> = nb
         .sources
         .iter()
@@ -353,6 +356,7 @@ pub async fn answer(
         deep: false,
         follow_ups: Vec::new(),
         thinking: String::new(),
+        excluded_sources: Vec::new(),
     })
 }
 
@@ -652,6 +656,7 @@ mod tests {
             deep: false,
             follow_ups: Vec::new(),
             thinking: String::new(),
+            excluded_sources: Vec::new(),
         };
         let guide = guide_from(answer, vec!["a".into()], &ctx);
         assert_eq!(guide.questions.len(), 3);
@@ -672,14 +677,14 @@ mod tests {
             .add_text("Lecture notes", "Revise the treaty terms.")
             .unwrap();
         let (index, _) = Index::open_synced(&nb).unwrap();
-        let ctx = retrieve::gather_overview(&index, &nb).unwrap();
+        let ctx = retrieve::gather_overview(&index, &nb, &[]).unwrap();
         assert!(
             !prompt(&index, &nb, &ctx, "What is the exam tip?")
                 .unwrap()
                 .contains("switched these sources off")
         );
         nb.set_excluded(&notes.id, true).unwrap();
-        let ctx = retrieve::gather_overview(&index, &nb).unwrap();
+        let ctx = retrieve::gather_overview(&index, &nb, &[]).unwrap();
         let text = prompt(&index, &nb, &ctx, "What is the exam tip?").unwrap();
         assert!(text.contains("switched these sources off") && text.contains("B. Lecture notes"));
     }
@@ -694,7 +699,7 @@ mod tests {
         let hint = "at least 8 characters";
         let asked = |nb: &Notebook| {
             let (index, _) = Index::open_synced(nb).unwrap();
-            let ctx = retrieve::gather_overview(&index, nb).unwrap();
+            let ctx = retrieve::gather_overview(&index, nb, &[]).unwrap();
             prompt(&index, nb, &ctx, "When?").unwrap()
         };
         assert!(!asked(&nb).contains(hint));
@@ -730,6 +735,7 @@ mod tests {
             deep: false,
             follow_ups: Vec::new(),
             thinking: String::new(),
+            excluded_sources: Vec::new(),
         };
         assert_eq!(
             answer.text_with_found_labels(),

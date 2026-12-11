@@ -12,6 +12,7 @@
 
 	let backend = $state<SearchBackend>('duckduckgo');
 	let searxng = $state('');
+	let autoWebSearch = $state(true);
 	let searchSaved = $state(false);
 	let searchError = $state<string | null>(null);
 
@@ -20,6 +21,7 @@
 			settings = await api.settings();
 			backend = settings.search.backend;
 			searxng = settings.search.searxng_url ?? '';
+			autoWebSearch = settings.search.auto_web_search;
 		} catch (e) {
 			error = describe(e);
 		}
@@ -31,7 +33,7 @@
 		searchError = null;
 		try {
 			settings = await api.saveSettings({
-				search: { backend, searxng_url: searxng.trim() || undefined }
+				search: { backend, searxng_url: searxng.trim() || undefined, auto_web_search: autoWebSearch }
 			});
 			searchSaved = true;
 		} catch (e) {
@@ -125,6 +127,13 @@
 						<h2 id="search-heading">{t('settings.web_search')}</h2>
 						<p class="hint">{t('settings.search_hint')}</p>
 						<form class="model" onsubmit={saveSearch}>
+							<label class="auto-web">
+								<input type="checkbox" bind:checked={autoWebSearch} aria-describedby="auto-web-hint" />
+								{t('settings.auto_web_search')}
+							</label>
+							<p id="auto-web-hint" class={autoWebSearch ? 'hint' : 'visually-hidden'}>
+								{t('settings.auto_web_search_hint')}
+							</p>
 							<Choice
 								legend={t('settings.search_with')}
 								name="search-backend"
@@ -282,6 +291,20 @@
 	.problem {
 		margin: 0.5rem 0 0;
 		color: var(--danger);
+	}
+	.auto-web {
+		display: flex;
+		gap: 0.45rem;
+		align-items: center;
+		padding: 0.45rem 0.1rem;
+		font-size: var(--t-xs);
+		font-style: italic;
+		color: var(--ink-2);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.auto-web:has(:checked) {
+		color: var(--ink);
 	}
 	@media (max-width: 719px) {
 		.panel {

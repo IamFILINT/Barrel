@@ -32,11 +32,11 @@ pub(crate) struct Question {
     /// Let the model pick sections from the outline first.
     #[serde(default)]
     deep: bool,
-    /// Search the web for the question first and answer from the pages found.
-    #[serde(default)]
-    web: bool,
     /// Conversation to continue. Without one, the question starts a new one.
     chat: Option<String>,
+    /// Source IDs to exclude from this chat.
+    #[serde(default)]
+    excluded_sources: Vec<String>,
 }
 
 /// Streams the answer as server-sent events: `passages` (the conversation id,
@@ -122,12 +122,32 @@ pub(crate) fn read_chat(nb: &Notebook, id: &str) -> ApiResult<Vec<Answer>> {
     }
 }
 
+/// Returns the titles of the user's own sources, for the model to decide
+/// whether they already cover a question.
+async fn owned_titles(state: &AppState, slug: &str) -> Vec<String> {
+    let (state, slug) = (state.clone(), slug.to_string());
+    blocking(move || -> Result<Vec<String>> {
+        let lock = state.lock_for(&slug);
+        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+        Ok(nb
+            .sources
+            .iter()
+            .filter(|s| !s.excluded)
+            .map(|s| s.title.clone())
+            .collect())
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// How many web pages one question pulls in when it asks for a web search.
 const WEB_SOURCES_MAX: usize = 4;
 
-/// Searches the web for the question, adds the pages found as sources, and
-/// indexes them so the answer can cite them. Returns how many were added; a
-/// search or fetch that fails leaves the answer to carry on without it.
+/// Searches the web for a question the model judges needs it, adds the pages
+/// found as sources, and indexes them so the answer can cite them. Returns
+/// how many were added; no search needed, or a search or fetch that fails,
+/// leaves the answer to carry on without it.
 async fn add_web_sources(
     state: &AppState,
     slug: &str,
@@ -138,7 +158,13 @@ async fn add_web_sources(
 ) -> ApiResult<usize> {
     let settings = state.settings().clone();
     let reach = state.reach;
-    let queries = search::queries(client, model, question).await?;
+    let owned = owned_titles(state, slug).await;
+    // The model answers that the question needs no fresh information, so
+    // there is nothing to search for.
+    let queries = search::queries_if_needed(client, model, question, &owned).await?;
+    if queries.is_empty() {
+        return Ok(0);
+    }
     send_event(
         tx,
         "web_search",
@@ -202,7 +228,7 @@ async fn run_ask(
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
 
-    let (history, chat, mut search, mut foreign, deep, style, mut plain) = {
+    let (history, chat, mut search, mut foreign, deep, style, mut plain, chat_excluded) = {
         let (state, slug, deep, chat, question) = (
             state.clone(),
             slug.clone(),
@@ -224,20 +250,51 @@ async fn run_ask(
                 .iter()
                 .map(Exchange::from)
                 .collect();
-            // With no sources this is an ordinary conversation: no search,
-            // translation, deep search, or citations.
-            if nb.sources.is_empty() {
-                return Ok((history, chat, String::new(), None, None, style, true));
-            }
+            // Chat-level excluded sources: from the last answer and the request.
+            let chat_excluded: Vec<String> = log
+                .last()
+                .map(|a| a.excluded_sources.clone())
+                .unwrap_or_default()
+                .into_iter()
+                .chain(body.excluded_sources.clone())
+                .collect();
             let search =
                 retrieve::search_text(&question, history.last().map(|e| e.question.as_str()));
             let (index, _) = Index::open_synced(&nb)?;
-            let foreign = retrieve::foreign_question(&index, &nb, &search)?;
-            if !deep {
-                return Ok((history, chat, search, foreign, None, style, false));
+            let foreign = retrieve::foreign_question(&index, &nb, &search, &chat_excluded)?;
+            // With no sources this is an ordinary conversation: no search,
+            // translation, deep search, or citations.
+            if nb.sources.is_empty() {
+                return Ok((
+                    history,
+                    chat,
+                    search,
+                    foreign,
+                    None,
+                    style,
+                    true,
+                    chat_excluded,
+                ));
             }
-            let ids: Vec<&str> = nb.included().map(|s| s.id.as_str()).collect();
-            let outline = retrieve::outline(&index, &nb, &ids, true)?;
+            if !deep {
+                return Ok((
+                    history,
+                    chat,
+                    search,
+                    foreign,
+                    None,
+                    style,
+                    false,
+                    chat_excluded,
+                ));
+            }
+            let ids: Vec<&str> = nb
+                .sources
+                .iter()
+                .filter(|s| !s.excluded && !chat_excluded.contains(&s.id))
+                .map(|s| s.id.as_str())
+                .collect();
+            let outline = retrieve::outline(&index, &nb, &ids, true, &chat_excluded)?;
             Ok((
                 history,
                 chat,
@@ -246,6 +303,7 @@ async fn run_ask(
                 Some((nb, outline)),
                 style,
                 false,
+                chat_excluded,
             ))
         })
         .await?
@@ -258,8 +316,9 @@ async fn run_ask(
     let (helper_client, helper_model) =
         ask::helper_for_session(&state.settings, &client, &model, &session)?;
     // A web search pulls the pages it finds into the notebook as sources, so
-    // the answer can cite them. A failure leaves the answer to carry on plain.
-    if body.web
+    // the answer can cite them. Runs automatically when enabled in settings.
+    let auto_web_search = state.settings().search.auto_web_search;
+    if auto_web_search
         && let Ok(added) =
             add_web_sources(&state, &slug, &question, &helper_client, &helper_model, &tx).await
         && added > 0
@@ -271,13 +330,14 @@ async fn run_ask(
             question.clone(),
             history.last().map(|e| e.question.clone()),
         );
+        let chat_excluded = chat_excluded.clone();
         let (text, sample) = blocking(move || {
             let lock = state.lock_for(&slug);
             let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
             let (index, _) = Index::open_synced(&nb)?;
             let text = retrieve::search_text(&question, previous.as_deref());
-            let sample = retrieve::foreign_question(&index, &nb, &text)?;
+            let sample = retrieve::foreign_question(&index, &nb, &text, &chat_excluded)?;
             Ok((text, sample))
         })
         .await?;
@@ -315,18 +375,25 @@ async fn run_ask(
         })
         .await?
     } else {
-        let (question, state, slug) = (question.clone(), state.clone(), slug.clone());
+        let (question, state, slug, chat_excluded) = (
+            question.clone(),
+            state.clone(),
+            slug.clone(),
+            chat_excluded.clone(),
+        );
         blocking(move || -> ApiResult<(Notebook, Context, String)> {
             let lock = state.lock_for(&slug);
             let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
             let (index, _) = Index::open_synced(&nb)?;
             let mut ctx = match &picks {
-                Some(picks) => retrieve::gather_with_sections(&index, &nb, &search, picks)?,
-                None => retrieve::gather(&index, &nb, &search)?,
+                Some(picks) => {
+                    retrieve::gather_with_sections(&index, &nb, &search, picks, &chat_excluded)?
+                }
+                None => retrieve::gather(&index, &nb, &search, &chat_excluded)?,
             };
             if ctx.passages.is_empty() {
-                ctx = retrieve::gather_overview(&index, &nb)?;
+                ctx = retrieve::gather_overview(&index, &nb, &chat_excluded)?;
             }
             let prompt = ask::prompt(&index, &nb, &ctx, &question)?;
             Ok((nb, ctx, prompt))
@@ -382,6 +449,7 @@ async fn run_ask(
     .await?;
     answer.thinking = thinking_buf;
     answer.deep = body.deep && !plain;
+    answer.excluded_sources = chat_excluded;
 
     // The answer is finished; hand it over before asking the model for
     // follow-up questions. That is a second model call and used to hold the
@@ -606,8 +674,8 @@ mod tests {
             Question {
                 question: "When was the peace signed?".to_string(),
                 deep: false,
-                web: false,
                 chat: None,
+                excluded_sources: Vec::new(),
             },
             Instant::now(),
             tx,

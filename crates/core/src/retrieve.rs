@@ -71,7 +71,7 @@ impl Picker {
         self.rows.push(row);
     }
 
-    fn into_passages(self, nb: &Notebook) -> Vec<Passage> {
+    fn into_passages(self, nb: &Notebook, chat_excluded: &[String]) -> Vec<Passage> {
         let position = |id: &str| {
             nb.sources
                 .iter()
@@ -82,9 +82,12 @@ impl Picker {
         rows.sort_by_key(|r| (position(&r.source_id), r.ord));
         rows.into_iter()
             .filter_map(|r| {
-                let letter = &nb.source(&r.source_id).filter(|s| !s.excluded)?.letter;
+                let source = nb.source(&r.source_id)?;
+                if source.excluded || chat_excluded.contains(&source.id) {
+                    return None;
+                }
                 Some(Passage {
-                    label: format!("{letter}{}", r.ord),
+                    label: format!("{}{}", source.letter, r.ord),
                     source_id: r.source_id,
                     ord: r.ord,
                     page_start: r.page_start,
@@ -101,15 +104,20 @@ impl Picker {
 /// keyword matches, such as "Summarize the key points" or one worded unlike
 /// the sources, also gets an overview of every source in the room the
 /// passages nearest in meaning leave.
-pub fn gather(index: &Index, nb: &Notebook, question: &str) -> Result<Context> {
+pub fn gather(
+    index: &Index,
+    nb: &Notebook,
+    question: &str,
+    chat_excluded: &[String],
+) -> Result<Context> {
     let (hits, keyword_matched) = rank(index, nb, question)?;
     let mut picker = Picker::default();
     pick_hits(index, &hits, &mut picker)?;
     if !keyword_matched {
-        pick_overview(index, nb, &mut picker)?;
+        pick_overview(index, nb, &mut picker, chat_excluded)?;
     }
     Ok(Context {
-        passages: picker.into_passages(nb),
+        passages: picker.into_passages(nb, chat_excluded),
         hits,
     })
 }
@@ -132,12 +140,22 @@ const SAMPLE_CHARS: usize = 300;
 /// When few of the question's words occur in the sources, as when it is asked
 /// in another language, the openings of a few sources, from which the model
 /// can tell what language to search in.
-pub fn foreign_question(index: &Index, nb: &Notebook, search: &str) -> Result<Option<String>> {
+pub fn foreign_question(
+    index: &Index,
+    nb: &Notebook,
+    search: &str,
+    chat_excluded: &[String],
+) -> Result<Option<String>> {
     if index.known_share(search)? >= KNOWN_SHARE_MIN {
         return Ok(None);
     }
     let mut openings = Vec::new();
-    for source in nb.included().take(3) {
+    for source in nb
+        .sources
+        .iter()
+        .filter(|s| !s.excluded && !chat_excluded.contains(&s.id))
+        .take(3)
+    {
         if let Some(row) = index.chunk(&source.id, 0)? {
             openings.push(row.text.chars().take(SAMPLE_CHARS).collect::<String>());
         }
@@ -147,19 +165,33 @@ pub fn foreign_question(index: &Index, nb: &Notebook, search: &str) -> Result<Op
 
 /// An overview of every source: the opening of each section, then the text
 /// that follows, with the budget shared evenly between sources.
-pub fn gather_overview(index: &Index, nb: &Notebook) -> Result<Context> {
+pub fn gather_overview(index: &Index, nb: &Notebook, chat_excluded: &[String]) -> Result<Context> {
     let mut picker = Picker::default();
-    pick_overview(index, nb, &mut picker)?;
+    pick_overview(index, nb, &mut picker, chat_excluded)?;
     Ok(Context {
-        passages: picker.into_passages(nb),
+        passages: picker.into_passages(nb, chat_excluded),
         hits: Vec::new(),
     })
 }
 
 /// Adds an overview of every source in the budget `picker` has left.
-fn pick_overview(index: &Index, nb: &Notebook, picker: &mut Picker) -> Result<()> {
-    let share = (CHAR_BUDGET - picker.used) / nb.included().count().max(1);
-    for source in nb.included() {
+fn pick_overview(
+    index: &Index,
+    nb: &Notebook,
+    picker: &mut Picker,
+    chat_excluded: &[String],
+) -> Result<()> {
+    let included_count = nb
+        .sources
+        .iter()
+        .filter(|s| !s.excluded && !chat_excluded.contains(&s.id))
+        .count();
+    let share = (CHAR_BUDGET - picker.used) / included_count.max(1);
+    for source in nb
+        .sources
+        .iter()
+        .filter(|s| !s.excluded && !chat_excluded.contains(&s.id))
+    {
         let rows = index.chunks_between(&source.id, 0, usize::MAX)?;
         let opens_section = |i: usize| i == 0 || rows[i].section != rows[i - 1].section;
         let order = (0..rows.len())
@@ -274,6 +306,7 @@ pub fn gather_with_sections(
     nb: &Notebook,
     question: &str,
     picks: &[SectionRef],
+    chat_excluded: &[String],
 ) -> Result<Context> {
     let (hits, _) = rank(index, nb, question)?;
     let mut picker = Picker::default();
@@ -296,7 +329,7 @@ pub fn gather_with_sections(
         }
     }
     Ok(Context {
-        passages: picker.into_passages(nb),
+        passages: picker.into_passages(nb, chat_excluded),
         hits,
     })
 }
@@ -308,12 +341,13 @@ pub fn outline(
     nb: &Notebook,
     source_ids: &[&str],
     section_ids: bool,
+    chat_excluded: &[String],
 ) -> Result<String> {
     let mut out = String::new();
     for source in nb
         .sources
         .iter()
-        .filter(|s| source_ids.contains(&s.id.as_str()))
+        .filter(|s| source_ids.contains(&s.id.as_str()) && !chat_excluded.contains(&s.id))
     {
         let pages = index
             .pages(&source.id)?

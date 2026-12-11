@@ -489,10 +489,10 @@ async fn prepare(
         let mut ctx = if topic.is_empty() {
             None
         } else {
-            Some(retrieve::gather(&index, &nb, &topic)?)
+            Some(retrieve::gather(&index, &nb, &topic, &[])?)
         };
         if ctx.as_ref().is_none_or(|c| c.passages.is_empty()) {
-            ctx = Some(retrieve::gather_overview(&index, &nb)?);
+            ctx = Some(retrieve::gather_overview(&index, &nb, &[])?);
         }
         let ctx = ctx.expect("set above");
         if ctx.passages.is_empty() {

@@ -70,7 +70,8 @@
 		notices,
 		box: () => composer,
 		onempty: () => writeGuideIfNeeded(),
-		onnote: () => refreshNotes()
+		onnote: () => refreshNotes(),
+		excluded: () => []
 	});
 	const studio = new StudyRuns({ slug: () => slug, notices, sheet });
 	const reports = new ReportDrafts({ slug: () => slug, notices, sheet, onnote: () => refreshNotes() });
@@ -150,7 +151,7 @@
 			const asked = page.url.searchParams.get('ask');
 			if (asked) {
 				replaceState(here, page.state);
-				talk.ask(asked, false, false);
+				talk.ask(asked, false);
 				return;
 			}
 			writeGuideIfNeeded();

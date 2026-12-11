@@ -293,15 +293,15 @@ async fn run_ask(
     let (helper_client, helper_model) = ask::helper(&shared, &client, &model)?;
     let mut ctx = if deep {
         let ids: Vec<&str> = nb.included().map(|s| s.id.as_str()).collect();
-        let outline = retrieve::outline(&index, &nb, &ids, true)?;
+        let outline = retrieve::outline(&index, &nb, &ids, true, &[])?;
         let picks =
             ask::pick_sections(&helper_client, &helper_model, &nb, &outline, question).await?;
-        retrieve::gather_with_sections(&index, &nb, question, &picks)?
+        retrieve::gather_with_sections(&index, &nb, question, &picks, &[])?
     } else {
-        retrieve::gather(&index, &nb, question)?
+        retrieve::gather(&index, &nb, question, &[])?
     };
     if ctx.passages.is_empty() {
-        ctx = retrieve::gather_overview(&index, &nb)?;
+        ctx = retrieve::gather_overview(&index, &nb, &[])?
     }
     if ctx.passages.is_empty() {
         println!(

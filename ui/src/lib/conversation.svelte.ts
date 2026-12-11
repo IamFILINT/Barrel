@@ -34,7 +34,6 @@ export type LiveRequest = {
 	turn: Turn;
 	question: string;
 	deep: boolean;
-	web: boolean;
 	error: string | null;
 	stopped: boolean;
 	reading: Reading | null;
@@ -76,6 +75,7 @@ export class Conversation {
 	#box: () => QuestionBox | undefined;
 	#onempty: () => void;
 	#onnote: () => Promise<void>;
+	#excluded: () => string[];
 
 	constructor(options: {
 		slug: () => string;
@@ -86,15 +86,18 @@ export class Conversation {
 		onempty: () => void;
 		/** An answer was saved as a note. */
 		onnote: () => Promise<void>;
+		/** Current chat-level excluded source IDs. */
+		excluded: () => string[];
 	}) {
 		this.#slug = options.slug;
 		this.#notices = options.notices;
 		this.#box = options.box;
 		this.#onempty = options.onempty;
 		this.#onnote = options.onnote;
+		this.#excluded = options.excluded;
 	}
 
-	ask = async (question: string, deep: boolean, web = false) => {
+	ask = async (question: string, deep: boolean) => {
 		// A conversation id is fixed before the first request, so questions
 		// submitted while it is still answering land in the same conversation.
 		if (!this.chat) this.chat = newChatId();
@@ -116,7 +119,6 @@ export class Conversation {
 			},
 			question,
 			deep,
-			web,
 			error: null,
 			stopped: false,
 			reading: null,
@@ -143,7 +145,6 @@ export class Conversation {
 				chat,
 				question,
 				deep,
-				web,
 				{
 					passages: (r) => {
 						live.reading = r;
@@ -185,7 +186,8 @@ export class Conversation {
 					},
 					error: fail
 				},
-				controller.signal
+				controller.signal,
+				this.#excluded()
 			);
 			if (stillLive() && !live.error && !live.stopped) {
 				fail('The answer broke off before it finished.');
@@ -202,7 +204,7 @@ export class Conversation {
 	retry = (request: LiveRequest) => {
 		this.#box()?.forget(request.question);
 		this.live = this.live.filter((r) => r.id !== request.id);
-		this.ask(request.question, request.deep, request.web);
+		this.ask(request.question, request.deep);
 	};
 
 	/** Stops one request, or every request still writing when none is named. */

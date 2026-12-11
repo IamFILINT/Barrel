@@ -138,6 +138,8 @@ export const dict: Dict = {
 	'chat.placeholder': { en: 'Message Barrel', fa: 'پیام به بَرِل' },
 	'chat.placeholder.with_sources': { en: 'Message Barrel, using the {count} sources', fa: 'پیام به بَرِل، با {count} منبع' },
 	'chat.placeholder.one_source': { en: 'Message Barrel, using the source', fa: 'پیام به بَرِل، با این منبع' },
+	'chat.exclude_source': { en: 'Exclude {title} from this chat', fa: 'استثنای {title} از این چت' },
+	'chat.include_source': { en: 'Include {title} in this chat', fa: 'شمول {title} در این چت' },
 	'send': { en: 'Send', fa: 'ارسال' },
 	'stop': { en: 'Stop all', fa: 'توقف همه' },
 	'deep': { en: 'Deep search', fa: 'جستجوی عمیق' },
@@ -255,6 +257,11 @@ export const dict: Dict = {
 	},
 	'settings.searxng_url': { en: 'SearXNG address', fa: 'آدرس سراینگ' },
 	'settings.search_saved': { en: 'Saved.', fa: 'ذخیره شد.' },
+	'settings.auto_web_search': { en: 'Search the web automatically', fa: 'جستجوی خودکار در وب' },
+	'settings.auto_web_search_hint': {
+		en: 'Let the assistant decide when a question needs fresh information from the web. When off, it answers without searching.',
+		fa: 'به دستیار اجازه دهید تصمیم بگیرد یک پرسش نیاز به اطلاعات تازه از وب دارد. وقتی خاموش باشد، بدون جستجو پاسخ می‌دهد.'
+	},
 	'settings.loading': { en: 'Loading settings…', fa: 'در حال بارگذاری تنظیمات…' },
 	'settings.providers': { en: 'Model providers', fa: 'ارائه‌دهندگان مدل' },
 	'settings.provider.name': { en: 'Name', fa: 'نام' },

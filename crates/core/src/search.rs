@@ -17,13 +17,32 @@ pub enum Backend {
     SearXng,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SearchSettings {
     #[serde(default)]
     pub backend: Backend,
     /// Base address of the user's SearXNG, such as `http://localhost:8888`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searxng_url: Option<String>,
+    /// When true, the assistant decides per question whether the web is
+    /// needed and searches it on its own. When false, questions are answered
+    /// without searching the web.
+    #[serde(default = "default_auto_web_search")]
+    pub auto_web_search: bool,
+}
+
+impl Default for SearchSettings {
+    fn default() -> Self {
+        Self {
+            backend: Backend::default(),
+            searxng_url: None,
+            auto_web_search: default_auto_web_search(),
+        }
+    }
+}
+
+fn default_auto_web_search() -> bool {
+    true
 }
 
 /// No search service takes a user API key. DuckDuckGo and SearXNG are the
@@ -45,8 +64,50 @@ const QUERIES_SYSTEM: &str = "You write web search queries that find good source
 Reply with JSON only, in the form {\"queries\": [\"…\", \"…\", \"…\"]}.
 Write three queries that approach the question from different sides, each specific enough to find in-depth articles, papers, or reference pages rather than news snippets. Write them in the language of the question.";
 
-/// Three search queries for a research question, written by the model.
+const DECIDE_SYSTEM: &str = "You decide whether a question needs fresh information from the web, and write the search queries when it does.
+Reply with JSON only, in the form {\"queries\": [\"…\", \"…\", \"…\"]}.
+Search the web when the answer depends on facts that may be recent, uncertain, or missing from the user's own documents: current events, prices, people, products, laws, statistics, or anything you are not sure you know. Reply {\"queries\": []} when the question is ordinary conversation, writing or coding help, maths, or is already covered by the documents listed below.
+When you do search, write three queries that approach the question from different sides, each specific enough to find in-depth articles, papers, or reference pages rather than news snippets. Write them in the language of the question.";
+
+/// Three search queries for a research question, written by the model. The
+/// question itself is the fallback, so Find sources always searches.
 pub async fn queries(client: &genai::Client, model: &str, question: &str) -> Result<Vec<String>> {
+    let written = written_queries(client, model, QUERIES_SYSTEM, question).await?;
+    Ok(if written.is_empty() {
+        vec![question.to_string()]
+    } else {
+        written
+    })
+}
+
+/// Search queries the model judges a question needs, or an empty list when it
+/// decides the web would add nothing. `owned` lists the titles of the user's
+/// own sources, so a question they already cover needs no search.
+pub async fn queries_if_needed(
+    client: &genai::Client,
+    model: &str,
+    question: &str,
+    owned: &[String],
+) -> Result<Vec<String>> {
+    let prompt = if owned.is_empty() {
+        question.to_string()
+    } else {
+        format!(
+            "The user's own documents are titled: {}.\n\nQuestion: {question}",
+            owned.join(", ")
+        )
+    };
+    written_queries(client, model, DECIDE_SYSTEM, &prompt).await
+}
+
+/// The queries a system prompt asks for, read from a JSON reply. An unreadable
+/// reply, or one that asks for no search, is an empty list.
+async fn written_queries(
+    client: &genai::Client,
+    model: &str,
+    system: &str,
+    prompt: &str,
+) -> Result<Vec<String>> {
     #[derive(Deserialize)]
     struct Queries {
         queries: Vec<String>,
@@ -54,8 +115,8 @@ pub async fn queries(client: &genai::Client, model: &str, question: &str) -> Res
     let reply = ask::complete(
         client,
         model,
-        QUERIES_SYSTEM,
-        question.to_string(),
+        system,
+        prompt.to_string(),
         crate::settings::Thinking::Off,
     )
     .await?;
@@ -63,17 +124,12 @@ pub async fn queries(client: &genai::Client, model: &str, question: &str) -> Res
         .and_then(|json| serde_json::from_str::<Queries>(json).ok())
         .map(|q| q.queries)
         .unwrap_or_default();
-    let queries: Vec<String> = parsed
+    Ok(parsed
         .into_iter()
         .map(|q| q.trim().to_string())
         .filter(|q| !q.is_empty())
         .take(5)
-        .collect();
-    Ok(if queries.is_empty() {
-        vec![question.to_string()]
-    } else {
-        queries
-    })
+        .collect())
 }
 
 fn client() -> Result<reqwest::Client> {

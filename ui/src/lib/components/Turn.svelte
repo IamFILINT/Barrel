@@ -175,6 +175,10 @@
 				Thinking, {elapsed} s
 			{:else if reading}
 				Reading {reading.count === 1 ? '1 passage' : `${reading.count} passages`} from {list(reading.sources)}, {elapsed} s
+			{:else if queries.length}
+				Searching the web ({queries.length}), {elapsed} s
+			{:else if sites.length}
+				Reading {sites.length === 1 ? '1 site' : `${sites.length} sites`}, {elapsed} s
 			{:else}
 				Finding passages, {elapsed} s
 			{/if}

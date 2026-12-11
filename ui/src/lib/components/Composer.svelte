@@ -16,7 +16,7 @@
 		/** Current reasoning level; shown as a menu when `onthinking` is set. */
 		thinking?: Thinking;
 		onthinking?: (level: Thinking) => void;
-		onask: (question: string, deep: boolean, web: boolean) => void;
+		onask: (question: string, deep: boolean) => void;
 		onstop: () => void;
 		/** Opens the source dialog; left out where the page offers no sources. */
 		onsource?: () => void;
@@ -24,7 +24,6 @@
 
 	let question = $state('');
 	let deep = $state(false);
-	let web = $state(false);
 	let field: HTMLTextAreaElement;
 
 	export function focus() {
@@ -61,10 +60,9 @@
 		event.preventDefault();
 		const q = question.trim();
 		if (!q) return;
-		queueMicrotask(() => onask(q, deep, web));
+		queueMicrotask(() => onask(q, deep));
 		question = '';
 		deep = false;
-		web = false;
 		requestAnimationFrame(grow);
 	}
 
@@ -88,10 +86,6 @@
 		onkeydown={keydown}
 	></textarea>
 	<div class="controls">
-		<label class="web">
-			<input class="check" type="checkbox" bind:checked={web} aria-describedby="web-hint" />
-			{t('web')}
-		</label>
 		{#if sourceCount > 0}
 			<label class="deep">
 				<input class="check" type="checkbox" bind:checked={deep} aria-describedby="deep-hint" />
@@ -123,9 +117,6 @@
 		{/if}
 	</div>
 </form>
-<p id="web-hint" class={web ? 'hint' : 'visually-hidden'}>
-	{t('web_hint')}
-</p>
 <p id="deep-hint" class={deep ? 'hint' : 'visually-hidden'}>
 	{t('deep_hint')}
 </p>
@@ -164,8 +155,7 @@
 		gap: 0.75rem;
 		align-items: center;
 	}
-	.deep,
-	.web {
+	.deep {
 		display: flex;
 		gap: 0.45rem;
 		align-items: center;
@@ -176,8 +166,7 @@
 		white-space: nowrap;
 		cursor: pointer;
 	}
-	.deep:has(:checked),
-	.web:has(:checked) {
+	.deep:has(:checked) {
 		color: var(--ink);
 	}
 	button {
