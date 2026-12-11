@@ -176,7 +176,7 @@ test('a web answer names its sites and links them under the answer', async ({ pa
 	await expect(page.getByRole('link', { name: /Open wikipedia\.org/ })).toHaveAttribute('href', web.url);
 });
 
-
+test('search across the library finds a passage in another notebook and opens it there', async ({ page, request }) => {
 	// A word no other notebook holds. Notebooks of other tests may still come
 	// up beside it, for passages close to it in meaning, so the hit is picked
 	// by the notebook it is in.
