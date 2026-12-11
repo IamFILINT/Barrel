@@ -1896,3 +1896,1063 @@ Implement these changes by reusing and extending the existing design tokens and 
 > Improve Barrel's UX and information architecture using the Perplexity-inspired direction in this specification, but preserve the current Claude-inspired Barrel visual theme. Do not rebrand or reskin the application. Do not replace its palette, typography, design tokens, or established visual language with Perplexity or ChatGPT styling. The references are for interaction patterns, navigation, source presentation, search workflows, and product behavior only. Build the new UX inside the existing Barrel design system, retaining every current NotebookLM-grade capability. If a proposed change alters the visual identity rather than improving usability, do not make that change.
 
 This addendum takes precedence over any ambiguous wording elsewhere in this document that could be interpreted as a request to visually imitate Perplexity or ChatGPT.
+
+
+---
+
+# Part XV — Perplexity-Inspired UX: Detailed Screen-by-Screen Implementation Specification
+
+> **Purpose:** This is the implementation-level UX brief. It is intentionally explicit. Do not treat it as a loose design mood-board. Every numbered item describes a screen region, component, interaction, state, or acceptance requirement. The implementation agent must inspect the existing code, map each requirement to the current architecture, and implement the behavior—not merely draw a similar-looking interface.
+>
+> **Visual identity rule:** Part XIV remains mandatory. Preserve Barrel's current Claude-inspired visual theme, typography, palette, spacing character, component styling, and design tokens. This section describes structure and behavior. It does not authorize a Perplexity reskin.
+
+## 55. Product interpretation: what should be borrowed from Perplexity
+
+Perplexity's useful product pattern is not simply "a chat box with web search." It combines a persistent research session, conversational follow-ups, visible evidence, accessible source inspection, and a way to resume earlier work.
+
+Build the following capabilities into Barrel:
+
+1. A user starts from a clean search/home screen with one obvious place to ask a question.
+2. Sending the first question creates or opens a persistent thread/session.
+3. The submitted question appears as a user message in that thread.
+4. The assistant answer is presented as a readable, structured response—not as a raw debug log or an oversized generic chat bubble.
+5. Claims that depend on external or notebook material have visible citations.
+6. Selecting a citation opens the supporting source beside the answer, without navigating away from the thread.
+7. The user can continue with follow-up questions in the same thread; prior context and applicable sources remain available.
+8. The user can access previous threads from a searchable Library/history area and can rename, pin/bookmark, archive, or delete them.
+9. The composer remains easy to reach at the bottom of a long thread.
+10. Search scope and research depth are explicit enough that users understand whether Barrel is consulting the web, a notebook, or both.
+
+Perplexity documents Sessions as conversations that retain the initial question, follow-ups, answers, and sources; its Help Center also describes contextual continuity and session history. Its December 2025 UI update describes simplified user-message bubbles, universal result tabs, and a more useful Library/sidebar. Its July 2026 changelog describes a source side panel that allows citation inspection and comparison without losing the answer context. These are the interaction patterns to learn from—not instructions to copy Perplexity's branding or every product feature.
+
+## 56. Global application shell — desktop
+
+### 56.1 Overall layout
+
+Implement a stable three-region application shell:
+
+- **Left navigation rail/sidebar:** persistent navigation, Library access, notebooks, and recent threads.
+- **Main workspace:** home/search screen or the active conversation thread.
+- **Optional contextual source panel:** opens on the right when the user inspects a citation or source. It must not replace the main thread.
+
+The shell must occupy the available application viewport. Avoid full-page navigation for routine actions such as opening a recent thread, inspecting a citation, or switching between a thread and its Library.
+
+Suggested desktop sizing is a starting point, not a requirement to reproduce Perplexity's exact CSS:
+- Expanded sidebar: approximately 240–280 CSS px.
+- Collapsed sidebar: approximately 64–76 CSS px.
+- Main reading column: approximately 720–900 CSS px maximum, centered in the remaining workspace.
+- Source panel: approximately 340–440 CSS px when there is enough viewport width.
+- Keep the main reading column readable; do not stretch answer paragraphs across the entire monitor.
+
+At medium widths, the source panel may overlay or temporarily replace part of the main region. At narrow widths, it becomes a drawer or bottom sheet. The active answer must remain readable.
+
+### 56.2 Sidebar anatomy and exact behavior
+
+Build the sidebar in this order. A section may be omitted only if the corresponding Barrel feature genuinely does not exist; do not add decorative dead links.
+
+1. **Brand/home area**
+   - Show the existing Barrel identity using the existing logo/wordmark assets and styling.
+   - Clicking it returns to the main Search/Home screen.
+   - Do not create a new logo, replace the existing wordmark, or apply Perplexity branding.
+
+2. **Primary new-session action**
+   - A visually prominent action labelled "New search" or "New chat" (choose one label and use it consistently).
+   - Activating it creates a clean draft state; it must not delete or overwrite the currently open thread.
+   - If the current thread contains unsent text, do not silently discard it. Either retain draft state per thread or ask before discarding.
+   - Keyboard shortcut may be supported, but the button must remain discoverable.
+
+3. **Primary navigation**
+   - "Search": opens the new-search/home surface.
+   - "Library": opens the searchable list of previous conversations/research sessions.
+   - "Notebooks": opens the existing notebook library.
+   - "Study" or "Study tools": expose existing study functionality only if it has a real route and backend.
+   - "Settings": opens current Barrel settings.
+   - Do not display unsupported destinations, fake counts, or placeholder pages as if they were working.
+
+4. **Notebook shortcuts**
+   - Display a compact list of recently used or pinned notebooks when data is available.
+   - Each row displays the notebook title and an unambiguous active/selected state.
+   - Clicking a notebook opens its existing notebook route.
+   - A notebook shortcut must not silently change the current thread's source scope. Selecting a notebook from the sidebar navigates to it; using it as context for a thread is a separate explicit action in the composer.
+
+5. **Recent threads**
+   - Place recent threads below primary navigation and notebook shortcuts.
+   - Group them by human-readable recency buckets such as "Today", "Yesterday", and "Previous 7 days". Use actual timestamps and the user's locale; do not invent dates.
+   - Each row displays the thread title. If the title is absent, derive a safe fallback from the initial user prompt, truncated without cutting a word where practical.
+   - The active thread must be visually distinguishable using existing theme tokens.
+   - Clicking a row opens that thread and restores its messages, selected notebook context, and scroll position where practical.
+   - Hovering or focusing a row reveals a three-dot action menu. On touch devices, the menu must be reachable without hover.
+
+6. **Thread action menu**
+   - "Rename": opens a small inline editor or dialog prefilled with the current title. Save persists the title; Cancel restores the old title.
+   - "Pin" / "Unpin": moves the thread into or out of a pinned group. Pinning must not duplicate it in the recent list.
+   - "Archive" / "Unarchive": removes the thread from the default recent list without deleting its content.
+   - "Delete": destructive action. Show a confirmation dialog that identifies the thread. Do not delete on a single accidental click.
+   - "Move to notebook" or "Add to notebook": only show if the relationship is supported by the data model. It must not duplicate or move source files without the user's explicit intent.
+   - Every menu action must have loading and error feedback. Do not optimistically remove an item permanently before the server confirms the operation.
+
+7. **Sidebar collapse**
+   - Add a collapse/expand control.
+   - In collapsed mode, show icons with accessible tooltips/labels; do not leave unexplained icon-only controls.
+   - Preserve the selected route and active thread when toggling.
+   - Remember the user's preference if the existing settings/storage architecture supports it. Do not introduce a new persistence dependency solely for this preference.
+
+8. **Sidebar scrolling**
+   - The brand and primary navigation should remain reachable.
+   - The recent-thread list may scroll independently from the main conversation.
+   - A long thread list must not push Settings or primary navigation off-screen.
+
+### 56.3 Main workspace header
+
+The main region must have a predictable header area.
+
+- On the home screen, show a restrained welcome/search heading and no fake conversation title.
+- In a thread, show the thread title or a safe fallback.
+- If the thread is associated with a notebook, show a compact notebook context indicator that opens the notebook when clicked.
+- Provide actions such as Share and Export only when the corresponding operation exists.
+- Put secondary actions in an overflow menu rather than crowding the header.
+- Do not let the header consume excessive vertical space on mobile.
+- When the source panel is open, keep the thread title and current conversation context visible.
+
+### 56.4 Main reading column
+
+- Center the reading column in the available workspace.
+- Use a consistent left edge for user prompts, assistant answers, section headings, and the composer.
+- Do not force the assistant answer into a narrow rounded bubble. The user prompt may use a compact bubble/card treatment; the assistant answer should use the existing Barrel typography and content layout.
+- Preserve readable line length, paragraph spacing, heading hierarchy, code formatting, lists, and tables.
+- Avoid excessive nested cards. The interface should feel like a continuous research conversation.
+- On very long answers, the user must be able to scroll naturally; do not render each paragraph in a separate floating card.
+
+## 57. Home / new-search screen — exact composition
+
+The home screen is the starting point for a new research session.
+
+### 57.1 Empty state
+
+1. Display a concise heading that communicates that the user can ask a question or begin research.
+2. Place the primary composer directly below the heading.
+3. Keep the composer as the most visually prominent interactive element on the page.
+4. Under the composer, show a small number of useful example prompts or capability shortcuts. Every shortcut must lead to a real supported workflow.
+5. Optionally show recent threads or recently opened notebooks below the main interaction area, but do not compete visually with the composer.
+6. Do not show a large marketing hero, oversized illustration, fake dashboard metrics, or decorative feature cards that push the prompt below the fold.
+7. If the user has no notebooks or no previous conversations, show useful empty-state guidance and a direct action to create/import the first notebook or start a search.
+
+### 57.2 Example prompt chips
+
+- Each example is a complete, understandable prompt.
+- Clicking a chip fills the composer; it should not automatically submit unless the interaction clearly communicates that behavior.
+- Keep examples short and relevant to real Barrel capabilities: summarize a file, compare two sources, explain a topic with citations, or research a question.
+- Do not show examples for video generation, shopping, maps, or other unsupported Perplexity-only features.
+- The example area should disappear or reduce in prominence once a session is started.
+
+### 57.3 Recent work on the home screen
+
+- Show a compact list of the user's most recent threads or notebooks only if it helps resume work.
+- Each item opens the exact existing object.
+- Do not create a second, disconnected history implementation on the home screen. Reuse the same Library/session data source as the sidebar.
+
+## 58. Conversation thread — anatomy from top to bottom
+
+The thread is the primary product surface. Implement its regions in this order.
+
+### 58.1 Thread header
+
+- Display the title.
+- Display a notebook/context chip if a notebook is attached.
+- Display Share and Export only when implemented.
+- Display a "More" menu for secondary actions.
+- Do not place a large search box in the header; the composer is the place to ask follow-up questions.
+
+### 58.2 User message block
+
+- Render the exact user prompt as a distinct message block.
+- Preserve line breaks and basic formatting.
+- Render file attachments and URL attachments as compact attachment chips/cards with filenames or hostnames.
+- Clicking an attachment opens its preview or the relevant existing source detail.
+- A user message must remain visible after refresh and when reopening the thread.
+- Provide an Edit action for the user's own prompt only if the backend supports safe regeneration/version handling. Editing an old prompt must not silently rewrite later turns or destroy source provenance.
+- Long user prompts should be collapsible after a sensible length, with an explicit "Show more" / "Show less" control.
+
+### 58.3 Assistant response block
+
+- Render a clear assistant identity/response area without adding oversized avatar decorations.
+- Render Markdown semantically: headings, paragraphs, ordered/unordered lists, tables, code blocks, blockquotes, and links.
+- Preserve code syntax formatting and provide a Copy control for code blocks where useful.
+- Use meaningful paragraph spacing; do not flatten structured answers into one text blob.
+- Support streamed output only if the API actually streams. If it does, append chunks to the active assistant message without replacing the whole page.
+- Keep the response container stable during streaming to avoid scroll jumps.
+- Do not fabricate "Searching the web..." or "Reading sources..." states if no corresponding work is occurring.
+
+### 58.4 Conversation continuity
+
+- A follow-up question is a new user turn in the same thread, not a new unrelated session.
+- The assistant must receive the applicable prior conversation context according to a deliberate context-window policy.
+- Keep earlier messages visible in the UI even if the backend only sends a summarized/selected context to the model.
+- Context truncation must never delete visible conversation history.
+- If a thread is forked or copied into a new thread, retain a reference to the parent thread where supported, and clearly indicate that the user is now in a separate thread.
+- Concurrent requests must have independent loading, cancellation, and result state. A response to one thread must never appear in another thread.
+
+## 59. Universal result navigation — adapt, do not blindly copy
+
+Perplexity exposes result-type navigation near the top of a thread (for example Links, Images, Videos, Shopping, Places). Barrel should apply the principle of contextually accessible result views, but it must not show unsupported categories.
+
+For Barrel, use a small contextual tab row only when the active response actually has the relevant data:
+
+1. "Answer": the synthesized answer and conversation.
+2. "Sources": all web and notebook sources used or made available to this answer.
+3. "Files": attached or referenced files, if this thread has any.
+4. "Images": only when image search or image extraction is implemented and results exist.
+5. "Research report": only when an actual research report artifact exists.
+
+Rules:
+- "Answer" is the default active view.
+- Do not show empty tabs. Do not display "Videos", "Shopping", "Places", or other tabs just because Perplexity has them.
+- Selecting a tab must preserve the thread and its scroll/context.
+- Switching tabs must not rerun model inference or web search.
+- The "Sources" view must use the same source records as inline citations and the source side panel; do not maintain a second inconsistent list.
+- On mobile, the tab row may scroll horizontally, but its labels must remain readable and tappable.
+
+## 60. Citation design — exact interaction contract
+
+Citations are a core trust feature, not decorative superscript numbers.
+
+### 60.1 Inline citation appearance
+
+- Display citations immediately after the sentence, paragraph, table cell, or claim they support.
+- Use compact numbered or source-labelled citation markers consistent with the existing theme.
+- A marker must have a sufficiently large clickable/tappable target even if the visual marker is small.
+- Distinguish citations that refer to web sources from citations that refer to notebook sources through accessible labels or metadata, not through color alone.
+- Multiple citations after one claim must remain individually selectable.
+- Do not append a generic source list with no connection between claims and evidence.
+
+### 60.2 Clicking a citation
+
+When a user clicks citation marker n:
+
+1. Keep the current thread route unchanged.
+2. Open the source side panel on desktop or the source drawer/bottom sheet on narrow screens.
+3. Select and highlight the matching source record.
+4. Scroll the source panel to the supporting passage, not merely to the top of a long page.
+5. Keep the cited answer sentence visible in the main reading column.
+6. If the same citation is clicked again while selected, either close the panel or keep it open; choose one behavior consistently.
+7. When another citation is clicked, update the selected source and passage without closing/reopening the entire thread.
+8. If the source record is unavailable, show an explicit source-unavailable state; do not silently open an unrelated URL.
+
+### 60.3 Citation data integrity
+
+Each citation must map to a stable source identifier. Do not identify sources only by their current array index because ordering may change.
+
+For every cited source retain, where available:
+- Stable source ID.
+- Source type (web, notebook file, note, study artifact, or other supported type).
+- Title.
+- Canonical URL or internal source route.
+- Host/domain for web pages.
+- Supporting excerpt or passage reference.
+- Retrieval/creation timestamp when meaningful.
+- Notebook ID/source ID for internal material.
+- Any provenance information required by the existing citation layer.
+
+A citation must not claim that a source supports a sentence unless the backend has associated that source with the claim. If a source is merely related context, label it as related context rather than a direct citation.
+
+## 61. Source side panel — desktop and mobile
+
+The source side panel is one of the most important UX patterns to implement.
+
+### 61.1 Desktop panel anatomy
+
+When opened, the panel occupies the right side of the workspace while the thread stays visible.
+
+Render these elements from top to bottom:
+
+1. **Panel header**
+   - Label: "Sources" or "Source details".
+   - Close button with accessible name.
+   - Optional source position indicator such as "2 of 5", based on actual list order.
+
+2. **Source navigation**
+   - A list of sources used by the current answer.
+   - Each item shows source title, domain or internal source type, and a short excerpt if available.
+   - Selecting an item updates the detail area.
+   - Distinguish currently selected item clearly.
+
+3. **Selected source identity**
+   - Source title.
+   - Host/domain for web sources; notebook/file label for internal sources.
+   - Source type label.
+   - Open-original action for web sources, or open-source-in-notebook action for internal sources.
+
+4. **Evidence excerpt**
+   - Show the exact retrieved passage that supports the citation when available.
+   - Highlight the relevant phrase or passage only when the backend provides a reliable range.
+   - Do not fabricate a highlighted excerpt from a summary.
+   - If the source has no excerpt, say that the supporting passage is unavailable and provide the available metadata.
+
+5. **Source actions**
+   - "Open original" for a web page.
+   - "Open in notebook" for a notebook source.
+   - "Copy link" when a stable URL exists.
+   - "Add to notebook" only if the operation is implemented and the user confirms the target notebook.
+   - Never present a dead action.
+
+### 61.2 Source panel behavior
+
+- Opening the panel must not navigate away from the thread.
+- Closing it restores the full-width thread without changing the selected turn or losing scroll position.
+- Selecting several sources in sequence must be fast and should not remount the whole conversation.
+- If the source is a PDF or file with page/chunk metadata, show the page or location when the backend knows it.
+- If a web page was fetched but extraction failed, show the source card with a clear extraction warning; do not pretend the full page was read.
+- If a source has changed or is no longer reachable, preserve the stored metadata and explain that the live original cannot currently be opened.
+- Source panel scroll must be independent from thread scroll.
+
+### 61.3 Mobile source inspection
+
+- Open the panel as a bottom sheet or full-height drawer.
+- Keep a visible close/back affordance.
+- Allow the user to swipe/scroll within the source content without accidentally scrolling the underlying thread.
+- The user must be able to return to the same citation and answer position.
+- Do not force a new browser tab merely to inspect a citation.
+
+### 61.4 Source verification
+
+A future "Check support" / "Verify citations" action may evaluate whether individual claims are supported by the associated sources. Do not add a button that appears to verify evidence unless the backend actually performs claim-level source checking and returns a result. If implemented later, show clear statuses such as supported, partially supported, unsupported, or not checked, and make the evidence inspectable.
+
+## 62. Composer — detailed specification
+
+The composer is persistent, contextual, and must be the same component family on the home screen and within a thread.
+
+### 62.1 Placement and dimensions
+
+- On the home screen, place it centrally below the welcome heading.
+- In a thread, dock it near the bottom of the main workspace.
+- Keep it aligned to the same horizontal reading column as the conversation.
+- On desktop, it may use a sticky/fixed bottom container, but it must not cover the last answer paragraph or the source panel.
+- Add bottom padding to the scroll area so the final message is never hidden behind the composer.
+- On mobile, account for the on-screen keyboard and safe-area insets.
+
+### 62.2 Text input behavior
+
+- Use an auto-growing multiline text area with a sensible maximum height; after that height, the text area scrolls internally.
+- Enter submits on desktop only when the text is non-empty and no IME composition is active.
+- Shift+Enter inserts a newline.
+- On mobile, use the platform-appropriate send action and do not make newline entry impossible.
+- Preserve the draft when the user opens a menu, switches focus scope, or closes a temporary panel.
+- Clear the draft only after the send operation has been accepted by the application.
+- Disable Send for empty/whitespace-only input.
+- During an active request, replace Send with a visible Stop/Cancel control when cancellation is supported.
+- Prevent accidental double-submit while a request is being initiated.
+
+### 62.3 Composer control row
+
+The lower row should be organized in a stable order:
+
+1. **Add/attach button (+)**
+   - Opens a menu for supported input types.
+   - Initially expose only working actions: attach local file, add a URL, or choose an existing notebook/source where supported.
+   - If an action is unsupported on the current platform, hide it or show a clearly disabled explanation; do not make it appear functional.
+   - Never silently upload or add an attachment before the user selects it.
+
+2. **Source scope selector**
+   - Show the current scope as a readable chip or menu.
+   - Supported conceptual values:
+     - "Web": search the web; do not silently include notebook content.
+     - "Notebook": use the selected notebook's indexed sources and supported notebook context; do not silently perform web search.
+     - "Hybrid": combine selected notebook context with web search and keep provenance distinct.
+     - "Auto": let the backend choose a scope only when it can reliably explain the choice. This may be a later enhancement; do not make it the default if the current backend cannot implement it correctly.
+   - For a notebook-specific page, preselect that notebook as context, but show the context explicitly.
+   - For the global Search page, start with the actual product default selected by the implementation. Do not show a scope label that does not match the backend request.
+   - The selection must be included in the API request, persisted with the turn where appropriate, and visible when reopening the thread.
+
+3. **Research depth / mode selector**
+   - Separate scope from depth. "Web" is a source scope; "Deep Research" is a research strategy. They are not interchangeable.
+   - Offer "Quick Search" for one-pass or low-depth questions.
+   - Offer "Deep Research" only when the multi-step research pipeline is implemented.
+   - Offer "Academic" only if an academic-source provider/filter exists.
+   - Offer notebook-specific operations through existing Notebook/Study features, not as fake search modes.
+   - Each menu option needs a short description of what will happen.
+   - The selected mode must be reflected in the backend request and thread metadata.
+
+4. **Optional model selector**
+   - Retain the existing model configuration where it already exists and works.
+   - Do not invent a model picker or show models that the configured endpoint cannot serve.
+   - Do not mix model selection with source scope.
+
+5. **Send button**
+   - Use a clear primary send action.
+   - While a request is running, present Stop only if the server supports cancellation; otherwise show a non-interactive progress indicator and prevent duplicate requests.
+   - On failure, restore Send and preserve the user's draft.
+
+### 62.4 Context chips above or inside the composer
+
+- Display selected files, URLs, and notebooks as removable chips/cards.
+- Each chip must identify what is being included.
+- A chip removal action removes that context from the pending request; it must not delete the underlying notebook source/file.
+- If several notebooks can be selected, show the selected notebook names and allow the user to remove one independently.
+- If a thread already has notebook context, display it persistently and make it editable through a clear action. Do not hide inherited context.
+- Distinguish persistent thread context from one-message attachments.
+
+### 62.5 Mention/autocomplete pattern
+
+If Barrel implements @ mentions:
+- Typing @ opens a searchable menu of available notebooks, files, notes, or other real context objects.
+- Search results must be scoped to items the current user can access.
+- Arrow keys move through suggestions; Enter selects; Escape closes.
+- A selected item becomes a context token/chip; it must not remain an ambiguous literal @name string only.
+- If this feature is not implemented end-to-end, do not advertise it in placeholder text.
+
+## 63. Search and research behavior exposed by the UI
+
+### 63.1 Quick Search
+
+Quick Search is intended for focused questions and short research tasks.
+
+The UI must:
+- Start promptly and show actual request progress.
+- Collect a bounded set of relevant results.
+- Display concise source cards/links.
+- Produce an answer with claim-level citations where the source association exists.
+- Make it easy to ask a follow-up in the same thread.
+- Clearly disclose when no results were found or search failed.
+
+Do not label the current one-call RAG answer path as Deep Research. The source audit found that the current Chat path is primarily retrieval followed by a single model response, while current multi-step research is not equivalent to Perplexity-style web Deep Research.
+
+### 63.2 Deep Research
+
+Deep Research is a separate multi-step workflow, not merely a larger loading spinner or a different prompt string.
+
+When implemented, its UI should include:
+1. A clear indication that the user started a research task.
+2. A visible plan or set of subquestions, if generated.
+3. A progress area showing real stages, such as planning, searching, fetching/reading, extracting evidence, identifying gaps, and drafting the report.
+4. Search iteration: the system may generate follow-up queries based on gaps in the material.
+5. A source collection that grows as the task progresses.
+6. A final structured report with citations, headings, and a source list.
+7. A completion state with export actions for formats actually supported by Barrel.
+8. A failure/cancelled state that preserves any useful results already collected.
+
+Important:
+- Progress labels must map to real backend events/stages.
+- If a stage fails, show which stage failed and whether the user can retry it.
+- Do not fake percentage completion when no reliable percentage is available. Use named stages or indeterminate progress.
+- Do not present partial results as a complete report.
+- Deep Research must use an actual orchestration loop or research endpoint; it must not be a cosmetic toggle over the existing one-shot answer request.
+
+Perplexity's official Help Center describes Deep Research as a workflow that searches, reads, decides what to investigate next, refines its plan, and writes a detailed report. That is the level of behavior implied by the label.
+
+### 63.3 Failure and fallback states for search
+
+The current source audit found that some search/fetch errors are swallowed or filtered out. Fix the data path and the UI together.
+
+- Distinguish "no results" from "provider unavailable", "request timed out", "page extraction failed", and "model response failed".
+- Show a small, non-blocking status explaining what happened.
+- Offer Retry where safe.
+- Preserve the original user prompt.
+- If some providers succeeded and others failed, show partial results with a warning instead of discarding all successes.
+- If web search failed but notebook retrieval succeeded, clearly label the answer as notebook-only.
+- Never imply that the web was searched when it was not.
+- Never silently downgrade Hybrid to Notebook or Web without explaining the fallback.
+
+## 64. Assistant answer actions
+
+Place a compact action row at the end of each assistant answer. Keep it visually secondary to the answer.
+
+Actions and required behavior:
+
+1. **Copy**
+   - Copy the answer's text in a useful format.
+   - Show a brief confirmation that copying succeeded.
+   - Do not copy hidden metadata or UI labels.
+
+2. **Good / Bad feedback**
+   - Capture user feedback only if an actual feedback endpoint or local feedback store exists.
+   - Avoid requiring a long form for a simple rating.
+   - Do not display feedback controls as decoration.
+
+3. **Regenerate**
+   - Re-run the answer for the same user turn only if the backend supports it.
+   - Make it clear that a new answer version is being generated.
+   - Do not create a duplicate user prompt or silently discard the prior answer.
+   - Preserve the previous version or use a defined replacement strategy.
+
+4. **Save to notebook**
+   - Open a notebook picker.
+   - Show destination notebook and what will be saved (answer, selected excerpt, or source).
+   - Confirm the action and report success/failure.
+   - Do not automatically save every web result as a permanent notebook source.
+
+5. **Export**
+   - Offer only formats supported by the existing export layer.
+   - Export the current answer or full thread according to a clearly labelled choice.
+   - Keep citations and source metadata in the export where the format supports it.
+
+6. **More**
+   - Keep less-frequent actions here: report a problem, view answer metadata, or delete a turn if the backend supports safe deletion.
+   - Do not put destructive actions next to Copy or Feedback.
+
+## 65. Related follow-up suggestions
+
+Perplexity often offers suggested questions that help continue the topic. Use this pattern carefully.
+
+- Place suggested follow-ups after the assistant answer and before the composer.
+- Suggestions must be based on the actual answer, sources, or user question.
+- Each suggestion must be a complete follow-up prompt.
+- Clicking one fills or submits the prompt according to a consistent interaction. Prefer filling the composer first if accidental sends are a concern.
+- Keep the number small (usually two to four).
+- Do not repeat the same generic prompts such as "Tell me more" for every answer.
+- Do not show suggestions while the answer is still streaming unless they are clearly marked as provisional.
+
+## 66. Library / history screen — detailed behavior
+
+The Library is the persistent home for previous research threads. It must use the same underlying session data as the sidebar recents.
+
+### 66.1 Page structure
+
+1. Page title: "Library".
+2. Search field: searches thread titles and message content where the backend supports full-text search.
+3. Filter controls: notebook, date range, pinned/archive state, and session type only when the corresponding metadata exists.
+4. Sort control: newest first and oldest first at minimum.
+5. Main result list: each item shows title, preview of the last meaningful message, updated time, and notebook/context indicator where relevant.
+6. Empty state: explain that new conversations will appear here and provide a button to start one.
+7. No-results state: preserve the query and explain that no matching threads were found.
+
+### 66.2 Thread list item
+
+Each row/card should provide:
+- Thread title.
+- Short preview.
+- Updated time formatted according to locale.
+- Notebook label when applicable.
+- Pinned state when applicable.
+- A clear click target to open the thread.
+- An overflow action menu for rename, pin/unpin, archive/unarchive, and delete.
+
+Do not show ratings, message counts, or source counts unless those values are real and useful.
+
+### 66.3 Search behavior
+
+- Search should debounce keystrokes to avoid one request per character.
+- Show a loading state while querying.
+- Preserve the entered search query when a result is opened and the user returns to the Library, if practical.
+- Search should match content in long threads, not only titles, once backend full-text search is implemented.
+- If only title search is available, label/describe that limitation honestly.
+- Search results should identify the matched snippet so the user understands why the thread matched.
+
+### 66.4 Archive and delete
+
+- Archive is reversible and must not delete the source data.
+- Delete requires confirmation and must clearly explain whether the operation is permanent.
+- If deleting a notebook-linked thread, do not delete the notebook or its sources unless a separate explicit deletion operation exists.
+- Handle server failure by keeping the item visible and showing an error.
+
+## 67. NotebookLM capabilities inside the Perplexity-inspired shell
+
+This is a critical Barrel-specific requirement. The new Search/Thread shell must not make the product a web-search-only chat client.
+
+### 67.1 Notebook context selection
+
+- The user must be able to start from a notebook page and ask questions against that notebook.
+- The user must also be able to start from global Search and explicitly attach one or more notebooks as context, where the data model supports it.
+- Show the active notebook context in the composer and thread header.
+- Distinguish source scope from notebook selection.
+- Removing a notebook context from the composer must not delete the notebook.
+
+### 67.2 Sources and notebook objects
+
+Preserve access to:
+- Imported source files and URLs.
+- Source previews and metadata.
+- Notes.
+- Chat history.
+- Study materials and study sets.
+- Reports and guides.
+- Existing audio/podcast-related UI or artifacts if they remain in the product; do not delete them as part of this UX work.
+- Existing document and export workflows.
+- Existing notebook search and source management.
+
+Do not assume these objects are all currently indexed into the same RAG index. The earlier audit found that notebook source indexing, note/chat search, and Chat retrieval are not fully unified. The implementation must connect the existing capabilities through explicit supported APIs and must not pretend that all notebook objects are already part of Chat retrieval.
+
+### 67.3 Notebook tools exposed in conversation
+
+Where a real backend/API action exists, let the user invoke notebook capabilities from the thread without navigating away. Examples:
+- Search this notebook.
+- Summarize selected sources.
+- Create or edit a note.
+- Generate a study set.
+- Generate a report or guide.
+- Export an existing artifact.
+
+Rules:
+- Show a result preview before creating or replacing persistent notebook artifacts.
+- Ask for confirmation before overwriting or deleting.
+- Identify which notebook receives the output.
+- Keep these operations in a visible activity/result area in the thread.
+- If no API exists, keep the feature in its existing Notebook UI and record the missing integration as a backend task. Do not add a fake chat tool button.
+
+### 67.4 Web results versus saved notebook sources
+
+- Web search results used for one answer should be represented as temporary/session sources unless the user explicitly saves/imports them into a notebook.
+- A source imported into a notebook becomes a persistent notebook source with its own stable ID and provenance.
+- The UI must distinguish "used in this answer" from "saved in notebook".
+- Adding a web result to a notebook must be a deliberate action.
+
+## 68. Share, export, and thread-level actions
+
+- Keep thread-level actions in the header or overflow menu.
+- Sharing must be disabled until a real share mechanism and privacy policy exist. Do not publish private threads by generating a public URL without consent.
+- Export may use the existing export capabilities. The user must be able to distinguish export of one answer from export of the entire thread.
+- Include citations in Markdown/PDF/DOCX output when technically supported.
+- If export generation fails, preserve the thread and provide a retry action.
+- A share link, if implemented later, must clearly disclose its access scope and whether the content is public or private before creation.
+
+## 69. Responsive behavior — explicit rules
+
+### 69.1 Desktop (wide viewport)
+
+- Sidebar is visible by default.
+- Main conversation is centered within the remaining workspace.
+- Source panel can open beside the answer.
+- Composer stays aligned to the main reading column.
+- Sidebar and source panel scroll independently.
+- Do not allow the source panel to compress the answer to an unreadable width; switch to overlay behavior before that happens.
+
+### 69.2 Tablet / medium viewport
+
+- Sidebar may default to collapsed or become an overlay drawer.
+- The source panel should overlay or open as a drawer.
+- Keep the main answer readable; do not force three narrow columns.
+- Composer controls may wrap to a second row without overlapping the textarea.
+- Touch targets must remain comfortable.
+
+### 69.3 Mobile / narrow viewport
+
+1. Use a single-column conversation layout.
+2. Open the sidebar through a clearly visible menu control.
+3. Close the sidebar after the user selects a destination.
+4. Keep the composer fixed/sticky near the bottom while accounting for the mobile keyboard and safe-area insets.
+5. Keep the send/stop control reachable without horizontal scrolling.
+6. Place secondary composer controls in a compact menu or a second row; do not shrink them to tiny icons.
+7. Show source details in a bottom sheet or full-height drawer.
+8. Provide a visible close action and preserve the answer position when the source sheet closes.
+9. Tables and code blocks may scroll horizontally within their own container; the entire page must not become horizontally scrollable.
+10. Avoid hover-only actions. All thread, source, and sidebar actions must work with touch.
+11. Keep long answers readable; do not reduce the body font to fit a desktop layout.
+12. The prompt composer must not cover the last conversation message. Add sufficient scroll padding.
+
+## 70. Persian RTL and English LTR requirements
+
+Barrel supports Persian and English, so the UX must not be implemented as an English-only layout with a superficial text-direction toggle.
+
+- Determine direction from the active locale and apply it at the correct application/layout boundary.
+- In Persian RTL, mirror directional navigation and alignment where appropriate.
+- Keep external URLs, domains, code, file paths, and technical identifiers LTR even inside RTL paragraphs.
+- Keep citation markers adjacent to the claim they support; verify punctuation and marker order in RTL.
+- Source panel placement should feel natural in RTL and must not reverse the reading order of source excerpts.
+- Composer controls should remain in a logical order; do not mechanically reverse all icons.
+- Menus, popovers, tooltips, and dropdowns must anchor correctly in both directions.
+- Test long English titles in a Persian sidebar and Persian text in source cards.
+- Test mixed Persian/English paragraphs, inline code, Markdown tables, citations, and numbered lists.
+- Do not change fonts or the existing type scale as part of RTL support; preserve Part XIV.
+
+## 71. Loading, streaming, error, and empty states
+
+Every asynchronous surface must have explicit states. Avoid blank screens and unexplained spinners.
+
+### 71.1 Home screen
+
+- Initial load: show stable shell and a lightweight loading placeholder only where needed.
+- No notebooks: explain how to create/import one.
+- No history: show a clear first-question prompt.
+- API unavailable: keep the composer available if possible and show a useful error when sending.
+
+### 71.2 Thread load
+
+- Loading: preserve header/sidebar and show message placeholders in the reading column.
+- Not found/deleted: show a clear not-found state and a path back to Library.
+- Permission error: explain that this thread cannot be accessed; do not show another user's content.
+- Network error: show retry without clearing the route.
+
+### 71.3 Assistant request
+
+Represent the actual lifecycle:
+- idle
+- submitting
+- searching (only when real web search is running)
+- retrieving_notebook (only when notebook retrieval is running)
+- fetching_sources (only when pages are being fetched)
+- generating
+- completed
+- partial
+- failed
+- cancelled
+
+These are UI state concepts; map them to actual backend events or request state. Do not display stages that the server does not report or cannot reliably infer.
+
+### 71.4 Partial success
+
+- If search succeeds but one page extraction fails, keep the successful results.
+- If notebook retrieval succeeds but web search fails, label the answer's scope accurately.
+- If the model fails after sources are retrieved, preserve the retrieved sources and let the user retry generation.
+- If some sources are inaccessible, identify them as unavailable and keep valid sources.
+- Never convert an error into a generic unsourced answer without telling the user.
+
+### 71.5 Stop/cancel
+
+- Stop should cancel the current request where the backend supports cancellation.
+- A stopped response should be marked as cancelled/partial, not complete.
+- Preserve partial content and sources where safe.
+- Do not allow a stale cancelled request to overwrite a newer response.
+
+## 72. Keyboard, accessibility, and interaction quality
+
+- All interactive controls must be reachable by keyboard.
+- Focus indicators must be visible and consistent with the existing theme.
+- Every icon-only control must have an accessible name and tooltip where appropriate.
+- Use semantic buttons, links, headings, lists, and dialogs.
+- Dropdowns and menus must support Arrow keys, Enter, and Escape.
+- Dialogs must manage focus, close on Escape when safe, and return focus to the trigger.
+- Citation buttons must expose an accessible label identifying the source number/title.
+- Do not encode state using color alone; add text, icon, or accessible state.
+- Maintain sufficient contrast using the current palette; if a specific component fails contrast, make a local token-compatible adjustment rather than a global theme change.
+- Respect reduced-motion preferences.
+- Do not animate every message or panel. Use restrained transitions for opening/closing drawers and menus.
+- Avoid layout shifts during streaming and panel transitions.
+- Prevent duplicate submission through both UI state and server/request safeguards.
+
+## 73. Information architecture and component mapping to the existing Barrel repository
+
+Use the current repository as the starting point. Do not rebuild the UI from scratch or introduce a second parallel chat implementation.
+
+| UX responsibility | Existing code to inspect first | Required direction |
+|---|---|---|
+| Global application shell | ui/src/routes/+layout.svelte | Own shared sidebar, responsive navigation, and workspace layout. |
+| Global Search/Home | ui/src/routes/+page.svelte | Evolve into the clean new-search surface and global thread entry point. |
+| Library/history | ui/src/routes/library/+page.svelte | Reuse for searchable session history; do not create disconnected history storage. |
+| Notebook screen | ui/src/routes/n/[slug]/+page.svelte | Preserve notebook source/study workflows and integrate contextual chat. |
+| Composer | ui/src/lib/components/Composer.svelte | Extend into the single shared composer with scope, depth, attachments, and proper state. |
+| Conversation state | ui/src/lib/conversation.svelte.ts | Maintain independent sessions/requests, drafts, cancellation, and streaming state. |
+| Message/answer | ui/src/lib/components/Turn.svelte | Render user prompts, structured assistant answers, actions, and loading/error states. |
+| Web/source list | ui/src/lib/components/WebSources.svelte | Use stable source records and connect to citations/source panel. |
+| Inline citations | ui/src/lib/components/CitedText.svelte | Make every citation an accessible, stable source selector. |
+| Notebook source browsing | Contents.svelte, SourcePane.svelte, SearchPane.svelte | Preserve existing notebook UI and reuse source data where appropriate. |
+| Notes/study | NotePane.svelte, StudyPane.svelte | Preserve capabilities; expose from conversation only through real APIs. |
+| API contracts | ui/src/lib/api.ts | Add typed scope/session/source actions only after inspecting the server contract. |
+| Global visual system | ui/src/app.css | Preserve existing tokens and visual identity per Part XIV. |
+
+The table is a map for inspection, not permission to assume that every desired API exists. Verify actual route names, types, and server behavior before editing.
+
+### 73.1 Avoid duplicate component systems
+
+- There must be one shared composer implementation or one clearly shared component family; do not maintain separate home and notebook composers with divergent behavior.
+- There must be one canonical thread/session model.
+- There must be one canonical source record format for inline citations, the Sources tab, and the source panel.
+- There must be one clear owner for active request state.
+- Do not duplicate notebook source-management logic inside the global chat page.
+
+### 73.2 Backend/UI truthfulness
+
+The audit identified backend gaps: Chat currently behaves primarily as retrieval followed by one model call, tool definitions are not passed into the current answer call, some search/fetch errors are discarded, and notes/chats are not fully unified with source indexing. Therefore:
+
+- Do not represent a new UI action as implemented until its API path exists.
+- If the UI requires a backend capability, list the exact missing API/contract and implement it in a separate, testable step.
+- Never mock a successful search, citation, notebook action, export, or cancellation in production code.
+- Make error and partial-success contracts explicit.
+- Keep Web search sources temporary/session-scoped unless the user explicitly imports them into a notebook.
+
+## 74. Suggested implementation sequence for the coding agent
+
+Implement in small, reviewable phases. Do not attempt a one-shot rewrite.
+
+### Phase A — Inspect and map
+
+1. Read the current UI components, routes, CSS tokens, state stores, and server API definitions named in Section 73.
+2. Write a short implementation map in the PR description: which existing component will own each new behavior and which backend APIs are missing.
+3. Record current screenshots or a visual baseline if the project already has a screenshot workflow.
+4. Do not change theme tokens during this phase.
+
+### Phase B — Shell and navigation
+
+1. Implement or consolidate the shared app shell in the existing layout.
+2. Add responsive sidebar behavior.
+3. Add stable navigation for Search, Library, Notebooks, Settings, and only the currently supported study destinations.
+4. Add recent-thread rows backed by the canonical session data.
+5. Implement rename/pin/archive/delete only against real server operations.
+6. Verify that opening and switching threads does not lose their state.
+
+### Phase C — Home and shared composer
+
+1. Simplify the home screen around one primary composer.
+2. Reuse the same composer in the conversation thread and notebook context where practical.
+3. Implement text input semantics, attachment menu, scope selector, and research-depth selector.
+4. Make the selected scope and depth part of the request contract.
+5. Keep the existing theme unchanged.
+
+### Phase D — Thread and answer rendering
+
+1. Render user prompt and assistant answer as distinct, readable blocks.
+2. Support structured Markdown, streaming where available, and stable scroll behavior.
+3. Add answer action row with only implemented actions.
+4. Preserve thread continuity and independent request state.
+5. Add related follow-up suggestions only after answer generation and only when supported.
+
+### Phase E — Citations and source side panel
+
+1. Normalize source records around stable IDs.
+2. Connect inline citations to exact source records.
+3. Implement the desktop side panel and mobile drawer.
+4. Display supporting excerpts and original-source actions.
+5. Preserve source/answer scroll context.
+6. Handle unavailable sources and extraction failures explicitly.
+
+### Phase F — Library and notebook integration
+
+1. Make Library a searchable view of the same session records used by the sidebar.
+2. Add filters and sorting backed by real metadata.
+3. Connect notebook context to global Search and thread composer.
+4. Preserve the existing notebook source, note, study, report, guide, and export workflows.
+5. Add chat tool actions only when their backend APIs exist and are tested.
+
+### Phase G — Research orchestration
+
+1. Repair and instrument the current Quick Search path.
+2. Ensure provider errors and partial results reach the UI.
+3. Implement the actual multi-step Deep Research orchestration separately.
+4. Map backend research events to visible progress states.
+5. Generate a report artifact with source provenance and supported export actions.
+6. Do not label the current one-shot chat path as Deep Research.
+
+### Phase H — Responsive, RTL, and accessibility
+
+1. Validate wide desktop.
+2. Validate medium/tablet widths.
+3. Validate narrow mobile layouts and keyboard interaction.
+4. Validate Persian RTL and English LTR, including mixed-direction text.
+5. Validate keyboard-only navigation and focus management.
+6. Check reduced motion and contrast without replacing the theme.
+
+### Phase I — Validation and delivery
+
+1. Add/update UI tests for the core flows below.
+2. Add/update backend tests for new contracts and failure paths.
+3. Run all builds, tests, Android packaging, and release validation only through GitHub Actions, in accordance with the repository owner's CI-only requirement.
+4. Do not run local build/test/package commands.
+5. Report which workflows ran, their actual result, and any unverified capability.
+6. Do not claim production-ready or tested status when a workflow did not run or failed.
+
+## 75. Required end-to-end acceptance scenarios
+
+The implementation is incomplete until these scenarios work with real data and real API responses.
+
+### Scenario 1 — Start a new web search
+
+1. Open Barrel.
+2. The home screen displays the current theme and a prominent composer.
+3. Select Web scope.
+4. Enter a question and submit.
+5. A new thread is created.
+6. The user prompt appears in the thread.
+7. The UI shows actual search/generation activity.
+8. The answer appears with citations linked to stable source records.
+9. The thread appears in Sidebar recents and Library.
+10. Refresh the page; the same thread and sources still load.
+
+### Scenario 2 — Inspect a citation
+
+1. Open a thread with a cited answer.
+2. Click a citation marker.
+3. The source panel opens without navigating away.
+4. The matching source is selected.
+5. The supporting passage is visible.
+6. The original source can be opened.
+7. Close the panel.
+8. The thread remains at the same answer and scroll position.
+
+### Scenario 3 — Continue a conversation
+
+1. Open an existing thread.
+2. Submit a follow-up question.
+3. The new user message is appended to the same thread.
+4. The backend receives the required prior context.
+5. The answer refers to the previous discussion when relevant.
+6. Refresh and verify that both turns remain visible.
+
+### Scenario 4 — Search within a notebook
+
+1. Open a notebook.
+2. Start a contextual question from the notebook.
+3. The composer shows the notebook context.
+4. Select Notebook scope.
+5. Submit a question answerable from notebook sources.
+6. The response cites the correct internal source records.
+7. Clicking a citation opens the internal source detail/page.
+8. No web source is falsely claimed.
+
+### Scenario 5 — Hybrid research
+
+1. Start a new thread or open an existing thread.
+2. Select a notebook and Hybrid scope.
+3. Submit a question requiring both internal material and current web information.
+4. The backend performs both retrieval paths.
+5. The answer distinguishes web citations from notebook citations.
+6. If one path fails, the UI shows partial success and does not mislabel the answer.
+
+### Scenario 6 — Deep Research
+
+1. Select Deep Research only when the feature is available.
+2. Submit a broad question.
+3. The UI displays the real plan/stages received from the backend.
+4. The research process performs multiple search/read/refinement steps.
+5. The source collection grows during the task.
+6. The final output is a structured report with source links.
+7. A supported export action produces a valid artifact.
+8. Cancellation and partial failure preserve useful completed work.
+
+### Scenario 7 — Manage Library history
+
+1. Open Library.
+2. Search by a phrase that appears in a prior message.
+3. Open the matching thread.
+4. Return to Library and verify the query/filter state is retained.
+5. Rename the thread and verify the title updates in Library and Sidebar.
+6. Pin and unpin it.
+7. Archive and restore it.
+8. Delete another test thread only after confirmation.
+
+### Scenario 8 — Attach and save a source
+
+1. Start a web search or open a thread.
+2. Add a URL or file through the attachment menu.
+3. Verify that the attachment chip correctly identifies the item.
+4. Submit a question using that item.
+5. Inspect the resulting source/citation.
+6. Explicitly save/import the source to a chosen notebook.
+7. Verify that the saved notebook source is persistent and distinct from the temporary session source.
+
+### Scenario 9 — Mobile and RTL
+
+1. Open the same thread at a narrow mobile width.
+2. Open and close the sidebar.
+3. Submit a follow-up while the keyboard is visible.
+4. Open a citation in the source drawer and close it.
+5. Verify the answer position is preserved.
+6. Repeat in Persian RTL.
+7. Verify code, domains, filenames, URLs, and inline citations remain correctly ordered.
+
+### Scenario 10 — Search failure
+
+1. Force or simulate a provider timeout in a controlled test.
+2. Submit a Web-scope question.
+3. Verify the UI reports that web search failed.
+4. Verify the prompt remains available for retry.
+5. If another provider succeeded, display partial results.
+6. Verify the UI never presents an unsourced generic answer as if it were web-grounded.
+
+## 76. Test coverage checklist
+
+- [ ] Home screen first-load and empty state.
+- [ ] New thread creation.
+- [ ] Thread persistence after refresh.
+- [ ] Sidebar navigation and collapse.
+- [ ] Recent thread sorting and grouping.
+- [ ] Rename/pin/archive/delete flows.
+- [ ] Library search, filter, and sort.
+- [ ] Shared composer on home and thread.
+- [ ] Enter/Shift+Enter behavior and IME handling.
+- [ ] Attachment menu and attachment removal.
+- [ ] Web/Notebook/Hybrid scope selection.
+- [ ] Quick Search and Deep Research are distinct.
+- [ ] Streamed response does not cause layout jumps, if streaming exists.
+- [ ] Separate concurrent request state per thread.
+- [ ] Stop/cancel does not allow stale responses to overwrite newer ones.
+- [ ] Citation opens the correct source panel record.
+- [ ] Source excerpt/page metadata is accurate.
+- [ ] Source panel preserves thread scroll.
+- [ ] Missing source and extraction failure states.
+- [ ] Notebook source, note, study, report, guide, and export workflows remain available.
+- [ ] Temporary web sources are not silently imported into notebooks.
+- [ ] Share/export actions are only enabled when implemented.
+- [ ] Desktop, tablet, and mobile layouts.
+- [ ] Persian RTL and English LTR.
+- [ ] Keyboard-only interaction and visible focus.
+- [ ] Reduced motion and accessible labels.
+- [ ] Provider failure and partial-success handling.
+- [ ] GitHub Actions CI and Android workflows pass.
+- [ ] No local build/test/package command was run.
+
+## 77. Explicit non-goals and prohibited shortcuts
+
+Do not do any of the following:
+
+1. Do not change Barrel's current visual theme, palette, typography, or Claude-inspired character.
+2. Do not copy Perplexity's logo, wordmark, exact colors, proprietary assets, or exact visual identity.
+3. Do not replace Barrel's notebook model with a generic Perplexity-style chat history.
+4. Do not remove NotebookLM capabilities to simplify the new shell.
+5. Do not create a fake Deep Research toggle over the existing one-shot chat flow.
+6. Do not show tabs for unsupported result types.
+7. Do not show source citations that are not linked to stable supporting source records.
+8. Do not silently drop web-search, fetch, or model errors.
+9. Do not permanently save every transient web result into a notebook automatically.
+10. Do not add non-functional sidebar items, model options, menu actions, or decorative buttons.
+11. Do not create separate home, notebook, and thread composers with inconsistent behavior.
+12. Do not use hard-coded sample threads or fake source counts in production.
+13. Do not introduce a new CSS theme or replace design tokens.
+14. Do not rewrite the entire frontend before mapping existing routes and components.
+15. Do not run local build, test, Android package, or release commands.
+16. Do not modify the existing documentation files that predate this audit unless explicitly instructed. This comprehensive specification is the target document for this UX work.
+17. Do not start implementation work that violates the repository's existing license restrictions. Resolve the licensing/authorization blocker identified in the earlier audit first.
+
+## 78. Reference material and interpretation
+
+Use these references to understand the interaction patterns. They are references, not pixel-perfect reproduction targets.
+
+### Official Perplexity product references
+
+- [Perplexity changelog — Memory and streamlined UI (December 4, 2025)](https://www.perplexity.ai/changelog/what-we-shipped---december-5th)
+  - Conversation-style user message bubbles.
+  - Universal result tabs such as Links, Images, Videos, Shopping, and Places.
+  - Library at the top of the sidebar.
+  - Recent threads with rename/delete actions and customizable shortcuts.
+
+- [Perplexity Help Center — What is a Session?](https://www.perplexity.ai/help-center/en/articles/10354769-what-is-a-thread)
+  - Session continuity across follow-up questions.
+  - Initial query, follow-ups, assistant answers, and used sources retained together.
+  - Session history, search, sorting, management, and export/share actions.
+  - Help Center page last modified December 9, 2026.
+
+- [Perplexity Help Center — What is Pro Search?](https://www.perplexity.ai/help-center/en/articles/10352903-what-is-pro-search)
+  - Multi-search behavior for complex questions.
+  - Source reading and synthesis.
+  - Citation and follow-up continuity.
+  - Distinction between quick/basic search and more involved search behavior.
+
+- [Perplexity Help Center — What is Deep Research?](https://www.perplexity.ai/help-center/en/articles/10738684-what-is-research-mode)
+  - Iterative research: search, read, decide what to inspect next, refine the plan, and produce a detailed report.
+  - Use for report-style multi-source tasks, not quick factual answers.
+  - Help Center page last modified November 19, 2026.
+
+- [Perplexity changelog — source verification and source side panel (July 27, 2026)](https://www.perplexity.ai/changelog/role-based-access-controls-api-credentials-and-brain-for-max)
+  - Inspect an individual citation while retaining the surrounding answer.
+  - Compare sources side-by-side.
+  - Continue the conversation using inspected evidence.
+  - Check source support only when claim-level verification is actually implemented.
+
+- [Perplexity changelog — current product updates](https://www.perplexity.ai/changelog)
+  - Use for current interaction patterns, but re-check the relevant feature page before implementing a feature whose behavior may have changed.
+
+### Supplemental visual reference
+
+- [Perplexity desktop UI snapshot — week of November 30, 2026](https://ai-portal-library.dev/portals/perplexity/2026-11-30)
+  - A third-party archived screenshot and analysis of the desktop landing screen.
+  - Use only as a visual reference for hierarchy and layout; official product documentation and actual behavior take precedence.
+
+### How to use the references
+
+- Compare behavior, not brand styling.
+- Prefer the explicit Barrel requirements in Parts XIV and XV whenever a reference product behaves differently.
+- The Barrel source audit is the authority on what already exists in this repository.
+- If a referenced Perplexity feature has no equivalent backend capability in Barrel, record it as a future capability or a backend prerequisite; do not create a non-working imitation.
+
+---
+
+## Final implementation instruction — read before touching UI code
+
+Build a Perplexity-inspired research experience inside Barrel, not a Perplexity clone. Preserve Barrel's existing Claude-inspired visual theme exactly in spirit and keep all current NotebookLM-grade features. Implement the interface region-by-region and interaction-by-interaction using Parts XIV and XV as binding requirements. Inspect existing code and server contracts before making changes. Reuse the existing shell, routes, composer, conversation state, Turn, WebSources, CitedText, notebook panes, and API layer wherever practical. Make every visible control functional, every citation traceable, every scope selection truthful, and every error visible. Implement Quick Search and multi-step Deep Research as distinct behaviors. Treat the source side panel, Library/session history, responsive behavior, RTL/LTR support, and notebook integration as first-class requirements. Do not perform a full rewrite, do not invent backend success, do not remove existing capabilities, do not alter the visual identity, and do not run local build/test/package commands. Validate through GitHub Actions only. If any requirement cannot be implemented because the backend or license does not permit it, document the blocker explicitly instead of shipping a fake UI.
