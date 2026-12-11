@@ -726,13 +726,13 @@ mod tests {
         let (index, _) = Index::open_synced(&nb).unwrap();
 
         assert!(
-            foreign_question(&index, &nb, "投资的心理学是什么？")
+            foreign_question(&index, &nb, "投资的心理学是什么？", &[])
                 .unwrap()
                 .is_none(),
             "same-language Chinese question must not trigger translation"
         );
         assert!(
-            foreign_question(&index, &nb, "What does this book say about investing?")
+            foreign_question(&index, &nb, "What does this book say about investing?", &[])
                 .unwrap()
                 .is_some(),
             "English question against Chinese source should still trigger translation"
