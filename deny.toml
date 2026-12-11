@@ -1,7 +1,9 @@
-# The workspace is MIT licensed, so dependencies must be permissive or
-# file-level copyleft (MPL-2.0). GPL and LGPL code can't be linked in.
+# The workspace is source-available under PolyForm Strict, so dependencies must
+# be permissive or file-level copyleft (MPL-2.0). GPL and LGPL code can't be
+# linked in.
 [licenses]
 allow = [
+    "LicenseRef-PolyForm-Strict-1.0.0",
     "0BSD",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",

@@ -4,5 +4,5 @@ members = ["crates/core", "crates/cli", "crates/server", "crates/desktop", "crat
 
 [workspace.package]
 edition = "2024"
-license = "MIT"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 rust-version = "1.95"

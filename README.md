@@ -345,9 +345,11 @@ times the search by meaning at 10k, 100k and 500k passages.
 
 ## License
 
-[MIT](LICENSE). The software by others in the releases, and the models the
-app downloads, are listed with their licenses in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[PolyForm Strict 1.0.0](LICENSE): the source is published so you can read and
+study it, but it is not open source. You may use it for noncommercial purposes
+only; you may not distribute it, modify it, or build new works from it. The
+software by others in the releases, and the models the app downloads, are
+listed with their licenses in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 [ARCHITECTURE.md](ARCHITECTURE.md) describes how the code fits together,
 [CONTRIBUTING.md](CONTRIBUTING.md) how to send a change, and
 [SECURITY.md](SECURITY.md) how to report a vulnerability.
