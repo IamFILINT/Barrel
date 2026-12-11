@@ -1823,3 +1823,71 @@ Barrel should not become "NotebookLM with a Perplexity-colored theme." It should
 The most important implementation order is: **repair Web Search and observability; build the shared Perplexity-inspired shell; redesign the thread and composer; integrate notebook context into Chat; then expose real notebook tools.**
 
 A visual redesign without those functional connections is not complete.
+
+
+---
+
+# Part XIV — Visual identity preservation addendum
+
+## 54. Non-negotiable visual direction
+
+**Preserve Barrel's existing visual theme. Do not redesign, replace, or re-skin it.**
+
+The current visual identity is intentionally preferred by the product owner because it has a Claude-inspired character: calm, warm, restrained, readable, and minimal. This is a deliberate product decision, not a temporary placeholder.
+
+The Perplexity and ChatGPT references in this document apply to interaction design, information architecture, navigation, research workflows, and functional behavior. They are **not** instructions to copy their color systems, typography, visual styling, or brand identity.
+
+### 54.1 What must remain
+
+Unless a concrete accessibility defect makes a narrowly scoped adjustment necessary, preserve:
+
+- Existing color palette, surface/background colors, contrast relationships, and semantic color roles.
+- Existing typography choices, font hierarchy, weights, sizes, line heights, and text treatment.
+- Existing warm/minimal visual character and overall design language.
+- Existing component styling, borders, radii, shadows, spacing rhythm, and icon treatment.
+- Existing light/dark theme behavior and current responsive visual conventions.
+- Existing Persian RTL and English LTR visual behavior.
+
+Do not replace the current theme with Perplexity's white/blue visual language or ChatGPT's visual language. Do not introduce a new design system merely to make the application look more like a reference product.
+
+### 54.2 What may change
+
+The UX and information architecture may be substantially improved while retaining the current theme:
+
+- Application shell, sidebar organization, navigation hierarchy, and history/library access.
+- Chat/thread layout, conversation navigation, and message interaction patterns.
+- Composer structure, placement, controls, source scope, and research-mode selection.
+- Source cards, citations, source inspection, and evidence presentation.
+- Search, research, notebook, and tool workflows.
+- Loading, streaming, retry, error, empty, and success states.
+- Responsive layout and interaction behavior across mobile, tablet, and desktop.
+
+Implement these changes by reusing and extending the existing design tokens and components wherever practical. New components must visually belong to the existing Barrel theme.
+
+### 54.3 Implementation constraints
+
+1. Before changing UI, inspect the current theme tokens and shared components in `ui/src/app.css` and the existing component tree.
+2. Treat existing theme tokens as the source of truth. Do not globally replace CSS variables, fonts, or palette values.
+3. Prefer structural/layout changes over stylistic changes.
+4. If a new component needs styling, derive it from existing tokens and neighboring components.
+5. Do not introduce a Perplexity clone, ChatGPT clone, or Claude clone. Borrow useful interaction patterns only.
+6. Do not remove existing visual details simply because the reference products do not have them.
+7. If a visual change is genuinely required for accessibility or responsive usability, keep it local, minimal, and consistent with the current design language.
+8. Preserve all existing NotebookLM-grade capabilities and all existing Barrel workflows while changing the shell and interaction model.
+
+### 54.4 Acceptance criteria — visual identity
+
+- [ ] The resulting application is recognizably the same Barrel theme as before the UX work.
+- [ ] Existing palette and typography remain intact.
+- [ ] Existing warm, Claude-inspired visual character is preserved.
+- [ ] Perplexity/ChatGPT references influence interaction patterns and information architecture only.
+- [ ] New sidebar, thread, composer, source, and research components use existing Barrel design tokens.
+- [ ] No global theme replacement or unrelated visual rebranding occurs.
+- [ ] Mobile, tablet, desktop, Persian RTL, and English LTR remain coherent.
+- [ ] Existing notebook, study, notes, reports, and export features remain accessible and functional.
+
+### 54.5 Mandatory instruction for implementation agents
+
+> Improve Barrel's UX and information architecture using the Perplexity-inspired direction in this specification, but preserve the current Claude-inspired Barrel visual theme. Do not rebrand or reskin the application. Do not replace its palette, typography, design tokens, or established visual language with Perplexity or ChatGPT styling. The references are for interaction patterns, navigation, source presentation, search workflows, and product behavior only. Build the new UX inside the existing Barrel design system, retaining every current NotebookLM-grade capability. If a proposed change alters the visual identity rather than improving usability, do not make that change.
+
+This addendum takes precedence over any ambiguous wording elsewhere in this document that could be interpreted as a request to visually imitate Perplexity or ChatGPT.
