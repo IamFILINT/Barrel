@@ -4,7 +4,7 @@
 > **Repository:** IamFILINT/Barrel  
 > **Audit baseline:** main branch, inspected 2026-12-11  
 > **Scope:** repository structure, Rust workspace, Svelte UI, API routes, retrieval/search, notebook features, tests, CI, documentation drift, and public UX references.  
-> **Primary direction:** move the interaction model and visual hierarchy toward Perplexity, preserve the full existing NotebookLM-style notebook workflow, and make the assistant genuinely able to use notebook capabilities rather than merely displaying them elsewhere.  
+> **Primary direction:** adopt Perplexity-inspired interaction patterns while preserving Barrel's existing Claude-inspired visual theme, retain the full existing NotebookLM-style notebook workflow, and make the assistant genuinely able to use notebook capabilities rather than merely displaying them elsewhere.  
 > **Change policy:** this is a new document. Existing documentation and source files must remain untouched unless the owner separately requests a specific edit.
 
 ---
@@ -294,29 +294,31 @@ Preserve and evaluate these components before introducing replacements:
 
 Do not delete components simply because the new layout is cleaner. Verify callers, props, events, persistence and keyboard behavior first.
 
-### 6.7 Visual language
+### 6.7 Visual language — preserve the existing Claude-inspired theme
 
-Current global CSS defines a book/editorial identity:
+**Non-negotiable product decision:** the current Barrel visual theme is intentionally retained. The owner likes its Claude-inspired appearance. The UX redesign must not replace, flatten, recolor, or rebrand this visual identity to imitate Perplexity or ChatGPT.
 
-- paper/ink light and dark surfaces;
-- a red rubric accent;
-- Literata Variable as the global serif font;
-- a narrow text measure around 34rem;
-- serif body text;
-- red source/citation highlights.
+Preserve the existing visual system as the baseline:
+- current light and dark themes, including their warm paper/ink character;
+- current color tokens, accent colors, surface/background relationships, borders, shadows and contrast hierarchy;
+- current typography choices, including Literata Variable and the existing editorial/reading character;
+- current component styling, spacing personality, radii, icon treatment and motion language wherever they are not usability blockers;
+- current theme switching and theme persistence behavior.
 
-This is coherent but visually closer to a reading notebook than a modern answer engine.
+The earlier recommendation to move to a sans-serif-first interface, neutralize the surfaces, or replace the current theme is superseded by this explicit product decision. Do not implement those visual changes as part of the Perplexity-inspired UX work.
 
-**Target change:**
-- sans-serif-first app chrome and controls;
-- a wider, centered answer column;
-- a more visible search/composer surface;
-- neutral surfaces and restrained borders;
-- a single accent used for focus/active/primary actions;
-- optional Literata for selected reading surfaces, not all app chrome;
-- consistent sidebar, main thread and contextual panel geometry.
+**What should change is the information architecture and interaction design, not the brand skin.** Improve:
+- global navigation and the shared application shell;
+- sidebar, library, recent threads and notebook navigation;
+- search-first landing and composer capabilities;
+- Web / Notebook / Hybrid scope selection and its real backend behavior;
+- thread hierarchy, answer readability and compact user-message presentation;
+- source cards, citation inspection and research activity;
+- responsive layouts, mobile navigation, accessibility and keyboard behavior.
 
-Keep the Barrel identity. Do not clone Perplexity or ChatGPT logos, proprietary artwork, or exact brand assets.
+New components must consume the existing design tokens and match the current Barrel theme. Reuse existing components and styles before introducing new ones. If a component needs a new visual treatment for clarity, make the smallest compatible adjustment and document why. Do not introduce a second, competing design system.
+
+**Acceptance rule:** a user familiar with the current Barrel app should recognize the same visual identity immediately after the UX redesign. The app should feel structurally more like a modern research/search workspace while still looking and feeling like the current Claude-inspired Barrel.
 
 ### 6.8 Localization
 
@@ -1419,7 +1421,8 @@ A workflow is not "green" until it has completed successfully. A pending/cancell
 ## 33. Phase 0: baseline and feature map
 
 1. Re-read current source and this document.
-2. Map every UI feature to component, API route, server handler, core operation, persistence and tests.
+2. Treat the current Claude-inspired Barrel theme as locked; do not redesign or replace it.
+3. Map every UI feature to component, API route, server handler, core operation, persistence and tests.
 3. Record working/partial/broken/missing-from-chat states.
 4. Capture current desktop, tablet and mobile screenshots.
 5. Confirm license/permission before source modifications.
@@ -1537,7 +1540,7 @@ Create a coherent product with:
 - NotebookLM-like persistent notebook, source, notes and study workflows;
 - Barrel's local-first storage and verified citations.
 
-The app must look and behave like one product, not separate general-chat and notebook applications.
+The app must look and behave like one product, not separate general-chat and notebook applications. Its information architecture and interaction patterns should be Perplexity-inspired, but its existing Claude-inspired Barrel visual theme must remain intact.
 
 ## 44. UI requirements
 
@@ -1552,13 +1555,15 @@ The app must look and behave like one product, not separate general-chat and not
 9. Add expandable research activity based on real events.
 10. Add a contextual notebook panel with Sources, Notes, Study, Conversations and Activity.
 11. Preserve all source and study panes and artifact routes.
-12. Use a sans-serif-first interface system; keep Literata selectively.
-13. Use neutral surfaces and a restrained Barrel accent.
-14. Keep light/dark theme.
+12. **Preserve the existing Claude-inspired Barrel visual theme.** Do not replace its current palette, typography, light/dark appearance, editorial character, component styling or design tokens with a Perplexity/ChatGPT visual clone.
+13. Use the existing design tokens and visual components for all new shell, sidebar, thread, composer, source-card and contextual-panel work. Extend the existing system minimally where necessary.
+14. Preserve light/dark theme behavior and existing theme preferences.
 15. Preserve Persian RTL and English LTR.
 16. Respect reduced motion, keyboard navigation, screen readers and touch targets.
 17. Do not copy Perplexity/ChatGPT logos, proprietary artwork, exact brand copy or protected assets.
 18. Do not show unsupported tabs or controls.
+19. Treat the redesign as an information-architecture and interaction redesign, not a visual rebrand.
+20. A current Barrel user must recognize the app's visual identity immediately after the redesign.
 
 ## 45. Functional requirements
 
@@ -1816,13 +1821,13 @@ Line numbers refer to the audit baseline and may move as the repository changes.
 
 Barrel should not become "NotebookLM with a Perplexity-colored theme." It should become a genuinely unified research workspace:
 
-- Perplexity-like in how users enter questions, navigate threads, read answers, inspect sources and continue research;
+- Perplexity-inspired in how users enter questions, navigate threads, read answers, inspect sources and continue research, while retaining Barrel's existing Claude-inspired visual theme;
 - NotebookLM-like in how sources, notes, conversations and study artifacts persist and support learning;
 - Barrel-specific in its local-first storage, source provenance, citation verification and privacy boundaries.
 
 The most important implementation order is: **repair Web Search and observability; build the shared Perplexity-inspired shell; redesign the thread and composer; integrate notebook context into Chat; then expose real notebook tools.**
 
-A visual redesign without those functional connections is not complete.
+A UX redesign without those functional connections is not complete. The current Claude-inspired Barrel theme is a protected product decision: change the structure and interactions, not the visual identity.
 
 
 ---
