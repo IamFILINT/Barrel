@@ -36,7 +36,7 @@ ignore = [
     { id = "RUSTSEC-2024-0370", reason = "build-time macro of gtk-rs 0.18, which Tauri pins" },
     { id = "RUSTSEC-2024-0436", reason = "build-time macro reached through image's OpenEXR decoder" },
     { id = "RUSTSEC-2026-0192", reason = "font parsing in imageproc, which OCR never calls" },
-    { id = "RUSTSEC-2026-0543", reason = "dates of PDF annotations and form fields in pdfium-render, which Bowerbird never reads" },
+    { id = "RUSTSEC-2026-0543", reason = "dates of PDF annotations and form fields in pdfium-render, which Barrel never reads" },
     # zip crate SUID/SGID and symlink issues in 8.6.0 (fixed in 8.6.1); oar-ocr 0.10.3 pins ^8.6
     { id = "RUSTSEC-2026-0367", reason = "zip 8.6.0 SUID/SGID bits preserved; reached via oar-ocr which pins ^8.6" },
     { id = "RUSTSEC-2026-0368", reason = "zip 8.6.0 symlink path traversal; reached via oar-ocr which pins ^8.6" },

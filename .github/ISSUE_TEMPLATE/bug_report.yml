@@ -25,7 +25,7 @@ body:
         - Desktop app on macOS
         - Desktop app on Windows
         - Android app
-        - Web app from bowerbird-server
+        - Web app (server)
         - Command line
     validations:
       required: true

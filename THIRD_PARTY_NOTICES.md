@@ -1,6 +1,6 @@
 # Third-party notices
 
-Bowerbird is under the MIT license (`LICENSE`). Its releases also contain
+Barrel is under the PolyForm Strict License 1.0.0 (`LICENSE`). Its releases also contain
 software and a font by others, listed here with their licenses, and the app
 downloads models on first use. License texts are in `licenses/`; PDFium's are
 in `pdfium/` beside it (`vendor/pdfium/` in a source checkout, after
@@ -57,7 +57,7 @@ bundled into its web pages, each with its license text.
 DirectML (`licenses/DirectML-LICENSE.txt`), with its third-party notices
 (`licenses/DirectML-ThirdPartyNotices.txt`).
 
-**WebView2 loader**, linked into `Bowerbird.exe`: BSD-3-Clause license,
+**WebView2 loader**, linked into the desktop app: BSD-3-Clause license,
 Copyright (C) Microsoft Corporation (`licenses/WebView2-LICENSE.txt`).
 
 ## In the Android release

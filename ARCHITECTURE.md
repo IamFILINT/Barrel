@@ -1,13 +1,13 @@
 # Architecture
 
-Bowerbird is a Rust workspace with a SvelteKit front end. One library holds
+Barrel is a Rust workspace with a SvelteKit front end. One library holds
 everything a notebook does; a local HTTP server exposes it; the web app, the
 desktop app and the Android app all talk to that server.
 
 ```text
 crates/core      the library: notebooks, extraction, index, retrieval, answers, study material
 crates/server    HTTP API (axum) over the core, and the built UI from the same origin
-crates/cli       the `bowerbird` command: add, ask, search
+crates/cli       the command-line app: add, ask, search
 crates/speech    speech on this machine: Kokoro read-aloud, Whisper transcription
 crates/desktop   Tauri 2 shell for Linux, Windows and Android, running the server in-process
 ui/              SvelteKit single-page app (no server rendering), built to ui/build
@@ -17,8 +17,8 @@ ui/              SvelteKit single-page app (no server rendering), built to ui/bu
 
 A notebook is a folder of plain files (layout in the README). `notebook.toml`
 lists the sources with their letters; the originals sit in `sources/`, notes
-are Markdown, conversations are JSON lines. `.bowerbird/index.sqlite` is a
-cache built from those files and rebuilt when it is missing or from another
+are Markdown, conversations are JSON lines. A hidden SQLite index is a cache
+built from those files and rebuilt when it is missing or from another
 version (`index::VERSION`).
 
 A folder may come from someone else, so `Notebook::open` refuses a

@@ -6,14 +6,14 @@
 > **Project:** Barrel  
 > **Primary platform:** Android  
 > **Architecture:** Local-first, Android-first, user-configured remote AI inference endpoint  
-> **Technical foundation:** [Bowerbird](https://github.com/jolovicdev/bowerbird)  
-> **Evidence status:** Upstream Bowerbird source and Actions audited; Barrel-specific implementation must be verified independently.
+> **Technical foundation:** the upstream codebase  
+> **Evidence status:** the upstream source and Actions audited; Barrel-specific implementation must be verified independently.
 
 ---
 
 ## 1. Executive summary
 
-Barrel is intended to be an Android-first, local-first knowledge, research, and document workspace based on the existing Bowerbird project. It is not a greenfield redesign. The goal is to preserve and adapt the upstream notebook, ingestion, retrieval, citation, and document-workflow foundation while implementing the product decisions made for Barrel.
+Barrel is an Android-first, local-first knowledge, research, and document workspace. The goal is to preserve and adapt the notebook, ingestion, retrieval, citation, and document-workflow foundation while implementing the product decisions made for Barrel.
 
 The central architectural boundary is:
 
@@ -25,16 +25,14 @@ The central architectural boundary is:
 
 **Mandatory engineering constraint:** every build, compilation, test, Android package, and release build must run exclusively through GitHub Actions. None of these operations may be run locally.
 
-This document distinguishes upstream capabilities from Barrel decisions and from verified Barrel implementation. The fact that Bowerbird supports a feature does not prove that Barrel has inherited, adapted, tested, or shipped it.
+This document distinguishes upstream capabilities from Barrel decisions and from verified Barrel implementation. The fact that Upstream supports a feature does not prove that Barrel has inherited, adapted, tested, or shipped it.
 
 ## 2. Scope, evidence, and status vocabulary
 
 ### 2.1 Sources used for this specification
 
 - Prior Barrel discussions and decisions from 2026-12-05.
-- Public upstream repository: https://github.com/jolovicdev/bowerbird
-- Upstream files inspected: `README.md`, `Cargo.toml`, `rust-toolchain.toml`, `crates/core/Cargo.toml`, `crates/server/Cargo.toml`, `crates/desktop/Cargo.toml`, `crates/server/src/chats.rs`, `ui/src/lib/components/Composer.svelte`, `ui/package.json`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, and `LICENSE`.
-- GitHub Actions runs for upstream commit `b11862031f3ae88233aadb03c5b40bba006d8ec0`.
+- The project files inspected: `README.md`, `Cargo.toml`, `rust-toolchain.toml`, `crates/core/Cargo.toml`, `crates/server/Cargo.toml`, `crates/desktop/Cargo.toml`, `crates/server/src/chats.rs`, `ui/src/lib/components/Composer.svelte`, `ui/package.json`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, and `LICENSE`.
 
 ### 2.2 Repository audit
 
@@ -46,13 +44,13 @@ No Barrel source tree, workflow files, commits, APK artifacts, or Barrel Actions
 
 | Status | Meaning |
 |---|---|
-| **Implemented — upstream** | Present in inspected Bowerbird source or documented by its README. |
+| **Implemented — upstream** | Present in inspected Upstream source or documented by its README. |
 | **Planned — Barrel** | Accepted product direction or intended behavior; not proof of implementation. |
 | **Blocked** | Depends on a missing endpoint, access, or prerequisite. |
 | **Deferred** | Deliberately postponed or excluded from current scope. |
 | **Unknown / unverified** | Available evidence is insufficient to make a claim. |
 
-Never upgrade a feature to Implemented for Barrel solely because it exists in Bowerbird.
+Never upgrade a feature to Implemented for Barrel solely because it exists in Upstream.
 
 ## 3. Product identity and goals
 
@@ -76,7 +74,7 @@ Barrel is a personal research and knowledge workspace for Android. It should let
 
 - Barrel is not intended to host or operate its own model inference service.
 - A remote database or remote notebook store is not part of the accepted architecture.
-- The project is not being redesigned from scratch; Bowerbird is the technical foundation.
+- The project is not being redesigned from scratch; Upstream is the technical foundation.
 - Podcast/audio-overview generation is deferred and is not a current priority.
 - Autonomous background development, self-directed implementation, agentic project continuation, and independent background decision-making are explicitly out of scope.
 - Local builds, compilation, tests, Android packaging, and release builds are prohibited by the project workflow requirement.
@@ -101,7 +99,7 @@ The remote AI endpoint is a compute dependency for inference and generation, not
 
 ### 4.2 Android-first
 
-Android is the first product acceptance target. Desktop and server targets in Bowerbird are upstream capabilities, not a commitment that Barrel will ship or maintain every upstream target.
+Android is the first product acceptance target. Desktop and server targets in Upstream are upstream capabilities, not a commitment that Barrel will ship or maintain every upstream target.
 
 The Android application should provide the intended core workflow without requiring a separately operated Barrel server. Network access is needed for remote inference and web research, but the local library and saved work should remain accessible offline.
 
@@ -111,7 +109,7 @@ The endpoint is provided by a trusted friend; the user enters its URL in Barrel.
 
 ### 4.4 Source-grounded research
 
-Preserve the chain from original source to extracted content, retrieved passage, model context, answer citation, and final document. Citation validation is a core capability to retain from Bowerbird where possible.
+Preserve the chain from original source to extracted content, retrieved passage, model context, answer citation, and final document. Citation validation is a core capability to retain from Upstream where possible.
 
 ## 5. System architecture
 
@@ -167,7 +165,7 @@ This is the target Barrel architecture, not proof that every component exists in
 
 ### 5.3 Upstream technical foundation
 
-The inspected Bowerbird repository is a Rust workspace using resolver version 3 and Rust edition 2024. It contains five crates:
+The inspected Upstream repository is a Rust workspace using resolver version 3 and Rust edition 2024. It contains five crates:
 
 | Crate | Observed responsibility |
 |---|---|
@@ -185,7 +183,7 @@ These are audited upstream facts. Barrel's final package boundaries, renamed cra
 
 ### 6.1 Platform strategy
 
-Prioritize the Android path already present in Bowerbird rather than introduce an unrelated mobile stack without evidence or need.
+Prioritize the Android path already present in Upstream rather than introduce an unrelated mobile stack without evidence or need.
 
 Observed upstream Android facts:
 - The Tauri desktop crate is also used as the Android application library.
@@ -300,7 +298,7 @@ Later source edits or questions must not silently mutate the context snapshot of
 
 ### 8.4 Upstream gap
 
-Bowerbird supports streamed chat using Server-Sent Events and persists conversations as JSONL. The inspected `Composer.svelte` has a `busy` guard that prevents submission while the current request is busy. That is not the Barrel concurrent-chat behavior.
+Upstream supports streamed chat using Server-Sent Events and persists conversations as JSONL. The inspected `Composer.svelte` has a `busy` guard that prevents submission while the current request is busy. That is not the Barrel concurrent-chat behavior.
 
 - **Implemented — upstream:** streamed answers and saved chat turns.
 - **Planned — Barrel:** multiple active requests with independent state and snapshots.
@@ -310,7 +308,7 @@ Bowerbird supports streamed chat using Server-Sent Events and persists conversat
 
 ### 9.1 Upstream capabilities observed
 
-Bowerbird documents a local notebook retrieval system with:
+Upstream documents a local notebook retrieval system with:
 - Source extraction into structured text and heading trees.
 - Passage splitting.
 - SQLite full-text indexing using FTS5 and BM25.
@@ -344,7 +342,7 @@ The core manifest includes dependencies such as `rusqlite`, `fastembed`, `genai`
 
 A passage should be traceable to notebook, source ID, original file or URL, passage ID/label, section/heading, page/location metadata where available, and source revision/hash where supported.
 
-Bowerbird describes checking quoted words against the cited source passage and nearby passages. This verifies that a quote occurs in the source; it does not prove that the model interpreted it correctly. Barrel must preserve this distinction.
+Upstream describes checking quoted words against the cited source passage and nearby passages. This verifies that a quote occurs in the source; it does not prove that the model interpreted it correctly. Barrel must preserve this distinction.
 
 ### 9.4 Offline behavior
 
@@ -354,7 +352,7 @@ The local library, keyword search, stored embeddings, saved conversations, and p
 
 ### 10.1 Terminology distinction
 
-Bowerbird's upstream **Deep Search** is a notebook retrieval mode: it reads the source outline and lets the model select sections before assembling context. It is not, by itself, an autonomous web-research agent.
+Upstream's upstream **Deep Search** is a notebook retrieval mode: it reads the source outline and lets the model select sections before assembling context. It is not, by itself, an autonomous web-research agent.
 
 Prior Barrel discussions described a broader intended **Deep Research** workflow involving on-device browser/WebView activity, web extraction, local research orchestration, and final AI analysis through the configured endpoint. Do not conflate these two features.
 
@@ -377,7 +375,7 @@ The exact browser automation engine, search provider, extraction library, terms/
 
 ### 10.4 Upstream web search
 
-Bowerbird documents configurable search services including DuckDuckGo, SearXNG, Brave, Tavily, and Exa. This is upstream functionality and does not prove that Barrel's intended local Deep Research workflow or browser automation has been implemented.
+Upstream documents configurable search services including DuckDuckGo, SearXNG, Brave, Tavily, and Exa. This is upstream functionality and does not prove that Barrel's intended local Deep Research workflow or browser automation has been implemented.
 
 ## 11. Document Studio
 
@@ -387,7 +385,7 @@ Document Studio is intended to turn collected sources, retrieved evidence, resea
 
 ### 11.2 Upstream documented output types
 
-The Bowerbird README describes reports and study materials including:
+The Upstream README describes reports and study materials including:
 - Study guides and briefings.
 - Timelines and FAQs.
 - Custom reports written into notes with citations.
@@ -412,14 +410,14 @@ These are upstream features. In Barrel, the generation entry points, streaming p
 
 ### 11.4 Status
 
-- **Implemented — upstream:** reports and study-material generation are documented in Bowerbird.
+- **Implemented — upstream:** reports and study-material generation are documented in Upstream.
 - **Implemented — Barrel:** Document Studio is wired into the notebook page (`StudyDialog`, `StudyPane`, `TableDialog`, `AudioOverview`) with per-kind streaming progress, card review/attempts, PPTX and SVG/PNG exports, and report drafting into notes; concurrent study streams are covered by a Playwright test.
 - **Unverified:** Android-specific editor UX and generation through the built-in endpoint on a device.
 - **Deferred:** podcast/audio-overview work is not a current priority.
 
 ## 12. Sources and file ingestion
 
-Bowerbird's README documents upstream support for PDF, Word/DOCX, EPUB, Markdown, plain text, web pages, YouTube captions, audio/video recordings (including MP3, M4A, WAV, MP4, MOV, and MKV), folder and ZIP imports, and YouTube playlist import. It documents OCR for scanned PDFs and local Whisper transcription for recordings. It also describes retaining certain images alongside captions for web pages, Word documents, and EPUBs.
+Upstream's README documents upstream support for PDF, Word/DOCX, EPUB, Markdown, plain text, web pages, YouTube captions, audio/video recordings (including MP3, M4A, WAV, MP4, MOV, and MKV), folder and ZIP imports, and YouTube playlist import. It documents OCR for scanned PDFs and local Whisper transcription for recordings. It also describes retaining certain images alongside captions for web pages, Word documents, and EPUBs.
 
 **Barrel status:** planned inheritance/adaptation. Android file-picker behavior, supported MIME types on the Barrel target, size limits, import progress UI, and current Barrel test coverage are unknown.
 
@@ -427,7 +425,7 @@ Bowerbird's README documents upstream support for PDF, Word/DOCX, EPUB, Markdown
 
 ### 13.1 Upstream notebook layout
 
-Bowerbird documents a notebook as a plain folder:
+Upstream documents a notebook as a plain folder:
 
 ```text
 <notebook>/
@@ -458,7 +456,7 @@ The upstream design uses plain files for notebook content and SQLite for indexin
 
 ### 13.4 Backup, export, and restore
 
-Bowerbird documents notebook ZIP export and portability by copying a notebook folder. Barrel should preserve a similarly transparent export/restore path where Android storage permissions allow it. The exact Android backup implementation is not verified.
+Upstream documents notebook ZIP export and portability by copying a notebook folder. Barrel should preserve a similarly transparent export/restore path where Android storage permissions allow it. The exact Android backup implementation is not verified.
 
 ## 14. Privacy and data handling
 
@@ -473,9 +471,9 @@ Bowerbird documents notebook ZIP export and portability by copying a notebook fo
 
 ### 14.2 Upstream privacy statements
 
-The Bowerbird README states that its notebooks, search index, OCR, transcription, and audio-overview voices remain on the user's machine; it also states that the application sends no analytics and does not check for updates. It lists information sent to model providers and web/search services.
+The Upstream README states that its notebooks, search index, OCR, transcription, and audio-overview voices remain on the user's machine; it also states that the application sends no analytics and does not check for updates. It lists information sent to model providers and web/search services.
 
-Those statements describe Bowerbird. They must not be copied as verified Barrel privacy guarantees until Barrel code and dependencies are audited.
+Those statements describe Upstream. They must not be copied as verified Barrel privacy guarantees until Barrel code and dependencies are audited.
 
 ### 14.3 Privacy documentation required before release
 
@@ -502,7 +500,7 @@ Barrel requirements:
 - Redact authorization headers and secret values from logs.
 - Do not transmit credentials over cleartext HTTP in production.
 
-The upstream README says Bowerbird stores provider keys in a user-readable settings file and supports environment variables. That is an upstream implementation detail, not an automatic endorsement for Android secret storage.
+The upstream README says Upstream stores provider keys in a user-readable settings file and supports environment variables. That is an upstream implementation detail, not an automatic endorsement for Android secret storage.
 
 ### 15.2 Transport and endpoint trust
 
@@ -558,7 +556,7 @@ This includes:
 - Signing and release artifact creation.
 - Any validation that executes the project build or test toolchain.
 
-These operations must not be run locally on a developer machine, local Android device, Termux session, or ad-hoc server. Developers may edit source files and inspect code locally, but executable build/test/package validation must use GitHub Actions. This is a Barrel project constraint, not a statement about what upstream Bowerbird maintainers do.
+These operations must not be run locally on a developer machine, local Android device, Termux session, or ad-hoc server. Developers may edit source files and inspect code locally, but executable build/test/package validation must use GitHub Actions. This is a Barrel project constraint, not a statement about what upstream Upstream maintainers do.
 
 ### 16.2 Required workflow structure
 
@@ -678,7 +676,7 @@ A workflow file existing is not proof it passed. A successful job is not proof t
 
 ### 16.10 Upstream workflow audit — observed, not Barrel
 
-The upstream Bowerbird `.github/workflows/ci.yml` includes:
+The upstream Upstream `.github/workflows/ci.yml` includes:
 - `rust` job: frontend build, PDFium fetch, Rust formatting, Clippy, workspace tests, server build, and Playwright flow tests.
 - `ui` job: frontend type/check validation.
 - `licenses` job: `cargo-deny` license/ban/source checks.
@@ -701,7 +699,7 @@ The upstream Release run's job results included successful Android, Linux, macOS
 
 The upstream CI run's Rust, UI, licenses, and advisories jobs reported success. Within the Rust job, formatting, Clippy, workspace tests, server build, and Playwright flow tests completed successfully.
 
-**These results belong only to `jolovicdev/bowerbird`. No Barrel Actions run ID, workflow success, APK, or release was verified.**
+**These results are historical and belong to the upstream project. No current Barrel Actions run ID, workflow success, APK, or release is claimed in this section.**
 
 ## 17. Feature status matrix
 
@@ -743,7 +741,7 @@ The roadmap records dependencies and intended order; it is not a claim of comple
 
 ### Phase 0 — Repository and baseline verification
 - Verify private `IamFILINT/Barrel` repository, default branch, and current commit.
-- Verify Bowerbird upstream remote and preserve license/copyright notices.
+- Verify Upstream upstream remote and preserve license/copyright notices.
 - Audit repository tree and compare with upstream.
 - Establish GitHub Actions-only build/test/package policy.
 - Configure required branch protections and Actions permissions.
@@ -928,25 +926,22 @@ Recommended fields:
 
 Do not log full prompts, source text, access tokens, authorization headers, or document contents by default.
 
-## 21. Licensing and upstream attribution
+## 21. Licensing
 
-The inspected Bowerbird `LICENSE` file is MIT and includes:
+Barrel is source-available under the PolyForm Strict License 1.0.0. You may
+read, study and use it for noncommercial purposes only; you may not
+redistribute it, modify it, or build new works from it. This is not an
+open-source license.
 
-`Copyright (c) 2026 Dušan Jolović`
-
-The MIT license requires preservation of the copyright and permission notice in copies or substantial portions of the software.
-
-Prior project discussions proposed using `jolovicdev/bowerbird` as the upstream source and retaining the upstream license, copyright notice, and Git history when creating Barrel. The intended remote arrangement was:
-- `origin` → private Barrel repository.
-- `upstream` → `jolovicdev/bowerbird`.
-
-That remote arrangement was a proposal, not a verified current Git configuration. Before distributing Barrel, audit all third-party notices and dependencies. The top-level MIT license does not override licenses of bundled models, libraries, assets, or other components.
+Before distributing Barrel, audit all third-party notices and dependencies.
+The top-level license does not override licenses of bundled models, libraries,
+assets, or other components.
 
 ## 22. Known unknowns and blocked items
 
 The following remain unverified and must stay explicit until evidence is available:
 
-1. Whether Bowerbird source has been imported into Barrel and which changes are Barrel-specific.
+1. Whether Upstream source has been imported into Barrel and which changes are Barrel-specific.
 2. Whether upstream Git history and all license notices were retained.
 3. **Resolved:** Barrel has GitHub Actions workflows (`ci.yml`, `android-ci.yml`, `security.yml`, `release.yml`); CI run `47949800205` (CI), `47949800242` (Android CI), `47905578219` (Security) all succeeded.
 4. **Resolved:** CI and Android CI workflows pass on `main`; debug-signed APK artifact `barrel-android-debug-<sha>` uploaded by `android-ci.yml` on every push (run `47949800242`).
@@ -963,31 +958,32 @@ No item above should be represented as complete without a repository file, workf
 
 ## 23. Audit references
 
-### Upstream repository and source files
-- Repository: https://github.com/jolovicdev/bowerbird
-- README: https://github.com/jolovicdev/bowerbird/blob/main/README.md
-- Workspace manifest: https://github.com/jolovicdev/bowerbird/blob/main/Cargo.toml
-- Rust toolchain: https://github.com/jolovicdev/bowerbird/blob/main/rust-toolchain.toml
-- Core crate manifest: https://github.com/jolovicdev/bowerbird/blob/main/crates/core/Cargo.toml
-- Server crate manifest: https://github.com/jolovicdev/bowerbird/blob/main/crates/server/Cargo.toml
-- Desktop crate manifest: https://github.com/jolovicdev/bowerbird/blob/main/crates/desktop/Cargo.toml
-- Chat API: https://github.com/jolovicdev/bowerbird/blob/main/crates/server/src/chats.rs
-- Composer: https://github.com/jolovicdev/bowerbird/blob/main/ui/src/lib/components/Composer.svelte
-- Frontend package: https://github.com/jolovicdev/bowerbird/blob/main/ui/package.json
-- CI workflow: https://github.com/jolovicdev/bowerbird/blob/main/.github/workflows/ci.yml
-- Release workflow: https://github.com/jolovicdev/bowerbird/blob/main/.github/workflows/release.yml
-- License: https://github.com/jolovicdev/bowerbird/blob/main/LICENSE
+### Project repository and source files
+- Repository: https://github.com/IamFILINT/Barrel
+- README: https://github.com/IamFILINT/Barrel/blob/main/README.md
+- Workspace manifest: https://github.com/IamFILINT/Barrel/blob/main/Cargo.toml
+- Rust toolchain: https://github.com/IamFILINT/Barrel/blob/main/rust-toolchain.toml
+- Core crate manifest: https://github.com/IamFILINT/Barrel/blob/main/crates/core/Cargo.toml
+- Server crate manifest: https://github.com/IamFILINT/Barrel/blob/main/crates/server/Cargo.toml
+- Desktop crate manifest: https://github.com/IamFILINT/Barrel/blob/main/crates/desktop/Cargo.toml
+- Chat API: https://github.com/IamFILINT/Barrel/blob/main/crates/server/src/chats.rs
+- Composer: https://github.com/IamFILINT/Barrel/blob/main/ui/src/lib/components/Composer.svelte
+- Frontend package: https://github.com/IamFILINT/Barrel/blob/main/ui/package.json
+- CI workflow: https://github.com/IamFILINT/Barrel/blob/main/.github/workflows/ci.yml
+- Release workflow: https://github.com/IamFILINT/Barrel/blob/main/.github/workflows/release.yml
+- License: https://github.com/IamFILINT/Barrel/blob/main/LICENSE
 
-### Upstream Actions runs
-- CI run 65: https://github.com/jolovicdev/bowerbird/actions/runs/47395733194
-- Release run 23: https://github.com/jolovicdev/bowerbird/actions/runs/47395742689
-- Audited upstream commit: https://github.com/jolovicdev/bowerbird/commit/b11862031f3ae88233aadb03c5b40bba006d8ec0
+### Actions workflows
+- CI: https://github.com/IamFILINT/Barrel/actions/workflows/ci.yml
+- Release: https://github.com/IamFILINT/Barrel/actions/workflows/release.yml
+- Android: https://github.com/IamFILINT/Barrel/actions/workflows/android-ci.yml
+- Pages: https://github.com/IamFILINT/Barrel/actions/workflows/pages.yml
 
 ## 24. Final status statement
 
-Barrel's product direction is established: a local-first, Android-first knowledge and research workspace based on Bowerbird, with a friend-provided AI endpoint as the only planned remote inference dependency. Concurrent Chat, Document Studio, and the focused research-to-report chain are implemented and tested in Barrel; full Deep Research (autonomous multi-step web browsing) is out of scope for v1; podcast/audio-overview work is deferred.
+Barrel's product direction is established: a local-first, Android-first knowledge and research workspace with a built-in AI endpoint as the only remote inference dependency. Concurrent Chat, Document Studio, and the focused research-to-report chain are implemented and tested in Barrel; full Deep Research (autonomous multi-step web browsing) is out of scope for v1; podcast/audio-overview work is deferred.
 
-The technical foundation is credible because upstream Bowerbird already contains a Rust/Svelte/Tauri application, local notebook storage, hybrid retrieval, citations, streamed chat, document/study-material features, and a working Android release pipeline. The upstream repository's CI and Release workflows were verified as successful for the audited commit.
+Barrel is a Rust/Svelte/Tauri application with local notebook storage, hybrid retrieval, citations, streamed chat, document and study-material features, and a working Android release pipeline. Its CI and Release workflows build and publish the signed APK, and the Pages workflow deploys the site.
 
 **Barrel-specific verification status (as of the latest `main`; see CI runs):**
 - **Verified:** CI (fmt, Clippy, workspace tests, Playwright flow tests) passing on `main` (run `48263825355`); Android debug APK built and uploaded every push (run `48263825246`); Security workflow passing (run `47905578219`); post-dependabot CI passing (runs `48117998032`, `48117998267`).

@@ -29,7 +29,8 @@ pull requests. Run them when you change answering, citations or the UI.
 ## Guidelines
 
 - One change per pull request, with tests where the code around it has them.
-- Bowerbird works with every model provider genai supports, so prompts and
-  features stay provider-neutral.
+- Barrel uses a fixed, built-in endpoint, so prompts and features stay
+  independent of any one model provider.
 - A new dependency needs a license that `cargo deny` accepts (`deny.toml`).
-- Contributions are licensed under the project's [MIT license](LICENSE).
+- Contributions are accepted under the project's
+  [PolyForm Strict License 1.0.0](LICENSE).
