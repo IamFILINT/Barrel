@@ -87,11 +87,10 @@ test('the model server sees the Barrel system prompt before the question', async
 });
 
 test('an answer renders a Markdown table', async ({ page, request }) => {
-	const made = await (
-		await request.post('/api/notebooks', { headers: auth, data: { title: `Tables ${Date.now()}` } })
-	).json();
-	await page.goto(`/n/${made.slug}#token=${TOKEN}`);
-	await expect(page.getByLabel('Question')).toBeVisible();
+	const slug = await notebook(request, 'Tables', {
+		Sample: 'Alpha 1\nBeta 2'
+	});
+	await open(page, slug);
 	await page.getByLabel('Question').fill('table test');
 	await page.getByLabel('Question').press('Enter');
 
