@@ -1,5 +1,7 @@
 # Barrel
 
+**Website:** <https://iamfilint.github.io/Barrel/>
+
 Barrel is an Android-first, local-first research and knowledge workspace derived
 from [Bowerbird](https://github.com/jolovicdev/bowerbird). Notebooks, sources,
 indexes, conversations and generated documents stay on the device. Model

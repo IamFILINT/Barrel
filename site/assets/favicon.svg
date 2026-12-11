@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<rect x="72" y="72" width="880" height="880" rx="200" fill="#f2f3ef"/>
+<defs><clipPath id="body"><path d="M 332 262 C 306 341 296 420 296 499 C 296 578 306 657 332 736 A 180 48 0 0 0 692 736 C 718 657 728 578 728 499 C 728 420 718 341 692 262 Z"/></clipPath></defs>
+<path d="M 332 262 C 306 341 296 420 296 499 C 296 578 306 657 332 736 A 180 48 0 0 0 692 736 C 718 657 728 578 728 499 C 728 420 718 341 692 262 Z" fill="#b4632a"/>
+<g clip-path="url(#body)">
+<path d="M 250 336 Q 512 392 774 336 L 774 380 Q 512 436 250 380 Z" fill="#26241f"/>
+<path d="M 250 606 Q 512 662 774 606 L 774 650 Q 512 706 250 650 Z" fill="#26241f"/>
+<g stroke="#7a3f16" stroke-width="7" opacity="0.55" fill="none">
+<path d="M 420 250 C 400 400 400 600 424 780"/>
+<path d="M 604 250 C 624 400 624 600 600 780"/>
+</g>
+</g>
+<ellipse cx="512" cy="262" rx="180" ry="48" fill="#7a3f16"/>
+</svg>

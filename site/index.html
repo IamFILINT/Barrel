@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Barrel — Ask your own sources. Check every answer.</title>
+		<meta
+			name="description"
+			content="Barrel is an Android-first, local-first research workspace. Add your sources, ask questions, and read answers whose every quote is checked against the source."
+		/>
+		<meta name="color-scheme" content="light dark" />
+		<meta property="og:title" content="Barrel — Ask your own sources. Check every answer." />
+		<meta
+			property="og:description"
+			content="An Android-first, local-first research workspace derived from Bowerbird."
+		/>
+		<meta property="og:type" content="website" />
+		<link rel="icon" href="assets/favicon.svg" />
+		<script>
+			// Apply the saved theme before first paint, and mark motion for CSS.
+			try {
+				const saved = localStorage.getItem('barrel-site-theme');
+				if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+			} catch {}
+			document.documentElement.classList.add('js');
+			if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+				document.documentElement.classList.add('motion');
+		</script>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="styles.css" />
+	</head>
+	<body id="top">
+		<div class="grain" aria-hidden="true"></div>
+		<a class="skip" href="#main">Skip to content</a>
+
+		<header class="masthead">
+			<a class="brand" href="#top">
+				<svg class="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true">
+					<path
+						d="M 332 262 C 306 341 296 420 296 499 C 296 578 306 657 332 736 A 180 48 0 0 0 692 736 C 718 657 728 578 728 499 C 728 420 718 341 692 262 Z"
+						fill="#b4632a"
+					/>
+					<path d="M 250 336 Q 512 392 774 336 L 774 380 Q 512 436 250 380 Z" fill="#26241f" />
+					<path d="M 250 606 Q 512 662 774 606 L 774 650 Q 512 706 250 650 Z" fill="#26241f" />
+					<ellipse cx="512" cy="262" rx="180" ry="48" fill="#7a3f16" />
+				</svg>
+				<span>Barrel</span>
+			</a>
+			<nav aria-label="Sections">
+				<a href="#what">What it is</a>
+				<a href="#features">Features</a>
+				<a href="#screens">Screens</a>
+				<a href="#download">Download</a>
+				<a href="#credits">Credits</a>
+			</nav>
+			<div class="masthead-end">
+				<fieldset class="theme-switch">
+					<legend class="visually-hidden">Theme</legend>
+					<label class="on"><input class="visually-hidden" type="radio" name="site-theme" value="system" checked />Auto</label>
+					<label><input class="visually-hidden" type="radio" name="site-theme" value="light" />Light</label>
+					<label><input class="visually-hidden" type="radio" name="site-theme" value="dark" />Dark</label>
+				</fieldset>
+				<a class="ghost-link" href="https://github.com/IamFILINT/Barrel" target="_blank" rel="noopener">GitHub</a>
+			</div>
+		</header>
+
+		<main id="main">
+			<section class="hero is-playing">
+				<div class="stage" aria-hidden="true">
+					<div class="glow"></div>
+					<div class="flash"></div>
+					<div class="tile"></div>
+					<svg class="barrel" viewBox="0 0 1024 1024" aria-hidden="true">
+						<defs>
+							<clipPath id="barrel-clip">
+								<path
+									d="M 332 262 C 306 341 296 420 296 499 C 296 578 306 657 332 736 A 180 48 0 0 0 692 736 C 718 657 728 578 728 499 C 728 420 718 341 692 262 Z"
+								/>
+							</clipPath>
+						</defs>
+						<g class="ink">
+							<path
+								class="body"
+								d="M 332 262 C 306 341 296 420 296 499 C 296 578 306 657 332 736 A 180 48 0 0 0 692 736 C 718 657 728 578 728 499 C 728 420 718 341 692 262 Z"
+								fill="#b4632a"
+							/>
+							<g clip-path="url(#barrel-clip)">
+								<path class="hoop" d="M 250 336 Q 512 392 774 336 L 774 380 Q 512 436 250 380 Z" fill="#26241f" />
+								<path class="hoop" d="M 250 606 Q 512 662 774 606 L 774 650 Q 512 706 250 650 Z" fill="#26241f" />
+								<g class="staves" stroke="#7a3f16" stroke-width="7" opacity="0.55" fill="none">
+									<path d="M 420 250 C 400 400 400 600 424 780" />
+									<path d="M 604 250 C 624 400 624 600 600 780" />
+								</g>
+							</g>
+							<ellipse class="lid" cx="512" cy="262" rx="180" ry="48" fill="#7a3f16" />
+						</g>
+					</svg>
+					<div class="waves">
+						<span class="wave" style="--x: 34%; --skew: 7deg; --at: 0.15s"></span>
+						<span class="wave" style="--x: 50%; --skew: -4deg; --at: 0.45s"></span>
+						<span class="wave" style="--x: 66%; --skew: 5deg; --at: 0.75s"></span>
+					</div>
+					<span class="ember" style="--x: 30%; --d: 0.2s; --s: 1"></span>
+					<span class="ember" style="--x: 42%; --d: 0.7s; --s: 0.7"></span>
+					<span class="ember" style="--x: 58%; --d: 0.4s; --s: 0.9"></span>
+					<span class="ember" style="--x: 70%; --d: 1s; --s: 0.6"></span>
+					<span class="ember" style="--x: 50%; --d: 1.25s; --s: 1.1"></span>
+				</div>
+
+				<div class="hero-inner">
+					<h1 class="wordmark reveal" style="--at: 2.35s">Barrel</h1>
+					<p class="tagline reveal" style="--at: 2.55s">Ask your own sources. Check every answer.</p>
+					<p class="lede reveal" style="--at: 2.75s">
+						An Android-first, local-first research workspace. Add PDFs, books, pages, videos and
+						recordings; ask questions; and read answers that cite the passages they draw on — every
+						quote looked up in the source it names.
+					</p>
+					<div class="cta reveal" style="--at: 2.95s">
+						<a class="button" href="#download" data-download-apk>Download for Android</a>
+						<a class="button secondary" href="https://github.com/IamFILINT/Barrel" target="_blank" rel="noopener">View source</a>
+					</div>
+					<p class="release-meta reveal" style="--at: 3.15s" aria-live="polite">
+						<span data-version>v0.3.1</span> · 64-bit ARM APK<span data-size></span> ·
+						<a href="https://github.com/IamFILINT/Barrel/releases" target="_blank" rel="noopener">all releases</a>
+					</p>
+					<button class="replay reveal" type="button" style="--at: 3.35s">Replay intro</button>
+				</div>
+			</section>
+
+			<section class="band" id="what">
+				<div class="wrap two">
+					<div class="reveal-up">
+						<p class="eyebrow">Introduction</p>
+						<h2>A research desk that keeps its books at home.</h2>
+						<div class="prose">
+							<p>
+								Barrel is derived from
+								<a href="https://github.com/jolovicdev/bowerbird" target="_blank" rel="noopener">Bowerbird</a>,
+								the open-source NotebookLM alternative. Notebooks, sources, indexes, conversations
+								and generated documents stay on the device.
+							</p>
+							<p>
+								Model inference uses a built-in OpenAI-compatible endpoint provided by a trusted
+								operator. There is no user key to paste and no provider to shop for; the endpoint is
+								fixed. What leaves is your question, the passages found for it, and the conversation so
+								far.
+							</p>
+							<p>
+								Every citation carries the words it quotes. Barrel looks them up in the cited source;
+								a quote that isn't there, or that is attributed to the wrong source, is marked
+								unverified and counted.
+							</p>
+						</div>
+					</div>
+					<aside class="colophon reveal-up" aria-label="At a glance">
+						<h3>At a glance</h3>
+						<ul>
+							<li><span class="sigil">A</span> Local-first by default</li>
+							<li><span class="sigil">B</span> Answers with checked quotes</li>
+							<li><span class="sigil">C</span> AI-autonomous web search</li>
+							<li><span class="sigil">D</span> Research, notes and study material</li>
+							<li><span class="sigil">E</span> Light and dark, eleven languages</li>
+						</ul>
+						<p class="colophon-note">
+							New in 0.3 — Barrel decides whether a question needs fresh information from the web and
+							writes its own search queries.
+						</p>
+					</aside>
+				</div>
+			</section>
+
+			<section class="band alt" id="features">
+				<div class="wrap">
+					<div class="section-head reveal-up">
+						<p class="eyebrow">Features</p>
+						<h2>From a folder of sources to a checked answer.</h2>
+					</div>
+					<div class="cards">
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 5.5v15"/><path d="M8 7h7M8 10.5h5"/></svg>
+							<h3>Bring your own sources</h3>
+							<p>PDF, Word, EPUB, Markdown, text, web pages and YouTube captions. Audio and video are transcribed on-device with Whisper, and scanned PDFs are read with PP-OCRv5.</p>
+						</article>
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+							<h3>Search by keyword and by meaning</h3>
+							<p>SQLite FTS5 (BM25) is fused with EmbeddingGemma vectors, so a question worded differently from the source still finds the passage that answers it.</p>
+						</article>
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 12l2 2 4-4"/></svg>
+							<h3>Quotes are checked</h3>
+							<p>Each cited phrase is looked up in the source the citation names, across passage boundaries. Unverified quotes are marked, and the footer counts how many were found.</p>
+						</article>
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v14H4z"/><path d="M14 5h6v14h-6z"/><path d="M7 9h4M7 12h4M17 9h0M17 12h0"/></svg>
+							<h3>Answers, notes and reports</h3>
+							<p>Save answers to notes, then write a study guide, briefing, timeline, FAQ or a report you describe — each one written with citations into a note.</p>
+						</article>
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>
+							<h3>Study material</h3>
+							<p>Flashcards with Anki export, quizzes, mind maps, data tables, slide decks (PPTX), infographics and audio overviews voiced on-device with Kokoro.</p>
+						</article>
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+							<h3>Web search that decides for itself</h3>
+							<p>When a question depends on recent or uncertain facts, Barrel writes three queries, searches the web, and cites what it finds — without a checkbox or an API key.</p>
+						</article>
+						<article class="card reveal-up">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/><path d="M9 15v4M15 15v4"/></svg>
+							<h3>Runs where you work</h3>
+							<p>An Android APK, desktop apps for Linux, macOS and Windows, and a web app served from your own machine. Light and dark themes throughout.</p>
+						</article>
+					</div>
+				</div>
+			</section>
+
+			<section class="band" id="screens">
+				<div class="wrap">
+					<div class="section-head reveal-up">
+						<p class="eyebrow">Screens</p>
+						<h2>The apparatus in the margin.</h2>
+					</div>
+					<div class="shots">
+						<figure class="wide reveal-up">
+							<img src="assets/answer.png" alt="An answer about the Peace of Westphalia with cited quotes in the margin." loading="lazy" />
+							<figcaption>Every citation carries its quoted words, looked up and marked in the margin.</figcaption>
+						</figure>
+						<figure class="reveal-up">
+							<img src="assets/mind-map.png" alt="A mind map of a notebook's sources with every topic open." loading="lazy" />
+							<figcaption>A mind map of a notebook's sources, every topic open.</figcaption>
+						</figure>
+						<figure class="reveal-up">
+							<img src="assets/passage.png" alt="The cited passage opened beside the answer with quoted words highlighted." loading="lazy" />
+							<figcaption>Click a citation to open the passage with the quoted words highlighted.</figcaption>
+						</figure>
+						<figure class="reveal-up">
+							<img src="assets/answer-dark.png" alt="The same answer rendered in Barrel's dark Lamp theme." loading="lazy" />
+							<figcaption>The same desk at night, in the dark Lamp theme.</figcaption>
+						</figure>
+						<figure class="reveal-up">
+							<img src="assets/phone.png" alt="Barrel's notebook view on a phone." loading="lazy" />
+							<figcaption>The whole workspace fits a phone.</figcaption>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<section class="band alt" id="download">
+				<div class="wrap download">
+					<div class="reveal-up">
+						<p class="eyebrow">Download</p>
+						<h2>Take the desk with you.</h2>
+						<div class="prose">
+							<p>
+								The Android build is a signed 64-bit ARM APK. Barrel keeps its notebooks in app
+								storage and downloads its local models on first use, so the first question may take a
+								moment while they arrive.
+							</p>
+							<p>
+								Verify the checksum before installing, then allow installation from your browser or
+								file manager when Android asks.
+							</p>
+						</div>
+						<p class="download-note reveal-up">
+							Source-available, not open source — read the
+							<a href="https://github.com/IamFILINT/Barrel/blob/main/LICENSE" target="_blank" rel="noopener">license</a>
+							before you use or share it.
+						</p>
+					</div>
+					<aside class="release-card reveal-up" data-release aria-busy="true" aria-live="polite">
+						<p class="release-kicker">Latest release</p>
+						<p class="release-version"><span data-version>v0.3.1</span></p>
+						<dl class="release-facts">
+							<div><dt>File</dt><dd data-file>barrel-0.3.1-android-arm64-v8a.apk</dd></div>
+							<div><dt>Size</dt><dd data-size>—</dd></div>
+							<div><dt>Platform</dt><dd>Android · arm64-v8a</dd></div>
+							<div><dt>Published</dt><dd data-date>—</dd></div>
+						</dl>
+						<div class="release-actions">
+							<a class="button" href="#" data-download-apk>Download APK</a>
+							<a class="button secondary" href="#" data-download-sums>SHA-256</a>
+						</div>
+						<a class="quiet-link" href="https://github.com/IamFILINT/Barrel/releases" target="_blank" rel="noopener">All releases and checksums</a>
+					</aside>
+				</div>
+			</section>
+
+			<section class="band" id="credits">
+				<div class="wrap">
+					<div class="section-head reveal-up">
+						<p class="eyebrow">Credits</p>
+						<h2>Made by people, standing on other people's work.</h2>
+					</div>
+					<div class="credits">
+						<div class="reveal-up">
+							<h3>Barrel</h3>
+							<p>
+								Built by <strong>Dušan Jolović</strong> and derived from
+								<a href="https://github.com/jolovicdev/bowerbird" target="_blank" rel="noopener">Bowerbird</a>
+								and its contributors. The source lives at
+								<a href="https://github.com/IamFILINT/Barrel" target="_blank" rel="noopener">IamFILINT/Barrel</a>.
+							</p>
+							<h3>Built with</h3>
+							<p>
+								Rust, Tauri and SvelteKit; SQLite FTS5 for storage and search; EmbeddingGemma,
+								Whisper, Kokoro and PP-OCRv5 for the models that run on-device. Set in Literata.
+							</p>
+						</div>
+						<div class="license reveal-up">
+							<h3>License</h3>
+							<p>
+								Barrel is <strong>source-available</strong> under the
+								<a href="https://github.com/IamFILINT/Barrel/blob/main/LICENSE" target="_blank" rel="noopener">PolyForm Strict License 1.0.0</a>.
+								You may read, study and use it for noncommercial purposes only. You may not
+								redistribute it, modify it, or build new works on it.
+							</p>
+							<p class="license-warn">This is not an open-source license.</p>
+							<p>
+								Barrel began as a fork of Bowerbird, which remains available under its own license at
+								the link above.
+							</p>
+						</div>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer class="foot">
+			<div class="wrap foot-inner">
+				<p class="foot-brand">
+					<svg class="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true">
+						<path
+							d="M 332 262 C 306 341 296 420 296 499 C 296 578 306 657 332 736 A 180 48 0 0 0 692 736 C 718 657 728 578 728 499 C 728 420 718 341 692 262 Z"
+							fill="#b4632a"
+						/>
+						<path d="M 250 336 Q 512 392 774 336 L 774 380 Q 512 436 250 380 Z" fill="#26241f" />
+						<path d="M 250 606 Q 512 662 774 606 L 774 650 Q 512 706 250 650 Z" fill="#26241f" />
+						<ellipse cx="512" cy="262" rx="180" ry="48" fill="#7a3f16" />
+					</svg>
+					Barrel
+				</p>
+				<p class="foot-note">A local-first research workspace. No analytics, no trackers.</p>
+				<p class="foot-links">
+					<a href="https://github.com/IamFILINT/Barrel" target="_blank" rel="noopener">GitHub</a>
+					<a href="https://github.com/IamFILINT/Barrel/releases" target="_blank" rel="noopener">Releases</a>
+					<a href="https://github.com/IamFILINT/Barrel/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+					<span>© 2026 Dušan Jolović</span>
+				</p>
+			</div>
+		</footer>
+
+		<script src="main.js" defer></script>
+	</body>
+</html>
