@@ -126,7 +126,7 @@ pub(crate) fn read_chat(nb: &Notebook, id: &str) -> ApiResult<Vec<Answer>> {
 /// whether they already cover a question.
 async fn owned_titles(state: &AppState, slug: &str) -> Vec<String> {
     let (state, slug) = (state.clone(), slug.to_string());
-    blocking(move || -> Result<Vec<String>> {
+    blocking(move || -> ApiResult<Vec<String>> {
         let lock = state.lock_for(&slug);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;

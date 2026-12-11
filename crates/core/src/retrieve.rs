@@ -602,10 +602,13 @@ mod tests {
         nb.add_text("Vogelkop", "Moss mats sorted by color.")
             .unwrap();
         let (index, _) = Index::open_synced(&nb).unwrap();
-        let passages = gather(&index, &nb, "Summarize the key points")
+        let passages = gather(&index, &nb, "Summarize the key points", &[])
             .unwrap()
             .passages;
-        assert_eq!(passages, gather_overview(&index, &nb).unwrap().passages);
+        assert_eq!(
+            passages,
+            gather_overview(&index, &nb, &[]).unwrap().passages
+        );
         assert!(
             passages.iter().any(|p| p.label == "B0"),
             "every source gets passages"
@@ -661,7 +664,7 @@ mod tests {
             hits.first().map(|h| h.source_id.as_str()),
             Some(bowers.id.as_str())
         );
-        let passages = gather(&index, &nb, question).unwrap().passages;
+        let passages = gather(&index, &nb, question, &[]).unwrap().passages;
         assert!(
             passages.iter().any(|p| p.label == "A0"),
             "the overview still comes along"
@@ -685,10 +688,10 @@ mod tests {
             .unwrap();
         nb.set_excluded(&a.id, true).unwrap();
         let (index, _) = Index::open_synced(&nb).unwrap();
-        let passages = gather(&index, &nb, "treaty war").unwrap().passages;
+        let passages = gather(&index, &nb, "treaty war", &[]).unwrap().passages;
         assert!(!passages.is_empty());
         assert!(passages.iter().all(|p| p.label.starts_with('B')));
-        let overview = gather_overview(&index, &nb).unwrap().passages;
+        let overview = gather_overview(&index, &nb, &[]).unwrap().passages;
         assert!(!overview.is_empty() && overview.iter().all(|p| p.label.starts_with('B')));
     }
 

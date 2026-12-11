@@ -301,7 +301,7 @@ async fn run_ask(
         retrieve::gather(&index, &nb, question, &[])?
     };
     if ctx.passages.is_empty() {
-        ctx = retrieve::gather_overview(&index, &nb, &[])?
+        ctx = retrieve::gather_overview(&index, &nb, &[])?;
     }
     if ctx.passages.is_empty() {
         println!(
