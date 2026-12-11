@@ -195,7 +195,9 @@ export class Conversation {
 		} catch (e) {
 			if (!controller.signal.aborted) fail(describe(e));
 		} finally {
-			if (stillLive()) {
+			// A failed or stopped answer stays on screen until the next
+			// question replaces it; only a finished one leaves the live list.
+			if (stillLive() && !live.error && !live.stopped) {
 				this.live = this.live.filter((r) => r.id !== live.id);
 			}
 		}

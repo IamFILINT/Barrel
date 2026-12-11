@@ -72,7 +72,13 @@ test('the model server sees the Barrel system prompt before the question', async
 	await ask(page, question);
 
 	const asked = await (await request.get(`${MODEL_SERVER}/asked`)).json();
-	const answer = asked.find((entry: { question: string }) => entry.question === question);
+	// Autonomous web search asks the model whether to search first, with its
+	// own system prompt. The answer is the call that carries Barrel's.
+	const answer = asked.find(
+		(entry: { question: string; messages: { role: string; content: string }[] }) =>
+			entry.question === question &&
+			entry.messages[0].content.includes('You are Barrel, a research assistant')
+	);
 	expect(answer).toBeDefined();
 	expect(answer.messages[0].role).toBe('system');
 	expect(answer.messages[0].content).toContain('You are Barrel, a research assistant');
