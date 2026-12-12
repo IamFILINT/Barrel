@@ -163,6 +163,44 @@ pub fn foreign_question(
     Ok((!openings.is_empty()).then(|| openings.join("\n\n")))
 }
 
+/// How much of a question the user's own documents already answer, read from
+/// the retrieval itself rather than from the answer's confidence. It decides
+/// whether the web is worth searching on top of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Coverage {
+    /// No uploaded source is switched on, so nothing is covered.
+    None,
+    /// Few of the question's terms occur in the sources: they may not answer it.
+    Weak,
+    /// The sources already answer a question like this.
+    Strong,
+}
+
+/// What the user's own documents answer of a question. Pages fetched from the
+/// web don't count: they may be out of date, so an old chat must not stop a
+/// fresh search.
+pub fn coverage(
+    index: &Index,
+    nb: &Notebook,
+    search: &str,
+    chat_excluded: &[String],
+) -> Result<Coverage> {
+    let included = nb
+        .sources
+        .iter()
+        .filter(|s| !s.excluded && !chat_excluded.contains(&s.id))
+        .count();
+    if included == 0 {
+        return Ok(Coverage::None);
+    }
+    Ok(if index.known_share(search)? >= KNOWN_SHARE_MIN {
+        Coverage::Strong
+    } else {
+        Coverage::Weak
+    })
+}
+
 /// An overview of every source: the opening of each section, then the text
 /// that follows, with the budget shared evenly between sources.
 pub fn gather_overview(index: &Index, nb: &Notebook, chat_excluded: &[String]) -> Result<Context> {
@@ -703,6 +741,30 @@ mod tests {
         assert!(passages.iter().all(|p| p.label.starts_with('B')));
         let overview = gather_overview(&index, &nb, &[]).unwrap().passages;
         assert!(!overview.is_empty() && overview.iter().all(|p| p.label.starts_with('B')));
+    }
+
+    #[test]
+    fn coverage_reads_what_the_uploaded_documents_answer() {
+        let dir = std::env::temp_dir().join(format!("bowerbird-coverage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut nb = Notebook::open_or_create(&dir, "History").unwrap();
+        nb.add_text("Westphalia", "The Peace of Westphalia was signed in 1648.")
+            .unwrap();
+        let (index, _) = Index::open_synced(&nb).unwrap();
+        assert_eq!(
+            coverage(&index, &nb, "When was the peace of Westphalia signed?", &[]).unwrap(),
+            Coverage::Strong
+        );
+        assert_eq!(
+            coverage(&index, &nb, "Who won the last world cup?", &[]).unwrap(),
+            Coverage::Weak
+        );
+        let empty = Notebook::open_or_create(&dir.join("empty"), "Empty").unwrap();
+        let (empty_index, _) = Index::open_synced(&empty).unwrap();
+        assert_eq!(
+            coverage(&empty_index, &empty, "anything at all", &[]).unwrap(),
+            Coverage::None
+        );
     }
 
     #[test]

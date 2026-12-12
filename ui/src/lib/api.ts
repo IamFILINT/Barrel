@@ -468,11 +468,30 @@ export type AskHandlers = {
 	done: (turn: Turn) => void;
 	/** Suggestions for the next question, arriving after the answer is done. */
 	followups?: (update: { ts: number; follow_ups: string[] }) => void;
-	/** The web-search queries the model wrote. */
-	web_search?: (payload: { queries: string[] }) => void;
+	/** The web-search queries the model wrote, and how much of the question
+	 * the user's own documents already answered. */
+	web_search?: (payload: { queries: string[]; coverage?: string }) => void;
 	/** The pages the search read and added as sources. */
 	web_sources?: (payload: { sites: string[] }) => void;
+	/** A web search or a page fetch that failed, in whole or in part. */
+	web_error?: (payload: WebWarning) => void;
 	error: (message: string) => void;
+};
+
+/** Something the web search failed to get, so the answer is told what it
+ * carries on without: everything failed, a part of it did, or nothing was
+ * found at all. */
+export type WebWarning = {
+	/** Which step failed: `search` or `fetch`. */
+	stage: string;
+	/** `failed`, `partial`, or `no-results`. */
+	status: string;
+	/** What went wrong, in the reader's words. */
+	message: string;
+	/** The searches this warning is about, when they were kept. */
+	queries?: string[];
+	/** The pages that couldn't be read. */
+	urls?: string[];
 };
 
 /** POSTs and reads the server-sent events of the reply, calling `on` with
@@ -532,6 +551,7 @@ export function ask(
 			else if (event === 'followups') on.followups?.(payload);
 			else if (event === 'web_search') on.web_search?.(payload);
 			else if (event === 'web_sources') on.web_sources?.(payload);
+			else if (event === 'web_error') on.web_error?.(payload);
 			else if (event === 'error') on.error(payload.error);
 		},
 		signal

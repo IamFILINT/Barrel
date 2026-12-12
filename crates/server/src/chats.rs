@@ -16,6 +16,7 @@ use bowerbird_core::index::Index;
 use bowerbird_core::notebook::Notebook;
 use bowerbird_core::retrieve::{self, Context};
 use bowerbird_core::search;
+use bowerbird_core::settings::Settings;
 use bowerbird_core::web;
 use futures::Stream;
 use serde::{Deserialize, Serialize};
@@ -150,11 +151,14 @@ const WEB_SOURCES_MAX: usize = 4;
 /// Searches the web for a question the model judges needs it, adds the pages
 /// found as sources, and indexes them so the answer can cite them. Returns
 /// how many were added; no search needed, or a search or fetch that fails,
-/// leaves the answer to carry on without it.
+/// leaves the answer to carry on without it. What failed, and why, is reported
+/// as it happens: a partial result — some queries or fetches failing — is kept
+/// rather than thrown away whole.
 async fn add_web_sources(
     state: &AppState,
     slug: &str,
     question: &str,
+    coverage: retrieve::Coverage,
     client: &genai::Client,
     model: &str,
     tx: &tokio::sync::mpsc::UnboundedSender<SseEvent>,
@@ -164,35 +168,93 @@ async fn add_web_sources(
     let owned = owned_titles(state, slug).await;
     // The model answers that the question needs no fresh information, so
     // there is nothing to search for.
-    let queries = search::queries_if_needed(client, model, question, &owned).await?;
+    let queries = search::queries_if_needed(
+        client,
+        model,
+        question,
+        &owned,
+        coverage == retrieve::Coverage::Strong,
+    )
+    .await?;
     if queries.is_empty() {
         return Ok(0);
     }
     send_event(
         tx,
         "web_search",
-        &serde_json::json!({ "queries": &queries }),
+        &serde_json::json!({ "queries": &queries, "coverage": coverage }),
     );
     let outcomes =
         futures::future::join_all(queries.iter().map(|query| search::search(&settings, query)))
             .await;
-    let lists: Vec<_> = outcomes.into_iter().filter_map(Result::ok).collect();
-    let mut hits = search::merge(lists);
+    // One query failing says nothing about the others; what they found is kept.
+    let (searched, failed): (Vec<_>, Vec<_>) = outcomes.into_iter().partition(Result::is_ok);
+    let failed: Vec<bowerbird_core::Error> = failed.into_iter().filter_map(Result::err).collect();
+    let mut hits = search::merge(searched.into_iter().filter_map(Result::ok).collect());
     hits.truncate(WEB_SOURCES_MAX);
     if hits.is_empty() {
+        send_event(
+            tx,
+            "web_error",
+            &serde_json::json!({
+                "stage": "search",
+                "status": if failed.is_empty() { "no-results" } else { "failed" },
+                "provider": provider(&settings),
+                "message": search_problem(&failed, &queries),
+                "queries": &queries,
+            }),
+        );
         return Ok(0);
+    }
+    if !failed.is_empty() {
+        send_event(
+            tx,
+            "web_error",
+            &serde_json::json!({
+                "stage": "search",
+                "status": "partial",
+                "provider": provider(&settings),
+                "message": search_problem(&failed, &queries),
+                "queries": &queries,
+            }),
+        );
     }
     // Fetched together, before the lock, so a slow site doesn't hold the notebook.
     let fetches = futures::future::join_all(hits.into_iter().map(|hit| async move {
         match web::fetch(&hit.url, reach).await {
-            Ok(page) => Some((hit.url, page)),
-            Err(_) => None,
+            Ok(page) => Ok((hit.url, page)),
+            // The reason each page failed, so a warning can name them.
+            Err(e) => Err((hit.url, e.to_string())),
         }
     }))
     .await;
-    let pages: Vec<(String, web::Page)> = fetches.into_iter().flatten().collect();
+    let (fetched, failed): (Vec<_>, Vec<_>) = fetches.into_iter().partition(Result::is_ok);
+    let failed: Vec<(String, String)> = failed.into_iter().filter_map(Result::err).collect();
+    let pages: Vec<(String, web::Page)> = fetched.into_iter().filter_map(Result::ok).collect();
     if pages.is_empty() {
+        send_event(
+            tx,
+            "web_error",
+            &serde_json::json!({
+                "stage": "fetch",
+                "status": "failed",
+                "message": fetch_problem(&failed),
+                "urls": failed.iter().map(|(url, _)| url).collect::<Vec<_>>(),
+            }),
+        );
         return Ok(0);
+    }
+    if !failed.is_empty() {
+        send_event(
+            tx,
+            "web_error",
+            &serde_json::json!({
+                "stage": "fetch",
+                "status": "partial",
+                "message": fetch_problem(&failed),
+                "urls": failed.iter().map(|(url, _)| url).collect::<Vec<_>>(),
+            }),
+        );
     }
     send_event(
         tx,
@@ -222,6 +284,58 @@ async fn add_web_sources(
     .await
 }
 
+/// The backend the settings pick, named as the UI names it.
+fn provider(settings: &Settings) -> &'static str {
+    match settings.search.backend {
+        search::Backend::DuckDuckGo => "DuckDuckGo",
+        search::Backend::SearXng => "SearXNG",
+    }
+}
+
+/// Why a web search left the answer without the pages it wanted, for the
+/// warning the UI shows. Searches that all failed, some failed, or found
+/// nothing are different problems.
+fn search_problem(failed: &[bowerbird_core::Error], queries: &[String]) -> String {
+    if failed.is_empty() {
+        return format!(
+            "No pages were found for {}.",
+            if queries.len() == 1 {
+                "that search".to_string()
+            } else {
+                "those searches".to_string()
+            }
+        );
+    }
+    let why = failed
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if failed.len() == queries.len() {
+        format!("Every search failed: {why}")
+    } else {
+        format!(
+            "{} of {} searches failed: {why}",
+            failed.len(),
+            queries.len()
+        )
+    }
+}
+
+/// Why pages that were found couldn't be fetched, one line naming each.
+fn fetch_problem(failed: &[(String, String)]) -> String {
+    let why = failed
+        .iter()
+        .map(|(url, message)| format!("{url}: {message}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    if failed.len() == 1 {
+        format!("A page couldn't be fetched: {why}")
+    } else {
+        format!("{} pages couldn't be fetched: {why}", failed.len())
+    }
+}
+
 async fn run_ask(
     state: AppState,
     slug: String,
@@ -231,7 +345,7 @@ async fn run_ask(
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
 
-    let (history, chat, mut search, mut foreign, deep, style, mut plain, chat_excluded) = {
+    let (history, chat, mut search, coverage, mut foreign, deep, style, mut plain, chat_excluded) = {
         let (state, slug, deep, chat, question) = (
             state.clone(),
             slug.clone(),
@@ -264,6 +378,10 @@ async fn run_ask(
             let search =
                 retrieve::search_text(&question, history.last().map(|e| e.question.as_str()));
             let (index, _) = Index::open_synced(&nb)?;
+            // How much of the question the user's own documents answer, read
+            // from the retrieval itself: the web is searched when they don't
+            // cover it, not when the answer merely sounds unsure.
+            let coverage = retrieve::coverage(&index, &nb, &search, &chat_excluded)?;
             let foreign = retrieve::foreign_question(&index, &nb, &search, &chat_excluded)?;
             // With no sources this is an ordinary conversation: no search,
             // translation, deep search, or citations.
@@ -272,6 +390,7 @@ async fn run_ask(
                     history,
                     chat,
                     search,
+                    coverage,
                     foreign,
                     None,
                     style,
@@ -284,6 +403,7 @@ async fn run_ask(
                     history,
                     chat,
                     search,
+                    coverage,
                     foreign,
                     None,
                     style,
@@ -302,6 +422,7 @@ async fn run_ask(
                 history,
                 chat,
                 search,
+                coverage,
                 foreign,
                 Some((nb, outline)),
                 style,
@@ -323,31 +444,53 @@ async fn run_ask(
     // `search` carries the previous question into a short follow-up, so an old
     // chat searches for what the follow-up is actually about.
     let auto_web_search = state.settings().search.auto_web_search;
-    if auto_web_search
-        && let Ok(added) =
-            add_web_sources(&state, &slug, &search, &helper_client, &helper_model, &tx).await
-        && added > 0
-    {
-        plain = false;
-        let (state, slug, question, previous) = (
-            state.clone(),
-            slug.clone(),
-            question.clone(),
-            history.last().map(|e| e.question.clone()),
-        );
-        let chat_excluded = chat_excluded.clone();
-        let (text, sample) = blocking(move || {
-            let lock = state.lock_for(&slug);
-            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-            let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-            let (index, _) = Index::open_synced(&nb)?;
-            let text = retrieve::search_text(&question, previous.as_deref());
-            let sample = retrieve::foreign_question(&index, &nb, &text, &chat_excluded)?;
-            Ok((text, sample))
-        })
-        .await?;
-        search = text;
-        foreign = sample;
+    if auto_web_search {
+        match add_web_sources(
+            &state,
+            &slug,
+            &search,
+            coverage,
+            &helper_client,
+            &helper_model,
+            &tx,
+        )
+        .await
+        {
+            Ok(added) if added > 0 => {
+                plain = false;
+                let (state, slug, question, previous) = (
+                    state.clone(),
+                    slug.clone(),
+                    question.clone(),
+                    history.last().map(|e| e.question.clone()),
+                );
+                let chat_excluded = chat_excluded.clone();
+                let (text, sample) = blocking(move || {
+                    let lock = state.lock_for(&slug);
+                    let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+                    let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+                    let (index, _) = Index::open_synced(&nb)?;
+                    let text = retrieve::search_text(&question, previous.as_deref());
+                    let sample = retrieve::foreign_question(&index, &nb, &text, &chat_excluded)?;
+                    Ok((text, sample))
+                })
+                .await?;
+                search = text;
+                foreign = sample;
+            }
+            // No search was needed, or found nothing: the answer carries on
+            // from the notebook rather than failing with the search.
+            Ok(_) => {}
+            // A search that failed says so before the answer, rather than
+            // being answered as though the web had been searched.
+            Err(ApiError(_, message)) => {
+                send_event(
+                    &tx,
+                    "web_error",
+                    &serde_json::json!({ "stage": "search", "status": "failed", "message": message }),
+                );
+            }
+        }
     }
     // A question in another language than the sources is searched in theirs
     // as well; the answer still follows the question's language.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Citation, Reading, Source, Turn } from '#lib/api.ts';
+	import type { Citation, Reading, Source, Turn, WebWarning } from '#lib/api.ts';
 	import { seconds } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { siteName } from '#lib/webref.ts';
@@ -21,6 +21,7 @@
 		thinking = '',
 		queries = [],
 		sites = [],
+		warnings = [],
 		since = 0,
 		onopen,
 		onretry,
@@ -51,6 +52,9 @@
 		queries?: string[];
 		/** Pages the web search read. */
 		sites?: string[];
+		/** What the web search couldn't get, so the answer says what it
+		 * carries on without rather than looking web-grounded. */
+		warnings?: WebWarning[];
 		/** When the live question was sent, in milliseconds since the epoch. */
 		since?: number;
 		onopen: (citations: Citation[], el: HTMLElement) => void;
@@ -209,6 +213,9 @@
 				{/if}
 			</div>
 		{/if}
+		{#each warnings as warning (warning.stage + warning.status + warning.message)}
+			<p class="meta problem" role="status">{warning.message}</p>
+		{/each}
 		{#if hasThinkingText && showThinking}
 			<!-- Scrolls, so it takes keyboard focus; no live region, since it changes with every word. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -253,6 +260,9 @@
 			{/if}
 		</p>
 		{#if saveError}<p class="meta problem" role="alert">{saveError}</p>{/if}
+		{#each warnings as warning (warning.stage + warning.status + warning.message)}
+			<p class="meta problem" role="status">{warning.message}</p>
+		{/each}
 		{#if hasThinkingText && showThinking}
 			<div class="thinking" id="thinking-{number}" role="region" aria-label="The model's thinking">
 				{turn.thinking?.trim() ? turn.thinking : thinking}

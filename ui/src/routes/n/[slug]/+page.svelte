@@ -432,6 +432,7 @@
 					fill={talk.askedHere && talk.live.length === 0 && i === talk.turns.length - 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
+					warnings={talk.warnings.get(turn.ts)}
 					onopen={sheet.openCitations}
 					onsave={() => talk.saveAnswer(turn)}
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
@@ -464,6 +465,7 @@
 					thinking={request.thinking}
 					queries={request.queries}
 					sites={request.sites}
+					warnings={request.warnings}
 					since={request.since}
 					onopen={sheet.openCitations}
 					onretry={() => talk.retry(request)}

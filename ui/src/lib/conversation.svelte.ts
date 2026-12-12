@@ -9,10 +9,11 @@ import {
 	ask,
 	describe,
 	markdownOf,
-	type ChatSummary,
-	type Reading,
-	type Turn
-} from '#lib/api.ts';
+type ChatSummary,
+		type Reading,
+		type Turn,
+		type WebWarning
+	} from '#lib/api.ts';
 import type { Notices } from '#lib/notices.svelte.ts';
 
 /** The question box, as far as the conversation uses it. */
@@ -42,6 +43,8 @@ export type LiveRequest = {
 	queries: string[];
 	/** Pages the search read, until the answer cites them as sources. */
 	sites: string[];
+	/** What the web search failed to get, once the server says. */
+	warnings: WebWarning[];
 	since: number;
 	controller: AbortController;
 };
@@ -69,6 +72,10 @@ export class Conversation {
 	savedNotes = $state(new Map<number, string>());
 	/** A question was asked on this page, so the newest turn keeps a screen's height. */
 	askedHere = $state(false);
+
+	/** What each saved answer's web search couldn't get, by the answer's time,
+	 * so the answer keeps telling what it carries on without. */
+	warnings = $state(new Map<number, WebWarning[]>());
 
 	#slug: () => string;
 	#notices: Notices;
@@ -125,6 +132,7 @@ export class Conversation {
 			thinking: '',
 			queries: [],
 			sites: [],
+			warnings: [],
 			since: Date.now(),
 			controller
 		};
@@ -160,10 +168,15 @@ export class Conversation {
 						live.turn.citations.push(citation);
 						live.turn.pieces.push({ cite: live.turn.citations.length - 1 });
 					},
-					done: (saved) => {
-						this.live = this.live.filter((r) => r.id !== live.id);
-						this.turns.push(saved);
-						if (page.url.searchParams.get('c') !== this.chat) {
+done: (saved) => {
+					const finished = this.live.find((r) => r.id === live.id);
+					this.live = this.live.filter((r) => r.id !== live.id);
+					this.turns.push(saved);
+					if (finished?.warnings.length) {
+						this.warnings.set(saved.ts, finished.warnings);
+						this.warnings = new Map(this.warnings);
+					}
+					if (page.url.searchParams.get('c') !== this.chat) {
 							replaceState(`${page.url.pathname}?c=${encodeURIComponent(this.chat ?? '')}`, page.state);
 						}
 						api.chats(this.#slug()).then((list) => (this.chats = list));
@@ -178,12 +191,17 @@ export class Conversation {
 						turn.follow_ups = follow_ups;
 						this.turns = this.turns.slice();
 					},
-					web_search: ({ queries }) => {
-						live.queries = queries;
-					},
-					web_sources: ({ sites }) => {
-						live.sites = sites;
-					},
+web_search: ({ queries }) => {
+					live.queries = queries;
+				},
+				web_sources: ({ sites }) => {
+					live.sites = sites;
+				},
+				web_error: (warning) => {
+					// The part that succeeded is still used: the warning says
+					// what the answer carries on without.
+					if (stillLive()) live.warnings.push(warning);
+				},
 					error: fail
 				},
 				controller.signal,
@@ -221,6 +239,7 @@ export class Conversation {
 	open = async (id: string) => {
 		if (this.live.length) this.stop();
 		this.live = [];
+		this.warnings = new Map();
 		this.askedHere = false;
 		try {
 			this.turns = await api.turns(this.#slug(), id);
@@ -236,6 +255,7 @@ export class Conversation {
 	startNew = async () => {
 		if (this.live.length) this.stop();
 		this.live = [];
+		this.warnings = new Map();
 		this.askedHere = false;
 		this.chat = null;
 		this.turns = [];

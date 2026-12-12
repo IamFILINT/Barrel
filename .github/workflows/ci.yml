@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Nightly: the live smoke only calls DuckDuckGo, which no pull request
+    # should wait on.
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -78,18 +82,33 @@ jobs:
           name: flows-test-results
           path: ui/test-results
 
-  ui:
+ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: ui/package-lock.json
       - run: npm --prefix ui ci
       - run: npm --prefix ui run check
+
+  # DuckDuckGo's pages, read as Bowerbird reads them. A refusal, or a page
+  # that changed its layout, is reported but nothing hangs on it: the
+  # contract tests in the suite cover the exact request it sends.
+  web-search-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - run: cargo test -p bowerbird-core --lib --locked -- each_duckduckgo_page_still_gives_results
+        env:
+          BOWERBIRD_LIVE: "1"
 
   licenses:
     runs-on: ubuntu-24.04

@@ -6,6 +6,8 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Pinned to the version dom_smoothie is built on, so the trees agree.
+dom_query = "0.28"
 dom_smoothie = "0.18"
 encoding_rs = "0.8"
 # Pinned with ort =2.0.0-rc.13, which bowerbird-speech's Kokoro shares; two
@@ -17,7 +19,7 @@ oar-ocr = { version = "0.10", default-features = false, features = ["simd"] }
 # The PDFium build that scripts/fetch-pdfium.sh and scripts/windows.sh download.
 pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_7881", "thread_safe"] }
 quick-xml = { version = "0.42", features = ["escape-html"] }
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "form"] }
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use dom_query::{Document, Selection};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::Settings;
@@ -70,28 +71,41 @@ Search the web when the answer depends on facts that may be recent, uncertain, o
 Reply {\"queries\": []} only when the question is ordinary conversation, writing or coding help, maths, or is clearly answered by the user's uploaded documents listed below.
 When you do search, write three queries that approach the question from different sides, each specific enough to find in-depth articles, papers, or reference pages rather than news snippets. Write them in the language of the question.";
 
+/// What the model decides about searching the web for a question: these
+/// queries, or that its answer stands without fresh facts.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Decision {
+    /// The searches it wants run.
+    Search(Vec<String>),
+    /// It wrote no queries, trusting what it already knows.
+    Skip,
+}
+
 /// Three search queries for a research question, written by the model. The
 /// question itself is the fallback, so Find sources always searches.
 pub async fn queries(client: &genai::Client, model: &str, question: &str) -> Result<Vec<String>> {
-    let written = written_queries(client, model, QUERIES_SYSTEM, question).await?;
-    Ok(if written.is_empty() {
-        vec![question.to_string()]
-    } else {
-        written
-    })
+    Ok(
+        match decide(client, model, QUERIES_SYSTEM, question, question).await? {
+            Decision::Search(queries) => queries,
+            // Find sources searches whatever the model thought of the question.
+            Decision::Skip => vec![question.to_string()],
+        },
+    )
 }
 
 /// Search queries the model judges a question needs, or an empty list when it
 /// decides the web would add nothing. `owned` lists the titles of the documents
 /// the user uploaded, so a question they already answer needs no search. Pages
 /// fetched from the web earlier are not included: they may be out of date.
+/// `covered` reports that the notebook already answered a question like this.
 pub async fn queries_if_needed(
     client: &genai::Client,
     model: &str,
     question: &str,
     owned: &[String],
+    covered: bool,
 ) -> Result<Vec<String>> {
-    let prompt = if owned.is_empty() {
+    let mut prompt = if owned.is_empty() {
         question.to_string()
     } else {
         format!(
@@ -99,21 +113,26 @@ pub async fn queries_if_needed(
             owned.join(", ")
         )
     };
-    written_queries(client, model, DECIDE_SYSTEM, &prompt).await
+    if covered {
+        prompt.push_str("\n\nThe uploaded documents already answer a question like this one.");
+    }
+    Ok(
+        match decide(client, model, DECIDE_SYSTEM, &prompt, question).await? {
+            Decision::Search(queries) => queries,
+            Decision::Skip => Vec::new(),
+        },
+    )
 }
 
-/// The queries a system prompt asks for, read from a JSON reply. An unreadable
-/// reply, or one that asks for no search, is an empty list.
-async fn written_queries(
+/// What a model decides about searching for `question`, asked with `prompt`
+/// under the `system` that tells it how to answer.
+pub async fn decide(
     client: &genai::Client,
     model: &str,
     system: &str,
     prompt: &str,
-) -> Result<Vec<String>> {
-    #[derive(Deserialize)]
-    struct Queries {
-        queries: Vec<String>,
-    }
+    question: &str,
+) -> Result<Decision> {
     let reply = ask::complete(
         client,
         model,
@@ -122,16 +141,37 @@ async fn written_queries(
         crate::settings::Thinking::Off,
     )
     .await?;
-    let parsed = ask::json_object(&reply)
-        .and_then(|json| serde_json::from_str::<Queries>(json).ok())
-        .map(|q| q.queries)
-        .unwrap_or_default();
-    Ok(parsed
-        .into_iter()
+    Ok(decision(&reply, question))
+}
+
+/// What a reply from the search-deciding prompt means: the queries it lists,
+/// or that it listed none. A reply that can't be read is not a decision to
+/// skip. Needing no search is a decision; failing to say so is not, so an
+/// unreadable reply, or one listing nothing usable, searches for the question.
+pub fn decision(reply: &str, question: &str) -> Decision {
+    #[derive(Deserialize)]
+    struct Written {
+        queries: Vec<String>,
+    }
+    let written =
+        ask::json_object(reply).and_then(|json| serde_json::from_str::<Written>(json).ok());
+    let queries: Vec<String> = written
+        .iter()
+        .flat_map(|w| &w.queries)
         .map(|q| q.trim().to_string())
         .filter(|q| !q.is_empty())
         .take(5)
-        .collect())
+        .collect();
+    match written {
+        // The model answered: it searches what it listed, and nothing when it
+        // listed nothing.
+        Some(_) if queries.is_empty() => Decision::Skip,
+        _ => Decision::Search(if queries.is_empty() {
+            vec![question.to_string()]
+        } else {
+            queries
+        }),
+    }
 }
 
 fn client() -> Result<reqwest::Client> {
@@ -200,7 +240,7 @@ async fn text(request: impl Fn() -> reqwest::RequestBuilder, service: &str) -> R
         }
         401 | 403 => {
             return Err(Error::Http(format!(
-                "{service} rejected the API key. Check it in Settings."
+                "{service} rejected the request. Check your configuration in Settings."
             )));
         }
         429 => {
@@ -264,41 +304,75 @@ const DUCKDUCKGO_PAGES: [(&str, PageReader); 2] = [
 /// What DuckDuckGo's page for a search it won't run has all over it.
 const DUCKDUCKGO_REFUSAL: &str = "anomaly-modal";
 
+/// The request for one of DuckDuckGo's pages. It's a POST with the search in
+/// its form body, sent like a browser's search submit: the pages serve results
+/// to that and refuse a plain GET.
+fn duckduckgo_request(
+    http: &reqwest::Client,
+    url: reqwest::Url,
+    query: &str,
+) -> impl Fn() -> reqwest::RequestBuilder + '_ {
+    move || {
+        http.post(url.clone())
+            .form(&[("q", query)])
+            .header(
+                "Accept",
+                "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            )
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("Origin", "https://duckduckgo.com")
+            .header("Referer", "https://duckduckgo.com/")
+    }
+}
+
 async fn duckduckgo(http: &reqwest::Client, query: &str) -> Result<Vec<Hit>> {
+    let mut refused = false;
+    let mut error = None;
     for (address, parse) in DUCKDUCKGO_PAGES {
         let url = url(address, &[("q", query)])?;
-        let page = text(|| http.get(url.clone()), "DuckDuckGo").await?;
+        let page = match text(duckduckgo_request(http, url, query), "DuckDuckGo").await {
+            Ok(page) => page,
+            // One page failing, or having changed its layout, says nothing
+            // about the other. The last failure is kept for the end.
+            Err(e) => {
+                error = Some(e);
+                continue;
+            }
+        };
+        if page.contains(DUCKDUCKGO_REFUSAL) {
+            refused = true;
+            continue;
+        }
         if let Some(hits) = parse(&page) {
             return Ok(hits);
         }
-        // A refusal covers both pages, and asking again only extends it.
-        if page.contains(DUCKDUCKGO_REFUSAL) {
-            return Err(Error::Http(
-                "DuckDuckGo is refusing automated searches right now. Set up SearXNG or add a search API key in Settings."
-                    .into(),
-            ));
-        }
+    }
+    if refused {
+        return Err(Error::Http(
+            "DuckDuckGo is refusing automated searches right now. Set up SearXNG in Settings."
+                .into(),
+        ));
+    }
+    if let Some(error) = error {
+        return Err(error);
     }
     Err(Error::Http(
-        "Bowerbird couldn't read DuckDuckGo's results. Its pages may have changed: look for a newer Bowerbird, or set up SearXNG or add a search API key in Settings."
+        "Bowerbird couldn't read DuckDuckGo's results. Its pages may have changed: look for a newer Bowerbird, or set up SearXNG in Settings."
             .into(),
     ))
 }
 
 /// Results from DuckDuckGo's HTML page; None when Bowerbird finds none in it.
 fn parse_duckduckgo(page: &str) -> Option<Vec<Hit>> {
-    let hits: Vec<Hit> = page
-        .split("class=\"result__a\"")
-        .skip(1)
-        .filter_map(|block| {
-            let snippet = block
-                .split_once("class=\"result__snippet\"")
-                .map(|(_, rest)| inner_text(rest, "</a>"))
-                .unwrap_or_default();
+    let hits: Vec<Hit> = Document::from(page)
+        .select("div.result")
+        .iter()
+        .filter_map(|result| {
+            let link = result.select("a.result__a");
             duckduckgo_hit(
-                &attribute(block, "href")?,
-                inner_text(block, "</a>"),
-                snippet,
+                &link.attr("href")?,
+                text_of(&link),
+                text_of(&result.select("a.result__snippet")),
             )
         })
         .collect();
@@ -308,29 +382,29 @@ fn parse_duckduckgo(page: &str) -> Option<Vec<Hit>> {
 /// Results from DuckDuckGo's lite page, a table with a `result-link` anchor
 /// in one row and a `result-snippet` cell in the next.
 fn parse_duckduckgo_lite(page: &str) -> Option<Vec<Hit>> {
-    let hits: Vec<Hit> = page
-        // The class comes last in these anchors, so each is read from its start.
-        .split("<a ")
-        .skip(1)
-        .filter(|anchor| {
-            anchor
-                .split('>')
-                .next()
-                .is_some_and(|tag| tag.contains("result-link"))
-        })
-        .filter_map(|anchor| {
-            let snippet = anchor
-                .split_once("result-snippet")
-                .map(|(_, rest)| inner_text(rest, "</td>"))
-                .unwrap_or_default();
+    let hits: Vec<Hit> = Document::from(page)
+        .select("tr")
+        .iter()
+        .filter_map(|row| {
+            let link = row.select("a.result-link");
             duckduckgo_hit(
-                &attribute(anchor, "href")?,
-                inner_text(anchor, "</a>"),
-                snippet,
+                &link.attr("href")?,
+                text_of(&link),
+                // The snippet is in the row after the link's.
+                text_of(&row.next_sibling().select("td.result-snippet")),
             )
         })
         .collect();
     (!hits.is_empty()).then_some(hits)
+}
+
+/// The text of a match, with its runs of whitespace collapsed to one space.
+fn text_of(matched: &Selection) -> String {
+    matched
+        .text()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A result, with its address taken out of DuckDuckGo's redirect, which
@@ -352,39 +426,8 @@ fn duckduckgo_hit(href: &str, title: String, snippet: String) -> Option<Hit> {
     })
 }
 
-/// The value of `name="…"` in the tag that `rest` starts inside.
-fn attribute(rest: &str, name: &str) -> Option<String> {
-    let tag = &rest[..rest.find('>')?];
-    let start = tag.find(&format!("{name}=\""))? + name.len() + 2;
-    let end = start + tag[start..].find('"')?;
-    Some(tag[start..end].to_string())
-}
-
-/// The text between the end of the current tag and its closing tag.
-fn inner_text(rest: &str, closing: &str) -> String {
-    let Some(open) = rest.find('>') else {
-        return String::new();
-    };
-    let body = &rest[open + 1..];
-    let body = &body[..body.find(closing).unwrap_or(body.len())];
-    let mut text = String::new();
-    let mut in_tag = false;
-    for c in body.chars() {
-        match c {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => text.push(c),
-            _ => {}
-        }
-    }
-    decode_entities(
-        text.split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .as_str(),
-    )
-}
-
+/// Addresses in DuckDuckGo's redirects are entity-encoded, and its pages
+/// sometimes encode them twice. The parser decodes them once already.
 fn decode_entities(s: &str) -> String {
     s.replace("&amp;", "&")
         .replace("&quot;", "\"")
@@ -449,16 +492,18 @@ mod tests {
 
     #[test]
     fn duckduckgo_s_lite_page_gives_the_same_results_from_its_table() {
-        // Two results cut from the lite page as DuckDuckGo served it.
-        let page = r#"<tr><td valign="top">1.&nbsp;</td><td>
-            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FPeace_of_Westphalia&amp;rut=e9a4" class='result-link'>Peace of Westphalia - Wikipedia</a></td></tr>
+        // Two results cut from the lite page as DuckDuckGo served it. The rows
+        // are wrapped in a table because that is what carries them: a parser
+        // drops rows outside one.
+        let page = r#"<table><tr><td valign="top">1.&nbsp;</td><td>
+            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FPeace_of_Westphalia&rut=e9a4" class='result-link'>Peace of Westphalia - Wikipedia</a></td></tr>
             <tr><td>&nbsp;&nbsp;&nbsp;</td><td class='result-snippet'>
-              The <b>Peace</b> <b>of</b> <b>Westphalia</b> was a series of treaties that ended the Thirty Years&#x27; War in <b>1648</b>.
+              The <b>Peace</b> <b>of</b> <b>Westphalia</b> was a series of treaties that ended the Thirty Years' War in <b>1648</b>.
             </td></tr>
             <tr><td>&nbsp;&nbsp;&nbsp;</td><td><span class='link-text'>en.wikipedia.org/wiki/Peace_of_Westphalia</span></td></tr>
             <tr><td valign="top">2.&nbsp;</td><td>
             <a rel="nofollow" href="https://example.org/direct" class='result-link'>Direct link</a></td></tr>
-            <tr><td><a href="/lite/?q=next">Next page</a></td></tr>"#;
+            <tr><td><a href="/lite/?q=next">Next page</a></td></tr></table>"#;
         let hits = parse_duckduckgo_lite(page).unwrap();
         assert_eq!(hits.len(), 2, "{hits:?}");
         assert_eq!(
@@ -472,7 +517,44 @@ mod tests {
         );
         assert_eq!(hits[1].url, "https://example.org/direct");
         assert_eq!(hits[1].snippet, "");
-        assert!(parse_duckduckgo_lite(r#"<a href="/x">No results here</a>"#).is_none());
+        assert!(
+            parse_duckduckgo_lite(
+                r#"<table><tr><td><a href="/x">No results here</a></td></tr></table>"#
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn results_are_read_whatever_the_attribute_order_or_quoting() {
+        let html = r#"<div class="result"><a class="result__a" href="https://a.org/one" rel="nofollow">One</a><a class="result__snippet">About one.</a></div>
+            <div class="result"><a class="result__a" href='https://a.org/two'>Two</a></div>"#;
+        let hits = parse_duckduckgo(html).unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].url, "https://a.org/one");
+        assert_eq!(hits[1].title, "Two");
+        assert_eq!(hits[1].snippet, "");
+
+        let lite = r#"<table><tr><td><a class='result-link' href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.org%2Fone">One</a></td></tr>
+            <tr><td class='result-snippet'>About one.</td></tr>
+            <tr><td><a href="https://a.org/two">No class here</a></td></tr></table>"#;
+        let hits = parse_duckduckgo_lite(lite).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].url, "https://a.org/one");
+        assert_eq!(hits[0].snippet, "About one.");
+    }
+
+    #[test]
+    fn a_page_whose_layout_changed_gives_no_results_rather_than_junk() {
+        let broken = r##"<div class="result"><a class="result__a">No address anywhere</a></div>
+            <div class="result"><a class="result__a" href="#">Just a fragment</a></div>"##;
+        assert!(parse_duckduckgo(broken).is_none());
+        assert!(
+            parse_duckduckgo_lite(
+                r#"<table><tr><td><a class="result-link">No address</a></td></tr></table>"#
+            )
+            .is_none()
+        );
     }
 
     /// Calls DuckDuckGo, so it runs only with BOWERBIRD_LIVE=1. Each page is
@@ -489,7 +571,12 @@ mod tests {
             let url = url(address, &[("q", "Peace of Westphalia 1648")]).unwrap();
             // A page that didn't arrive, or a refusal, says nothing about the
             // page's layout. The workflow run shows the warning.
-            let page = match text(|| http.get(url.clone()), "DuckDuckGo").await {
+            let page = match text(
+                duckduckgo_request(&http, url, "Peace of Westphalia 1648"),
+                "DuckDuckGo",
+            )
+            .await
+            {
                 Ok(page) if !page.contains(DUCKDUCKGO_REFUSAL) => page,
                 Ok(_) => {
                     println!("::warning title=Skipped: {address}::It refused the search.");
@@ -505,6 +592,85 @@ mod tests {
             assert!(
                 hits.iter().all(|hit| hit.url.starts_with("http")),
                 "{hits:?}"
+            );
+        }
+    }
+
+    /// The contract DuckDuckGo's pages answer to: a POST with the search in
+    /// its form body and a browser's headers. Built, not sent.
+    #[tokio::test]
+    fn a_duckduckgo_request_posts_the_search_in_its_form_body() {
+        let http = client().unwrap();
+        let url = url(
+            "https://html.duckduckgo.com/html/",
+            &[("q", "peace treaty 1648")],
+        )
+        .unwrap();
+        let request = duckduckgo_request(&http, url, "peace treaty 1648")()
+            .build()
+            .unwrap();
+        assert_eq!(request.method(), reqwest::Method::POST);
+        assert_eq!(
+            request.url().as_str(),
+            "https://html.duckduckgo.com/html/?q=peace+treaty+1648"
+        );
+        let header = |name: &str| {
+            request
+                .headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_string()
+        };
+        assert_eq!(header("Content-Type"), "application/x-www-form-urlencoded");
+        assert!(
+            header("Accept").contains("text/html"),
+            "{}",
+            header("Accept")
+        );
+        assert_eq!(header("Origin"), "https://duckduckgo.com");
+        assert_eq!(header("Referer"), "https://duckduckgo.com/");
+        let body = request
+            .body()
+            .and_then(|b| b.as_bytes())
+            .unwrap_or_default();
+        assert_eq!(std::str::from_utf8(body).unwrap(), "q=peace+treaty+1648");
+    }
+
+    #[test]
+    fn the_queries_a_reply_lists_are_trimmed_and_capped_at_five() {
+        let reply = r#"{"queries": [" zero-width room ", "", "  ", "second", "third", "fourth", "fifth", "sixth"]}"#;
+        assert_eq!(
+            decision(reply, "the question"),
+            Decision::Search(vec![
+                "zero-width room".into(),
+                "second".into(),
+                "third".into(),
+                "fourth".into(),
+                "fifth".into(),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_reply_that_lists_no_queries_is_a_decision_to_skip_the_search() {
+        assert_eq!(
+            decision(r#"{"queries": []}"#, "the question"),
+            Decision::Skip
+        );
+        assert_eq!(
+            decision(r#"{"queries": ["  "]}"#, "the question"),
+            Decision::Skip
+        );
+    }
+
+    #[test]
+    fn an_unreadable_reply_searches_for_the_question_itself() {
+        for reply in ["", "not json", r#"{"nope": []}"#] {
+            assert_eq!(
+                decision(reply, "the question"),
+                Decision::Search(vec!["the question".into()]),
+                "{reply}"
             );
         }
     }
