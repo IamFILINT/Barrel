@@ -7,16 +7,18 @@
 		ApiError,
 		type Citation,
 		type Notebook,
-		type Research
-	} from '#lib/api.ts';
+		type Research,
+		type SearchScope,
+		type ResearchDepth,
+		type NotebookSummary
+		} from '#lib/api.ts';
 	import Composer from '#lib/components/Composer.svelte';
 	import AddSources from '#lib/components/AddSources.svelte';
 	import TurnView from '#lib/components/Turn.svelte';
 	import { Conversation } from '#lib/conversation.svelte.ts';
 	import { Notices } from '#lib/notices.svelte.ts';
 	import { t } from '#lib/i18n.svelte.ts';
-	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
-	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import { ago } from '#lib/format.ts';
 
 	const CHAT_SLUG = 'chat';
 	const CHAT_KEY = 'barrel.chat';
@@ -30,6 +32,14 @@
 	let chatNotebook = $state<Notebook | null>(null);
 	let activeCitations = $state<Citation[] | null>(null);
 	let chatExcluded = $state<string[]>([]);
+	let searchScope = $state<SearchScope>('hybrid');
+	let researchDepth = $state<ResearchDepth>('quick');
+
+	// Recent work for home page
+	let recentNotebooks = $state<NotebookSummary[]>([]);
+	let recentChats = $state<
+			Array<{ id: string; title: string; turns: number; updated: number; notebook_slug: string }>
+		>([]);
 
 	const toggleChatExclusion = (sourceId: string) => {
 		if (chatExcluded.includes(sourceId)) {
@@ -89,6 +99,28 @@
 		}
 	}
 
+	async function loadRecentWork() {
+		try {
+			// Recent conversations live in the general-chat notebook.
+			const chatNb = await findNotebook(CHAT_SLUG);
+			if (chatNb) {
+				const chats = await api.chats(chatNb.slug);
+				recentChats = chats.slice(0, 4).map((c) => ({
+					id: c.id,
+					title: c.title || t('chat.new'),
+					turns: c.turns,
+					updated: c.updated,
+					notebook_slug: chatNb.slug
+				}));
+			}
+			// Recent notebooks as cards, without the chat notebook itself.
+			const notebooks = await api.notebooks();
+			recentNotebooks = notebooks.filter((n) => n.slug !== chatNb?.slug).slice(0, 6);
+		} catch (e) {
+			console.warn('Failed to load recent work:', e);
+		}
+	}
+
 	async function ensureChat() {
 		try {
 			let notebook: Notebook | null = null;
@@ -108,11 +140,11 @@
 			}
 			chatNotebook = notebook;
 			const chats = await api.chats(chatSlug);
+			talk.chats = chats;
 			const urlChat = page.url.searchParams.get('c');
 			if (urlChat && chats.some((c) => c.id === urlChat)) {
 				await talk.open(urlChat);
 			} else {
-				talk.chats = chats;
 				await talk.startNew();
 			}
 		} catch (e) {
@@ -178,7 +210,10 @@
 		composer?.fill(text);
 	}
 
-	onMount(ensureChat);
+	onMount(async () => {
+		await loadRecentWork();
+		await ensureChat();
+	});
 </script>
 
 <svelte:head>
@@ -186,30 +221,42 @@
 </svelte:head>
 
 <div class="page">
-	<header class="masthead">
-		<a class="logo" href="/">
-			<span class="logo-mark" aria-hidden="true"></span>
-			<span class="logo-text">{t('app.name')}</span>
-		</a>
-		<span class="masthead-tools">
-			<button class="tool" onclick={() => historyDialog.showModal()}>{t('chat.history')}</button>
-			<a class="tool" href="/library">{t('library')}</a>
-			<LanguageSwitch />
-			<ThemeSwitch />
-		</span>
-	</header>
-
 	<main class:landing={greeting}>
 		{#if greeting}
 			<div class="hero">
 				<h1 class="greeting">{t('chat.greeting')}</h1>
 				<p class="subtitle">{t('chat.subtitle')}</p>
-				<div class="suggestions">
-					<button onclick={() => suggest(t('suggest.summarize'))}>{t('suggest.summarize')}</button>
-					<button onclick={() => suggest(t('suggest.compare'))}>{t('suggest.compare')}</button>
-					<button onclick={() => suggest(t('suggest.explain'))}>{t('suggest.explain')}</button>
-					<button onclick={() => suggest(t('suggest.find'))}>{t('suggest.find')}</button>
+				<div class="prompt-chips" role="list" aria-label={t('home.example_prompts')}>
+					{#each [
+						{ text: t('suggest.summarize'), action: () => suggest(t('suggest.summarize')) },
+						{ text: t('suggest.compare'), action: () => suggest(t('suggest.compare')) },
+						{ text: t('suggest.explain'), action: () => suggest(t('suggest.explain')) },
+						{ text: t('suggest.find'), action: () => suggest(t('suggest.find')) }
+					] as prompt (prompt.text)}
+						<button class="prompt-chip" onclick={prompt.action} role="listitem">{prompt.text}</button>
+					{/each}
 				</div>
+				{#if recentNotebooks.length || recentChats.length}
+					<div class="recent-work" aria-label={t('home.recent_work')}>
+						<h2 class="recent-work-title">{t('home.recent_work')}</h2>
+						<div class="recent-work-grid">
+							{#each recentNotebooks.slice(0, 3) as nb (nb.slug)}
+								<a href={`/n/${encodeURIComponent(nb.slug)}`} class="recent-item notebook">
+									<svg class="recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+									<span class="recent-title">{nb.title}</span>
+									<span class="recent-meta">{t('library.source_count', { count: nb.sources.length })} · {ago(nb.updated)}</span>
+								</a>
+							{/each}
+							{#each recentChats.slice(0, 3) as chat (chat.id)}
+								<button class="recent-item chat" onclick={() => talk.open(chat.id)}>
+									<svg class="recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									<span class="recent-title">{chat.title}</span>
+									<span class="recent-meta">{t('chat.turn_count', { count: chat.turns || 0 })} · {ago(chat.updated)}</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 			</div>
 		{:else}
 			<div class="turns">
@@ -251,40 +298,43 @@
 			{#if error}
 				<p class="problem" role="alert">{error}</p>
 			{/if}
-			{#if allSources.length}
+			<div class="dock-tools">
+				<button class="tool" onclick={() => historyDialog?.showModal()}>{t('chat.history')}</button>
+			</div>
+			{#if allSources.length && !greeting}
 				<div class="source-strip" aria-label={t('chat.sources')}>
 					{#each allSources as source (source.id)}
 						<div class="chip-wrap">
 							<a
-								class="chip"
-								class:off={source.excluded || chatExcluded.includes(source.id)}
-								href={`/n/${chatSlug}`}
-								title={source.title}
+							class="chip"
+							class:off={source.excluded || chatExcluded.includes(source.id)}
+							href={`/n/${chatSlug}`}
+							title={source.title}
 							>
 								<span class="sigil">{source.letter}</span>
 								<span class="chip-title">{source.title}</span>
 							</a>
 							<button
-								class="chip toggle"
-								class:excluded={chatExcluded.includes(source.id)}
-								onclick={() => toggleChatExclusion(source.id)}
-								aria-label={chatExcluded.includes(source.id)
-									? t('chat.include_source', { title: source.title })
-									: t('chat.exclude_source', { title: source.title })}
-								aria-pressed={chatExcluded.includes(source.id)}
+							class="chip toggle"
+							class:excluded={chatExcluded.includes(source.id)}
+							onclick={() => toggleChatExclusion(source.id)}
+							aria-label={chatExcluded.includes(source.id)
+								? t('chat.include_source', { title: source.title })
+								: t('chat.exclude_source', { title: source.title })}
+							aria-pressed={chatExcluded.includes(source.id)}
 							>
 								<svg viewBox="0 0 16 16" aria-hidden="true">
-									{#if chatExcluded.includes(source.id)}
-										<path d="M4 8h8M8 4v8" />
-									{:else}
-										<path d="M4 4l8 8M12 4l-8 8" />
-									{/if}
+								{#if chatExcluded.includes(source.id)}
+									<path d="M4 8h8M8 4v8" />
+								{:else}
+									<path d="M4 4l8 8M12 4l-8 8" />
+								{/if}
 								</svg>
 							</button>
 							<button
-								class="chip remove"
-								onclick={() => handleRemoveSource(source.id)}
-								aria-label={t('chat.remove_source', { title: source.title })}
+							class="chip remove"
+							onclick={() => handleRemoveSource(source.id)}
+							aria-label={t('chat.remove_source', { title: source.title })}
 							>
 								<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
 							</button>
@@ -299,7 +349,11 @@
 				bind:this={composer}
 				sourceCount={sourceCount}
 				busy={talk.busy}
-				onask={(q, d) => talk.ask(q, d)}
+				scope={searchScope}
+				onscope={(s) => (searchScope = s)}
+				depth={researchDepth}
+				ondepth={(d) => (researchDepth = d)}
+				onask={(q, s, d) => talk.ask(q, s, d)}
 				onstop={() => talk.stop()}
 				onsource={() => addSources?.show()}
 			/>
@@ -373,88 +427,37 @@
 
 <style>
 	.page {
-		width: min(100% - 2rem, 48rem);
-		margin: 0 auto;
-		padding: 0 0 2rem;
+		width: 100%;
+		max-width: none;
+		margin: 0;
+		padding: 0;
 		display: flex;
 		flex-direction: column;
-		min-height: 100dvh;
-	}
-
-	.masthead {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-		padding: 1rem 0 0.7rem;
-		border-bottom: 1px solid var(--line);
-		flex-shrink: 0;
-	}
-
-	.logo {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 0.55rem;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.logo-mark {
-		width: 1rem;
-		height: 1rem;
-		border: 2px solid var(--rubric);
-		border-bottom-width: 5px;
-		border-radius: 1px;
-		transform: translateY(0.1em);
-	}
-
-	.logo-text {
-		font-size: var(--t-m);
-		font-weight: 600;
-		letter-spacing: 0.01em;
-	}
-
-	.masthead-tools {
-		display: flex;
-		gap: 1rem;
-		align-items: baseline;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-	}
-
-	.tool {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--ink-2);
-		font: inherit;
-		font-size: var(--t-xs);
-		font-style: italic;
-		text-decoration: none;
-		cursor: pointer;
-	}
-
-	.tool:hover {
-		color: var(--ink);
+		min-height: 100%;
 	}
 
 	main {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
+		min-height: 0;
 	}
 
 	main.landing {
 		justify-content: center;
+		align-items: center;
+		padding: 2rem 1rem;
 	}
 
 	.hero {
-		margin: 2rem 0 2.5rem;
+		margin: 0;
 		text-align: center;
+		max-width: 48rem;
+		width: 100%;
 	}
 
 	.greeting {
-		margin: 0;
+		margin: 0 0 0.75rem;
 		font-size: var(--t-display);
 		font-weight: 500;
 		font-variation-settings: 'opsz' 72;
@@ -470,27 +473,39 @@
 		font-style: italic;
 	}
 
-	.suggestions {
+	.prompt-chips {
 		display: flex;
-		flex-wrap: wrap;
 		gap: 0.5rem;
+		margin-top: 2rem;
+		overflow-x: auto;
+		padding: 0.25rem 0.25rem 0.5rem;
+		scrollbar-width: thin;
 		justify-content: center;
-		margin-top: 1.6rem;
 	}
 
-	.suggestions button {
-		padding: 0.5rem 0.85rem;
+	.prompt-chip {
+		flex-shrink: 0;
+		padding: 0.6rem 1rem;
 		border: 1px solid var(--line);
 		border-radius: 999px;
 		background: var(--raised);
 		color: var(--ink-2);
-		font-size: var(--t-xs);
+		font-size: var(--t-s);
+		font-weight: 500;
 		cursor: pointer;
+		transition: all 0.15s;
+		white-space: nowrap;
 	}
 
-	.suggestions button:hover {
+	.prompt-chip:hover {
 		border-color: var(--rubric);
 		color: var(--rubric);
+		background: var(--sunken);
+	}
+
+	.prompt-chip:focus-visible {
+		outline: 2px solid var(--rubric);
+		outline-offset: 2px;
 	}
 
 	.turns {
@@ -498,20 +513,31 @@
 		flex-direction: column;
 		gap: 3rem;
 		padding: 2rem 0 1rem;
+		flex: 1;
+		overflow-y: auto;
+		max-width: 48rem;
+		margin: 0 auto;
+		width: 100%;
 	}
 
 	.composer-dock {
-		position: sticky;
-		bottom: 0;
 		margin-top: auto;
 		padding: 0.75rem 0 1.25rem;
 		background: var(--page);
+		border-top: 1px solid var(--line);
+		max-width: 48rem;
+		margin-left: auto;
+		margin-right: auto;
+		width: 100%;
+		box-sizing: border-box;
 	}
 
 	main.landing .composer-dock {
 		position: static;
-		margin-top: 0;
+		margin-top: 2rem;
 		padding: 0;
+		border-top: none;
+		background: transparent;
 	}
 
 	.source-strip {
@@ -620,6 +646,10 @@
 		border-top: 1px solid var(--line);
 		background: var(--raised);
 		box-shadow: 0 -12px 40px var(--scrim);
+		max-width: 48rem;
+		margin: 0 auto;
+		width: 100%;
+		box-sizing: border-box;
 	}
 
 	.citations header,
@@ -736,12 +766,121 @@
 		font-style: italic;
 	}
 
+	.dock-tools {
+		display: flex;
+		justify-content: flex-end;
+		margin-bottom: 0.35rem;
+	}
+
+	.dock-tools .tool {
+		padding: 0.3rem 0.7rem;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--ink-2);
+		font-size: var(--t-xs);
+		font-style: italic;
+		cursor: pointer;
+	}
+
+	.dock-tools .tool:hover {
+		background: var(--sunken);
+		color: var(--rubric);
+	}
+
+	.recent-work {
+		margin-top: 3rem;
+		width: 100%;
+	}
+
+	.recent-work-title {
+		margin: 0 0 1rem;
+		font-size: var(--t-s);
+		font-weight: 600;
+		color: var(--ink-2);
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.recent-work-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: 0.75rem;
+	}
+
+	.recent-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 1rem;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--raised);
+		text-decoration: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+		transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+	}
+
+	.recent-item:hover {
+		border-color: var(--rubric);
+		box-shadow: 0 4px 12px var(--scrim);
+		transform: translateY(-2px);
+	}
+
+	.recent-item:focus-visible {
+		outline: 2px solid var(--rubric);
+		outline-offset: 2px;
+	}
+
+	.recent-icon {
+		width: 20px;
+		height: 20px;
+		color: var(--rubric);
+		flex-shrink: 0;
+	}
+
+	.recent-title {
+		font-size: var(--t-m);
+		font-weight: 500;
+		color: var(--ink);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.recent-meta {
+		font-size: var(--t-xs);
+		color: var(--ink-2);
+	}
+
 	@media (max-width: 719px) {
 		.greeting {
 			font-size: var(--t-xxl);
 		}
 		.hero {
 			margin-top: 1rem;
+		}
+		.prompt-chips {
+			justify-content: flex-start;
+			padding-bottom: 0.75rem;
+		}
+		.prompt-chip {
+			font-size: var(--t-xs);
+			padding: 0.5rem 0.85rem;
+		}
+		.recent-work-grid {
+			grid-template-columns: 1fr;
+		}
+		.turns {
+			padding: 1rem 0 0.5rem;
+		}
+		.composer-dock {
+			padding: 0.5rem 0 1rem;
+		}
+		.citations {
+			padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
 		}
 	}
 </style>

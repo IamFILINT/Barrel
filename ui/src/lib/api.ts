@@ -528,20 +528,24 @@ async function stream(path: string, body: unknown, on: (event: string, payload: 
 	}
 }
 
+export type SearchScope = 'web' | 'notebook' | 'hybrid';
+export type ResearchDepth = 'quick' | 'deep' | 'comprehensive';
+
 /** Asks a question and streams the answer. Aborting `signal` closes the
  * stream, which stops the answer on the server. */
 export function ask(
 	slug: string,
 	chat: string | null,
 	question: string,
-	deep: boolean,
+	scope: SearchScope,
+	depth: ResearchDepth,
 	on: AskHandlers,
 	signal?: AbortSignal,
 	excludedSources: string[] = []
 ): Promise<void> {
 	return stream(
 		`${nb(slug)}/ask`,
-		{ question, deep, chat, excluded_sources: excludedSources },
+		{ question, scope, depth, chat, excluded_sources: excludedSources },
 		(event, payload) => {
 			if (event === 'passages') on.passages(payload);
 			else if (event === 'thinking') on.thinking(payload);

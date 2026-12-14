@@ -9,10 +9,12 @@ import {
 	ask,
 	describe,
 	markdownOf,
-type ChatSummary,
-		type Reading,
-		type Turn,
-		type WebWarning
+	type ChatSummary,
+	type Reading,
+	type Turn,
+	type WebWarning,
+	type SearchScope,
+	type ResearchDepth
 	} from '#lib/api.ts';
 import type { Notices } from '#lib/notices.svelte.ts';
 
@@ -34,7 +36,8 @@ export type LiveRequest = {
 	id: string;
 	turn: Turn;
 	question: string;
-	deep: boolean;
+	scope: SearchScope;
+	depth: ResearchDepth;
 	error: string | null;
 	stopped: boolean;
 	reading: Reading | null;
@@ -104,7 +107,7 @@ export class Conversation {
 		this.#excluded = options.excluded;
 	}
 
-	ask = async (question: string, deep: boolean) => {
+	ask = async (question: string, scope: SearchScope = 'hybrid', depth: ResearchDepth = 'quick') => {
 		// A conversation id is fixed before the first request, so questions
 		// submitted while it is still answering land in the same conversation.
 		if (!this.chat) this.chat = newChatId();
@@ -122,10 +125,11 @@ export class Conversation {
 				pieces: [],
 				citations: [],
 				timings: { request_ms: 0, first_token_ms: null, total_ms: 0 },
-				deep
+				deep: depth === 'deep' || depth === 'comprehensive'
 			},
 			question,
-			deep,
+			scope,
+			depth,
 			error: null,
 			stopped: false,
 			reading: null,
@@ -152,7 +156,8 @@ export class Conversation {
 				this.#slug(),
 				chat,
 				question,
-				deep,
+				scope,
+				depth,
 				{
 					passages: (r) => {
 						live.reading = r;
@@ -224,7 +229,7 @@ web_search: ({ queries }) => {
 	retry = (request: LiveRequest) => {
 		this.#box()?.forget(request.question);
 		this.live = this.live.filter((r) => r.id !== request.id);
-		this.ask(request.question, request.deep);
+		this.ask(request.question, request.scope ?? 'hybrid', request.depth ?? 'quick');
 	};
 
 	/** Stops one request, or every request still writing when none is named. */

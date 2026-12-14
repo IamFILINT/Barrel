@@ -30,14 +30,28 @@ const HISTORY_TURNS: usize = 3;
 #[derive(Deserialize)]
 pub(crate) struct Question {
     question: String,
-    /// Let the model pick sections from the outline first.
+    /// Search scope: web, notebook, or hybrid.
+    #[serde(default = "default_scope")]
+    scope: String,
+    /// Research depth: quick, deep, or comprehensive.
+    #[serde(default = "default_depth")]
+    depth: String,
+    /// Let the model pick sections from the outline first (legacy, derived from depth).
     #[serde(default)]
-    deep: bool,
+    _deep: bool,
     /// Conversation to continue. Without one, the question starts a new one.
     chat: Option<String>,
     /// Source IDs to exclude from this chat.
     #[serde(default)]
     excluded_sources: Vec<String>,
+}
+
+fn default_scope() -> String {
+    "hybrid".to_string()
+}
+
+fn default_depth() -> String {
+    "quick".to_string()
 }
 
 /// Streams the answer as server-sent events: `passages` (the conversation id,
@@ -344,12 +358,17 @@ async fn run_ask(
     tx: tokio::sync::mpsc::UnboundedSender<SseEvent>,
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
+    let scope = body.scope.clone();
+    let depth = body.depth.clone();
+    let is_deep = depth == "deep" || depth == "comprehensive";
+    let is_web_scope = scope == "web" || scope == "hybrid";
+    let is_notebook_scope = scope == "notebook" || scope == "hybrid";
 
     let (history, chat, mut search, coverage, mut foreign, deep, style, mut plain, chat_excluded) = {
         let (state, slug, deep, chat, question) = (
             state.clone(),
             slug.clone(),
-            body.deep,
+            is_deep,
             body.chat,
             question.clone(),
         );
@@ -383,9 +402,15 @@ async fn run_ask(
             // cover it, not when the answer merely sounds unsure.
             let coverage = retrieve::coverage(&index, &nb, &search, &chat_excluded)?;
             let foreign = retrieve::foreign_question(&index, &nb, &search, &chat_excluded)?;
-            // With no sources this is an ordinary conversation: no search,
-            // translation, deep search, or citations.
-            if nb.sources.is_empty() {
+
+            // Scope: notebook - only use notebook sources, no web search
+            // Scope: web - only use web search, no notebook sources
+            // Scope: hybrid - use both (current behavior)
+            let use_notebook = is_notebook_scope && !nb.sources.is_empty();
+            let use_web = is_web_scope;
+
+            // With no sources and notebook scope, this is an ordinary conversation
+            if !use_notebook {
                 return Ok((
                     history,
                     chat,
@@ -398,7 +423,9 @@ async fn run_ask(
                     chat_excluded,
                 ));
             }
-            if !deep {
+
+            // For quick depth, do simple retrieval without outline
+            if !is_deep {
                 return Ok((
                     history,
                     chat,
@@ -411,6 +438,8 @@ async fn run_ask(
                     chat_excluded,
                 ));
             }
+
+            // Deep or comprehensive: do outline-based retrieval
             let ids: Vec<&str> = nb
                 .sources
                 .iter()
@@ -443,7 +472,7 @@ async fn run_ask(
     // the answer can cite them. Runs automatically when enabled in settings.
     // `search` carries the previous question into a short follow-up, so an old
     // chat searches for what the follow-up is actually about.
-    let auto_web_search = state.settings().search.auto_web_search;
+    let auto_web_search = state.settings().search.auto_web_search && is_web_scope;
     if auto_web_search {
         match add_web_sources(
             &state,
@@ -596,7 +625,7 @@ async fn run_ask(
     )
     .await?;
     answer.thinking = thinking_buf;
-    answer.deep = body.deep && !plain;
+    answer.deep = (depth == "deep" || depth == "comprehensive") && !plain;
     answer.excluded_sources = chat_excluded;
 
     // The answer is finished; hand it over before asking the model for
@@ -821,7 +850,9 @@ mod tests {
             "history".to_string(),
             Question {
                 question: "When was the peace signed?".to_string(),
-                deep: false,
+                scope: "hybrid".to_string(),
+                depth: "quick".to_string(),
+                _deep: false,
                 chat: None,
                 excluded_sources: Vec::new(),
             },

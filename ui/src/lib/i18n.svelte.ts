@@ -109,6 +109,10 @@ export const dict: Dict = {
 	'language.en': { en: 'English', fa: 'انگلیسی' },
 	'language.fa': { en: 'Persian', fa: 'فارسی' },
 
+	// Home / search landing
+	'home.example_prompts': { en: 'Try asking', fa: 'این‌ها را بپرسید' },
+	'home.recent_work': { en: 'Recent', fa: 'آخرین کارها' },
+
 	// Chat landing
 	'chat.greeting': { en: 'Hi, what can I do for you?', fa: 'سلام، چطور می‌توانم کمکتان کنم؟' },
 	'chat.subtitle': {
@@ -162,6 +166,29 @@ export const dict: Dict = {
 	'add_sources': { en: 'Add sources', fa: 'افزودن منابع' },
 	'sources_count': { en: '{count} sources', fa: '{count} منبع' },
 	'no_sources': { en: 'No sources', fa: 'بدون منبع' },
+
+	// Composer scope selector
+	'composer.scope_label': { en: 'Search scope', fa: 'محدوده جستجو' },
+	'composer.scope_web': { en: 'Web', fa: 'وب' },
+	'composer.scope_web_hint': { en: 'Search the web for this question. Your notebook sources are not included.', fa: 'برای این پرسش در وب جستجو می‌کند. منابع دفترچه‌چه شما شامل نمی‌شود.' },
+	'composer.scope_notebook': { en: 'Notebook', fa: 'دفترچه' },
+	'composer.scope_notebook_hint': { en: 'Search only your notebook sources. No web search is performed.', fa: 'فقط در منابع دفترچه‌چه شما جستجو می‌کند. جستجوی وب انجام نمی‌شود.' },
+	'composer.scope_hybrid': { en: 'Hybrid', fa: 'ترکیبی' },
+	'composer.scope_hybrid_hint': { en: 'Combine notebook sources with web search. Web search runs when your sources don’t fully cover the question.', fa: 'منابع دفترچه‌چه را با جستجوی وب ترکیب می‌کند. جستجوی وب زمانی اجرا می‌شود که منابع شما پرسش را کامل پوشش ندهد.' },
+
+	// Composer research depth selector
+	'composer.depth_label': { en: 'Research depth', fa: 'عمق تحقیق' },
+	'composer.depth_quick': { en: 'Quick', fa: 'سریع' },
+	'composer.depth_quick_hint': { en: 'Quick answer using a single retrieval pass.', fa: 'پاسخ سریع با یک بار بازیابی.' },
+	'composer.depth_deep': { en: 'Deep', fa: 'عمیق' },
+	'composer.depth_deep_hint': { en: 'Deep search reads each source’s outline first, then whole sections that fit. Slower, finds more.', fa: 'جستجوی عمیق نخست فهرست همه منابع را می‌خواند و سپس بخش‌های مرتبط را. کندتر، دقیق‌تر.' },
+	'composer.depth_comprehensive': { en: 'Comprehensive', fa: 'جامع' },
+	'composer.depth_comprehensive_hint': { en: 'Comprehensive research combines deep notebook search with web research and multi-step reasoning.', fa: 'تحقیق جامع، جستجوی عمیق در دفترچه را با جستجوی وب و استدلال چندمرحله‌ای ترکیب می‌کند.' },
+
+	// Navigation
+	'nav.new_search': { en: 'New Search', fa: 'جستجوی جدید' },
+	'nav.library': { en: 'Library', fa: 'کتابخانه' },
+	'nav.settings': { en: 'Settings', fa: 'تنظیمات' },
 
 	// Library
 	'library.title': { en: 'Notebooks', fa: 'دفترها' },
