@@ -406,6 +406,7 @@
 					warnings={talk.warnings.get(turn.ts)}
 					onopen={sheet.openCitations}
 					onsave={() => talk.saveAnswer(turn)}
+					onsaveweb={(url) => talk.saveWebSource(url)}
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
 			{/each}
@@ -436,6 +437,7 @@
 					thinking={request.thinking}
 					queries={request.queries}
 					sites={request.sites}
+					webSources={request.webSources}
 					warnings={request.warnings}
 					since={request.since}
 					onopen={sheet.openCitations}

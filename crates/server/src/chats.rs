@@ -1,5 +1,6 @@
 //! Questions and answers: asking with streamed, cited answers, and the saved conversations.
 
+use std::collections::HashSet;
 use std::convert::Infallible;
 use std::sync::PoisonError;
 use std::time::Instant;
@@ -13,8 +14,8 @@ use bowerbird_core::ask::{self, Answer, Citation, Exchange, Timings};
 use bowerbird_core::cite::{self, Piece};
 use bowerbird_core::export;
 use bowerbird_core::index::Index;
-use bowerbird_core::notebook::Notebook;
-use bowerbird_core::retrieve::{self, Context};
+use bowerbird_core::notebook::{Notebook, letter_index};
+use bowerbird_core::retrieve::{self, Context, Passage, WebSource};
 use bowerbird_core::search;
 use bowerbird_core::settings::Settings;
 use bowerbird_core::web;
@@ -137,23 +138,36 @@ pub(crate) fn read_chat(nb: &Notebook, id: &str) -> ApiResult<Vec<Answer>> {
     }
 }
 
-/// Returns the titles of the documents the user uploaded, for the model to
-/// decide whether they already cover a question. Sources with an address came
-/// from the web, whether the reader added the link or Barrel found it. They
-/// stay out of this list: an old chat keeps them, but they are not the user's
-/// own documents and may be out of date, so they must not stop a fresh search.
-async fn owned_titles(state: &AppState, slug: &str) -> Vec<String> {
+/// What a web search needs from the notebook before it runs: the titles of
+/// the reader's own uploads, so a question they already answer needs no
+/// search; the addresses already among the sources, so a found page isn't
+/// fetched again under a second letter; and the next free letter, which the
+/// found pages are cited by.
+async fn notebook_web_context(state: &AppState, slug: &str) -> (Vec<String>, HashSet<String>, usize) {
     let (state, slug) = (state.clone(), slug.to_string());
-    blocking(move || -> ApiResult<Vec<String>> {
+    blocking(move || -> ApiResult<(Vec<String>, HashSet<String>, usize)> {
         let lock = state.lock_for(&slug);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-        Ok(nb
+        let owned = nb
             .sources
             .iter()
             .filter(|s| !s.excluded && s.url.is_none())
             .map(|s| s.title.clone())
-            .collect())
+            .collect();
+        let urls = nb
+            .sources
+            .iter()
+            .filter_map(|s| s.url.clone())
+            .collect();
+        let first_letter = nb
+            .sources
+            .iter()
+            .filter_map(|s| letter_index(&s.letter))
+            .map(|n| n + 1)
+            .max()
+            .unwrap_or(0);
+        Ok((owned, urls, first_letter))
     })
     .await
     .unwrap_or_default()
@@ -162,36 +176,46 @@ async fn owned_titles(state: &AppState, slug: &str) -> Vec<String> {
 /// How many web pages one question pulls in when it asks for a web search.
 const WEB_SOURCES_MAX: usize = 4;
 
-/// Searches the web for a question the model judges needs it, adds the pages
-/// found as sources, and indexes them so the answer can cite them. Returns
-/// how many were added; no search needed, or a search or fetch that fails,
-/// leaves the answer to carry on without it. What failed, and why, is reported
-/// as it happens: a partial result — some queries or fetches failing — is kept
-/// rather than thrown away whole.
-async fn add_web_sources(
+/// Searches the web for a question and turns the pages found into passages
+/// for the answer. Nothing is saved: a page joins the notebook only when
+/// the reader saves it, so a search can't grow the notebook on its own.
+/// What failed, and why, is reported as it happens; a partial result keeps
+/// what succeeded.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input the caller already holds"
+)]
+async fn fetch_web_evidence(
     state: &AppState,
     slug: &str,
     question: &str,
     coverage: retrieve::Coverage,
+    force: bool,
     client: &genai::Client,
     model: &str,
     tx: &tokio::sync::mpsc::UnboundedSender<SseEvent>,
-) -> ApiResult<usize> {
+) -> ApiResult<(Vec<Passage>, Vec<WebSource>)> {
     let settings = state.settings().clone();
     let reach = state.reach;
-    let owned = owned_titles(state, slug).await;
-    // The model answers that the question needs no fresh information, so
-    // there is nothing to search for.
-    let queries = search::queries_if_needed(
-        client,
-        model,
-        question,
-        &owned,
-        coverage == retrieve::Coverage::Strong,
-    )
-    .await?;
+    let (owned, known_urls, first_letter) = notebook_web_context(state, slug).await;
+    // Asking for the web searches whatever the model thought of the
+    // question. In hybrid scope the model judges whether the notebook
+    // already covers it, and an answer that it needs no fresh information
+    // means there is nothing to search for.
+    let queries = if force {
+        search::queries(client, model, question).await?
+    } else {
+        search::queries_if_needed(
+            client,
+            model,
+            question,
+            &owned,
+            coverage == retrieve::Coverage::Strong,
+        )
+        .await?
+    };
     if queries.is_empty() {
-        return Ok(0);
+        return Ok((Vec::new(), Vec::new()));
     }
     send_event(
         tx,
@@ -205,6 +229,9 @@ async fn add_web_sources(
     let (searched, failed): (Vec<_>, Vec<_>) = outcomes.into_iter().partition(Result::is_ok);
     let failed: Vec<bowerbird_core::Error> = failed.into_iter().filter_map(Result::err).collect();
     let mut hits = search::merge(searched.into_iter().filter_map(Result::ok).collect());
+    // A page already among the sources is cited from the notebook, not
+    // fetched again beside it.
+    hits.retain(|hit| !known_urls.contains(&hit.url));
     hits.truncate(WEB_SOURCES_MAX);
     if hits.is_empty() {
         send_event(
@@ -218,7 +245,7 @@ async fn add_web_sources(
                 "queries": &queries,
             }),
         );
-        return Ok(0);
+        return Ok((Vec::new(), Vec::new()));
     }
     if !failed.is_empty() {
         send_event(
@@ -245,28 +272,35 @@ async fn add_web_sources(
     let (fetched, failed): (Vec<_>, Vec<_>) = fetches.into_iter().partition(Result::is_ok);
     let failed: Vec<(String, String)> = failed.into_iter().filter_map(Result::err).collect();
     let pages: Vec<(String, web::Page)> = fetched.into_iter().filter_map(Result::ok).collect();
-    if pages.is_empty() {
+    // Reading a page's text is the slow part, so it runs off the async
+    // runtime; a page with nothing readable in it is reported like a fetch
+    // that failed, beside the pages that did work.
+    let (passages, sources, unreadable) =
+        blocking(move || Ok(retrieve::web_evidence(pages, first_letter)))
+            .await?;
+    let lagging: Vec<(String, String)> = failed.into_iter().chain(unreadable).collect();
+    if passages.is_empty() {
         send_event(
             tx,
             "web_error",
             &serde_json::json!({
                 "stage": "fetch",
                 "status": "failed",
-                "message": fetch_problem(&failed),
-                "urls": failed.iter().map(|(url, _)| url).collect::<Vec<_>>(),
+                "message": fetch_problem(&lagging),
+                "urls": lagging.iter().map(|(url, _)| url).collect::<Vec<_>>(),
             }),
         );
-        return Ok(0);
+        return Ok((Vec::new(), Vec::new()));
     }
-    if !failed.is_empty() {
+    if !lagging.is_empty() {
         send_event(
             tx,
             "web_error",
             &serde_json::json!({
                 "stage": "fetch",
                 "status": "partial",
-                "message": fetch_problem(&failed),
-                "urls": failed.iter().map(|(url, _)| url).collect::<Vec<_>>(),
+                "message": fetch_problem(&lagging),
+                "urls": lagging.iter().map(|(url, _)| url).collect::<Vec<_>>(),
             }),
         );
     }
@@ -274,28 +308,11 @@ async fn add_web_sources(
         tx,
         "web_sources",
         &serde_json::json!({
-            "sites": pages.iter().map(|(url, _)| url.clone()).collect::<Vec<_>>(),
+            "sites": sources.iter().map(|source| source.url.clone()).collect::<Vec<_>>(),
+            "sources": &sources,
         }),
     );
-    let (state, slug) = (state.clone(), slug.to_string());
-    blocking(move || {
-        let lock = state.lock_for(&slug);
-        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let dir = notebook_dir(&state.library, &slug)?;
-        let mut nb = Notebook::open(&dir)?;
-        let mut added = 0;
-        for (url, page) in &pages {
-            if nb.source_with_url(url).is_none() {
-                nb.add_web_page(url, page)?;
-                added += 1;
-            }
-        }
-        if added > 0 {
-            Index::open_synced(&nb)?;
-        }
-        Ok(added)
-    })
-    .await
+    Ok((passages, sources))
 }
 
 /// The backend the settings pick, named as the UI names it.
@@ -364,7 +381,7 @@ async fn run_ask(
     let is_web_scope = scope == "web" || scope == "hybrid";
     let is_notebook_scope = scope == "notebook" || scope == "hybrid";
 
-    let (history, chat, mut search, coverage, mut foreign, deep, style, mut plain, chat_excluded) = {
+    let (history, chat, search, coverage, foreign, deep, style, mut plain, chat_excluded) = {
         let (state, slug, deep, chat, question) = (
             state.clone(),
             slug.clone(),
@@ -407,7 +424,6 @@ async fn run_ask(
             // Scope: web - only use web search, no notebook sources
             // Scope: hybrid - use both (current behavior)
             let use_notebook = is_notebook_scope && !nb.sources.is_empty();
-            let use_web = is_web_scope;
 
             // With no sources and notebook scope, this is an ordinary conversation
             if !use_notebook {
@@ -468,44 +484,30 @@ async fn run_ask(
     let client = ask::client_for_session(state.settings.clone(), thinking, &session)?;
     let (helper_client, helper_model) =
         ask::helper_for_session(&state.settings, &client, &model, &session)?;
-    // A web search pulls the pages it finds into the notebook as sources, so
-    // the answer can cite them. Runs automatically when enabled in settings.
+    // Pages a web search finds answer the question beside the notebook's
+    // own passages; they join the notebook only when the reader saves one.
+    let mut web_passages: Vec<Passage> = Vec::new();
+    let mut web_sources: Vec<WebSource> = Vec::new();
     // `search` carries the previous question into a short follow-up, so an old
     // chat searches for what the follow-up is actually about.
     let auto_web_search = state.settings().search.auto_web_search && is_web_scope;
     if auto_web_search {
-        match add_web_sources(
+        match fetch_web_evidence(
             &state,
             &slug,
             &search,
             coverage,
+            scope == "web",
             &helper_client,
             &helper_model,
             &tx,
         )
         .await
         {
-            Ok(added) if added > 0 => {
+            Ok((passages, sources)) if !passages.is_empty() => {
                 plain = false;
-                let (state, slug, question, previous) = (
-                    state.clone(),
-                    slug.clone(),
-                    question.clone(),
-                    history.last().map(|e| e.question.clone()),
-                );
-                let chat_excluded = chat_excluded.clone();
-                let (text, sample) = blocking(move || {
-                    let lock = state.lock_for(&slug);
-                    let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-                    let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-                    let (index, _) = Index::open_synced(&nb)?;
-                    let text = retrieve::search_text(&question, previous.as_deref());
-                    let sample = retrieve::foreign_question(&index, &nb, &text, &chat_excluded)?;
-                    Ok((text, sample))
-                })
-                .await?;
-                search = text;
-                foreign = sample;
+                web_passages = passages;
+                web_sources = sources;
             }
             // No search was needed, or found nothing: the answer carries on
             // from the notebook rather than failing with the search.
@@ -538,6 +540,9 @@ async fn run_ask(
         None => None,
     };
 
+    // In web scope the notebook contributes nothing, even when it has
+    // sources: the answer is written from the pages just fetched.
+    let include_notebook = is_notebook_scope;
     let (nb, ctx, prompt) = if plain {
         let (state, slug, question) = (state.clone(), slug.clone(), question.clone());
         blocking(move || -> ApiResult<(Notebook, Context, String)> {
@@ -547,31 +552,60 @@ async fn run_ask(
             let ctx = Context {
                 hits: Vec::new(),
                 passages: Vec::new(),
+                web: Vec::new(),
             };
             Ok((nb, ctx, question))
         })
         .await?
     } else {
-        let (question, state, slug, chat_excluded) = (
+        let (question, state, slug, chat_excluded, web_passages, web_sources) = (
             question.clone(),
             state.clone(),
             slug.clone(),
             chat_excluded.clone(),
+            web_passages,
+            web_sources,
         );
         blocking(move || -> ApiResult<(Notebook, Context, String)> {
             let lock = state.lock_for(&slug);
             let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
             let (index, _) = Index::open_synced(&nb)?;
-            let mut ctx = match &picks {
-                Some(picks) => {
-                    retrieve::gather_with_sections(&index, &nb, &search, picks, &chat_excluded)?
+            let mut ctx = if include_notebook {
+                let mut ctx = match &picks {
+                    Some(picks) => {
+                        retrieve::gather_with_sections(&index, &nb, &search, picks, &chat_excluded)?
+                    }
+                    None => retrieve::gather(&index, &nb, &search, &chat_excluded)?,
+                };
+                if ctx.passages.is_empty() {
+                    ctx = retrieve::gather_overview(&index, &nb, &chat_excluded)?;
                 }
-                None => retrieve::gather(&index, &nb, &search, &chat_excluded)?,
+                ctx
+            } else {
+                Context {
+                    hits: Vec::new(),
+                    passages: Vec::new(),
+                    web: Vec::new(),
+                }
             };
-            if ctx.passages.is_empty() {
-                ctx = retrieve::gather_overview(&index, &nb, &chat_excluded)?;
+            // Web passages take what room the notebook's left in the prompt,
+            // and only the pages that made it in are named in the outline
+            // and saved with the answer.
+            let mut used: usize = ctx.passages.iter().map(|p| p.text.len()).sum();
+            let mut kept: Vec<Passage> = Vec::new();
+            for passage in web_passages {
+                if used + passage.text.len() <= retrieve::CHAR_BUDGET {
+                    used += passage.text.len();
+                    kept.push(passage);
+                }
             }
+            let kept_ids: HashSet<&str> = kept.iter().map(|p| p.source_id.as_str()).collect();
+            ctx.web = web_sources
+                .into_iter()
+                .filter(|source| kept_ids.contains(source.id.as_str()))
+                .collect();
+            ctx.passages.extend(kept);
             let prompt = ask::prompt(&index, &nb, &ctx, &question)?;
             Ok((nb, ctx, prompt))
         })
@@ -584,12 +618,20 @@ async fn run_ask(
                 .into(),
         ));
     }
-    let mut letters: Vec<&str> = Vec::new();
+    let mut letters: Vec<String> = Vec::new();
     for passage in &ctx.passages {
-        if let Some(source) = nb.source(&passage.source_id)
-            && !letters.contains(&source.letter.as_str())
+        let letter = match nb.source(&passage.source_id) {
+            Some(source) => Some(source.letter.clone()),
+            None => ctx
+                .web
+                .iter()
+                .find(|source| source.id == passage.source_id)
+                .map(|source| source.letter.clone()),
+        };
+        if let Some(letter) = letter
+            && !letters.contains(&letter)
         {
-            letters.push(&source.letter);
+            letters.push(letter);
         }
     }
     send_event(
@@ -627,6 +669,7 @@ async fn run_ask(
     answer.thinking = thinking_buf;
     answer.deep = (depth == "deep" || depth == "comprehensive") && !plain;
     answer.excluded_sources = chat_excluded;
+    answer.web = ctx.web.clone();
 
     // The answer is finished; hand it over before asking the model for
     // follow-up questions. That is a second model call and used to hold the
@@ -685,6 +728,9 @@ pub(crate) struct TurnView {
     follow_ups: Vec<String>,
     /// Pictures in the passages the answer cites.
     figures: Vec<FigureView>,
+    /// Web pages the answer cited that aren't saved in the notebook yet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    web: Vec<WebSource>,
 }
 
 impl TurnView {
@@ -729,6 +775,7 @@ impl From<Answer> for TurnView {
             deep: a.deep,
             follow_ups: a.follow_ups,
             figures: Vec::new(),
+            web: a.web,
         }
     }
 }

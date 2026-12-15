@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Citation, Reading, Source, Turn, WebWarning } from '#lib/api.ts';
+	import type { Citation, Reading, Source, Turn, WebSource, WebWarning } from '#lib/api.ts';
 	import { seconds } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { siteName } from '#lib/webref.ts';
@@ -21,6 +21,7 @@
 		thinking = '',
 		queries = [],
 		sites = [],
+		webSources = [],
 		warnings = [],
 		since = 0,
 		onopen,
@@ -28,7 +29,8 @@
 		onstop,
 		onsave,
 		onopennote,
-		onsuggest
+		onsuggest,
+		onsaveweb
 	}: {
 		slug: string;
 		turn: Turn;
@@ -52,6 +54,8 @@
 		queries?: string[];
 		/** Pages the web search read. */
 		sites?: string[];
+		/** The pages read, with titles and letters, while the answer streams. */
+		webSources?: WebSource[];
 		/** What the web search couldn't get, so the answer says what it
 		 * carries on without rather than looking web-grounded. */
 		warnings?: WebWarning[];
@@ -67,6 +71,8 @@
 		onopennote?: () => void;
 		/** Fill composer with a follow-up prompt. */
 		onsuggest?: (text: string) => void;
+		/** Saves a web page this answer cited. Resolves to an error message, or null. */
+		onsaveweb?: (url: string) => Promise<string | null>;
 	} = $props();
 
 	/** A short label for a page's host, so a source list stays readable. */
@@ -79,6 +85,33 @@
 		saveError = await onsave();
 		saved = saveError === null;
 	}
+
+	/** Pages this answer cited from a web search, saved or not: the saved
+	 * turn carries them, a streaming one is told as they arrive. */
+	const webPages = $derived<WebSource[]>(live ? webSources : (turn.web ?? []));
+	/** Notebook sources plus those pages, so citations to a page not yet
+	 * saved resolve to a card with its title and address. */
+	const allSources = $derived.by(() => {
+		if (!webPages.length) return sources;
+		const merged = new Map(sources);
+		for (const page of webPages) {
+			if (!merged.has(page.id)) {
+				merged.set(page.id, {
+					id: page.id,
+					title: page.title,
+					kind: 'web',
+					letter: page.letter,
+					color: 0,
+					url: page.url,
+					pages: null,
+					chunks: 0,
+					error: null,
+					excluded: false
+				});
+			}
+		}
+		return merged;
+	});
 
 	const missing = $derived(turn.citations.filter((c) => !c.verified).length);
 	const total = $derived(turn.citations.length);
@@ -138,7 +171,7 @@
 <article class="turn" class:fill aria-busy={writing} bind:this={article}>
 	<h2 class="question"><span class="number">§ {number}</span> {turn.question}</h2>
 	<CitedText pieces={turn.pieces} citations={turn.citations} {sources} {active} {onopen} />
-	<WebSources citations={turn.citations} {sources} />
+	<WebSources citations={turn.citations} sources={allSources} ephemeral={webPages} {onsaveweb} />
 	{#if turn.figures?.length}
 		<div class="plates" bind:this={plates}>
 			{#each turn.figures as figure (figure.file)}

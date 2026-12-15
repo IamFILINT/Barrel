@@ -279,6 +279,7 @@
 						{sources}
 						active={activeCitations}
 						onopen={(cited) => (activeCitations = cited)}
+						webSources={request.webSources}
 						live
 						fill={i === talk.live.length - 1}
 						error={request.error}

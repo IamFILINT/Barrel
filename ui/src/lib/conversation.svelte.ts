@@ -12,6 +12,7 @@ import {
 	type ChatSummary,
 	type Reading,
 	type Turn,
+	type WebSource,
 	type WebWarning,
 	type SearchScope,
 	type ResearchDepth
@@ -46,6 +47,8 @@ export type LiveRequest = {
 	queries: string[];
 	/** Pages the search read, until the answer cites them as sources. */
 	sites: string[];
+	/** The pages read, with titles and letters, until the answer is saved. */
+	webSources: WebSource[];
 	/** What the web search failed to get, once the server says. */
 	warnings: WebWarning[];
 	since: number;
@@ -136,6 +139,7 @@ export class Conversation {
 			thinking: '',
 			queries: [],
 			sites: [],
+			webSources: [],
 			warnings: [],
 			since: Date.now(),
 			controller
@@ -199,8 +203,9 @@ done: (saved) => {
 web_search: ({ queries }) => {
 					live.queries = queries;
 				},
-				web_sources: ({ sites }) => {
+				web_sources: ({ sites, sources }) => {
 					live.sites = sites;
+					live.webSources = sources ?? [];
 				},
 				web_error: (warning) => {
 					// The part that succeeded is still used: the warning says
@@ -282,6 +287,19 @@ web_search: ({ queries }) => {
 	};
 
 	/** Saves an answer as a note. Resolves to an error message, or null once saved. */
+	/** Saves a page a web search cited, so it joins the notebook's sources
+	 * with a letter of its own. Resolves to an error message, or null. */
+	saveWebSource = async (url: string): Promise<string | null> => {
+		try {
+			await api.addUrl(this.#slug(), url);
+			await this.#onnote();
+			this.#notices.announcement = 'Saved to sources.';
+			return null;
+		} catch (e) {
+			return describe(e);
+		}
+	};
+
 	saveAnswer = async (turn: Turn): Promise<string | null> => {
 		try {
 			const note = await api.createNote(this.#slug(), turn.question, markdownOf(turn.pieces, turn.citations));
