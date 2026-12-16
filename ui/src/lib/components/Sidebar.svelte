@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, onMount } from '$app/navigation';
 	import { t } from '#lib/i18n.svelte.ts';
+	import { api } from '#lib/api.ts';
+	import type { NotebookSummary } from '#lib/api.ts';
 	import ThemeSwitch from './ThemeSwitch.svelte';
 	import LanguageSwitch from './LanguageSwitch.svelte';
 
@@ -23,6 +25,18 @@
 
 	let isOpen = $state(false);
 	let isMobile = $state(false);
+	let recentNotebooks = $state<NotebookSummary[]>([]);
+	let recentLoading = $state(false);
+
+	onMount(async () => {
+		recentLoading = true;
+		try {
+			recentNotebooks = (await api.notebooks()).slice(0, 6);
+		} catch {
+			recentNotebooks = [];
+		}
+		recentLoading = false;
+	});
 
 	function checkMobile() {
 		isMobile = window.innerWidth < 1024;
@@ -136,6 +150,28 @@
 				{/each}
 			</ul>
 		</nav>
+
+		<!-- Recent notebooks -->
+		{#if recentNotebooks.length}
+			<hr class="nav-divider" aria-hidden="true" />
+			<h3 class="recent-title-heading">{t('sidebar.recent_notebooks')}</h3>
+			<ul class="recent-list" role="list">
+				{#each recentNotebooks as nb (nb.slug)}
+					<li>
+						<button
+							class="recent-item"
+							onclick={() => go(`/n/${encodeURIComponent(nb.slug)}`)}
+						>
+							<span class="recent-icon" aria-hidden="true">{@html icons.folder}</span>
+							<span class="recent-label">{nb.title}</span>
+							<span class="recent-count">{t('library.source_count', { count: nb.sources })}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else if recentLoading}
+			<p class="recent-empty">{t('sidebar.loading')}</p>
+		{/if}
 
 		<!-- Bottom: Theme & Language -->
 		<div class="sidebar-footer">
@@ -341,6 +377,79 @@
 		margin: 1rem 0.5rem;
 		border: none;
 		border-top: 1px solid var(--line);
+	}
+
+	.recent-title-heading {
+		margin: 0.85rem 0.75rem 0.4rem;
+		font-size: var(--t-xs);
+		color: var(--ink-2);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.recent-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.recent-item {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		width: 100%;
+		padding: 0.5rem 0.75rem;
+		border: 0;
+		background: transparent;
+		color: var(--ink-2);
+		font: inherit;
+		font-size: var(--t-s);
+		text-align: start;
+		border-radius: 8px;
+		cursor: pointer;
+		transition: background 0.15s, color 0.15s;
+	}
+	.recent-item:hover {
+		background: var(--sunken);
+		color: var(--ink);
+	}
+	.recent-item:focus-visible {
+		outline: 2px solid var(--rubric);
+		outline-offset: 2px;
+	}
+	.recent-icon {
+		flex: 0 0 22px;
+		width: 22px;
+		height: 22px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--ink-2);
+	}
+	.recent-label {
+		flex: 1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--ink);
+		font-weight: 500;
+	}
+	.recent-count {
+		flex: 0 0 auto;
+		font-size: var(--t-xs);
+		color: var(--ink-2);
+		white-space: nowrap;
+	}
+
+	.recent-empty {
+		margin: 0.75rem;
+		font-size: var(--t-xs);
+		color: var(--ink-2);
+		font-style: italic;
 	}
 
 	.sidebar-footer {

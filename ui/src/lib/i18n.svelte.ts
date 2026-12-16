@@ -193,6 +193,10 @@ export const dict: Dict = {
 	'nav.library': { en: 'Library', fa: 'کتابخانه' },
 	'nav.settings': { en: 'Settings', fa: 'تنظیمات' },
 
+	// Sidebar
+	'sidebar.recent_notebooks': { en: 'Recent notebooks', fa: 'دفاتر اخیر' },
+	'sidebar.loading': { en: 'Loading…', fa: 'بارگذاری…' },
+
 	// Library
 	'library.title': { en: 'Notebooks', fa: 'دفترها' },
 	'library.empty': { en: 'A notebook holds the sources you want to ask about: PDFs, web pages, or pasted text.', fa: 'یک دفتر، منابعی را نگه می‌دارد که می‌خواهید درباره‌شان بپرسید: پی‌دی‌اف، صفحات وب، یا متن کپی‌شده.' },
