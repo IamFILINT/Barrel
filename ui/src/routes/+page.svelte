@@ -362,7 +362,7 @@
 	</main>
 
 	{#if activeCitations}
-		<section class="citations" aria-label={t('chat.citations')}>
+		<section class="citations" class:open={true} aria-label={t('chat.citations')}>
 			<header>
 				<h2>{t('chat.citations')}</h2>
 				<button class="tool" onclick={() => (activeCitations = null)}>{t('close')}</button>
@@ -638,19 +638,46 @@
 
 	.citations {
 		position: fixed;
-		inset-inline: 0;
-		bottom: 0;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+		height: 100dvh;
 		z-index: 20;
-		max-height: 45dvh;
+		max-height: none;
 		overflow-y: auto;
-		padding: 1rem 1.5rem calc(1rem + env(safe-area-inset-bottom));
-		border-top: 1px solid var(--line);
+		padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+		border-inline-start: 1px solid var(--line);
 		background: var(--raised);
-		box-shadow: 0 -12px 40px var(--scrim);
-		max-width: 48rem;
-		margin: 0 auto;
-		width: 100%;
+		box-shadow: -12px 0 40px var(--scrim);
+		width: min(44rem, 100%);
 		box-sizing: border-box;
+		transform: translateX(100%);
+		transition: transform 0.25s ease;
+		visibility: hidden;
+	}
+	[dir='rtl'] .citations {
+		inset-inline-end: auto;
+		inset-inline-start: 0;
+		transform: translateX(-100%);
+	}
+	.citations.open {
+		transform: none;
+		visibility: visible;
+	}
+	@media (max-width: 1239px) {
+		.citations {
+			inset-block-start: auto;
+			inset-inline: 0;
+			bottom: 0;
+			height: auto;
+			max-height: 45dvh;
+			transform: translateY(100%);
+		}
+		[dir='rtl'] .citations {
+			transform: translateY(100%);
+		}
+		.citations.open {
+			transform: none;
+		}
 	}
 
 	.citations header,
