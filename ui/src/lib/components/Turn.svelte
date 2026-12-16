@@ -174,7 +174,7 @@
 <article class="turn" class:fill aria-busy={writing} bind:this={article}>
 	<div class="question">
 		<span class="number">§ {number}</span>
-		<div class="bubble" style:white-space={longEnough || showFull ? 'pre-wrap' : 'pre-wrap'}>
+		<div class="bubble" style:white-space="pre-wrap">
 			{#if longEnough}
 				{turn.question.slice(0, LONG)}…
 				<button class="more" onclick={() => (showFull = true)}>Show more</button>
