@@ -307,11 +307,11 @@ const DUCKDUCKGO_REFUSAL: &str = "anomaly-modal";
 /// The request for one of DuckDuckGo's pages. It's a POST with the search in
 /// its form body, sent like a browser's search submit: the pages serve results
 /// to that and refuse a plain GET.
-fn duckduckgo_request(
-    http: &reqwest::Client,
+fn duckduckgo_request<'a>(
+    http: &'a reqwest::Client,
     url: reqwest::Url,
-    query: &str,
-) -> impl Fn() -> reqwest::RequestBuilder + '_ {
+    query: &'a str,
+) -> impl Fn() -> reqwest::RequestBuilder + 'a {
     move || {
         http.post(url.clone())
             .form(&[("q", query)])
