@@ -149,6 +149,9 @@
 	let article: HTMLElement;
 	let plates = $state<HTMLElement>();
 	let tail = $state<HTMLElement>();
+	let showFull = $state(false);
+	const LONG = 320;
+	const longEnough = $derived(turn.question.length > LONG && !showFull);
 	// Pictures arrive with the finished answer and can land under the composer,
 	// below text the reader followed to its end. Bring the end up then; a reader
 	// who scrolled back up stays where they are.
@@ -169,7 +172,20 @@
 </script>
 
 <article class="turn" class:fill aria-busy={writing} bind:this={article}>
-	<h2 class="question"><span class="number">§ {number}</span> {turn.question}</h2>
+	<div class="question">
+		<span class="number">§ {number}</span>
+		<div class="bubble" style:white-space={longEnough || showFull ? 'pre-wrap' : 'pre-wrap'}>
+			{#if longEnough}
+				{turn.question.slice(0, LONG)}…
+				<button class="more" onclick={() => (showFull = true)}>Show more</button>
+			{:else if showFull}
+				{turn.question}
+				<button class="more" onclick={() => (showFull = false)}>Show less</button>
+			{:else}
+				{turn.question}
+			{/if}
+		</div>
+	</div>
 	<CitedText pieces={turn.pieces} citations={turn.citations} {sources} {active} {onopen} />
 	<WebSources citations={turn.citations} sources={allSources} ephemeral={webPages} {onsaveweb} />
 	{#if turn.figures?.length}
@@ -392,23 +408,44 @@
 	}
 	.question {
 		position: relative;
-		margin: 0 0 1rem;
-		font-size: var(--t-xl);
-		font-style: italic;
-		font-weight: 400;
-		font-variation-settings: 'opsz' 48;
-		line-height: 1.3;
-		text-wrap: balance;
+		margin: 0 0 0.5rem;
+		font-size: var(--t-m);
+		font-style: normal;
+		font-weight: 500;
+		line-height: 1.5;
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		scroll-margin-top: 4.5rem;
 	}
-	/* Section numbers hang in the gutter, like verse numbers in a margin. */
+	/* Section number as a small marginal label. */
 	.number {
-		position: absolute;
-		top: 0.45em;
-		inset-inline-end: calc(100% + 1rem);
+		display: inline-block;
+		min-width: 3.2rem;
 		color: var(--rubric);
 		font-size: var(--t-xs);
 		font-style: normal;
+		font-weight: 600;
 		white-space: nowrap;
+		text-align: end;
+	}
+	.bubble {
+		display: inline;
+	}
+	.more {
+		margin-inline-start: 0.4rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--rubric);
+		font-size: var(--t-xs);
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.more:hover {
+		color: var(--ink);
 	}
 	.meta {
 		margin: 0.75rem 0 0;
@@ -439,9 +476,6 @@
 		.action {
 			padding: 0.55rem 0;
 		}
-	}
-	.question {
-		scroll-margin-top: 4.5rem;
 	}
 	/* Clears the composer docked at the bottom of the screen. */
 	.tail {
@@ -514,7 +548,6 @@
 
 	@media (max-width: 719px) {
 		.number {
-			position: static;
 			margin-inline-end: 0.35em;
 		}
 		.tail {
