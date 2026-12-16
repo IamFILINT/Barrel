@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   schedule:
     # Nightly: the live smoke only calls DuckDuckGo, which no pull request
     # should wait on.
