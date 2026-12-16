@@ -367,6 +367,82 @@ fn fetch_problem(failed: &[(String, String)]) -> String {
     }
 }
 
+/// Notes and past conversations whose text mentions the question's terms,
+    /// formatted as extra context the answer may draw on. Kept separate from
+    /// sourced passages: a match here is supporting material, not a citable
+    /// passage with a stable label.
+fn notebook_context(nb: &Notebook, question: &str) -> String {
+    let needle = question.trim().to_lowercase();
+    let terms: Vec<&str> = bowerbird_core::index::query_terms(question);
+    if needle.is_empty() && terms.is_empty() {
+        return String::new();
+    }
+    let matches = |haystack: &str| {
+        let lower = haystack.to_lowercase();
+        (!needle.is_empty() && lower.contains(&needle))
+            || (!terms.is_empty() && terms.iter().all(|t| lower.contains(t)))
+    };
+
+    let mut out = String::new();
+    let mut count = 0usize;
+    const MAX: usize = 6;
+
+    if let Ok(items) = nb.items("notes", "md") {
+        for item in items {
+            if count >= MAX {
+                break;
+            }
+            let Ok((title, body)) = nb.read_note(&item.id) else {
+                continue;
+            };
+            let plain = ask::plain_text(&body);
+            if matches(&title) || matches(&plain) {
+                out.push_str(&format!(
+                    "\nNote “{}”:\n{}\n",
+                    title,
+                    retrieve::snippet_around(&plain, question, 300)
+                ));
+                count += 1;
+            }
+        }
+    }
+
+    if let Ok(items) = nb.items("chats", "jsonl") {
+        for item in items {
+            if count >= MAX {
+                break;
+            }
+            let Ok(turns) = read_chat(nb, &item.id) else {
+                continue;
+            };
+            let Some(first) = turns.first() else {
+                continue;
+            };
+            let chat_title = first.question.clone();
+            for turn in turns.iter() {
+                if count >= MAX {
+                    break;
+                }
+                let plain = ask::plain_text(&turn.text);
+                if matches(&turn.question) || matches(&plain) {
+                    out.push_str(&format!(
+                        "\nEarlier conversation “{}”:\n{}\n",
+                        chat_title,
+                        retrieve::snippet_around(&plain, question, 300)
+                    ));
+                    count += 1;
+                }
+            }
+        }
+    }
+
+    if out.is_empty() {
+        String::new()
+    } else {
+        format!("\n---\nFrom this notebook's notes and past conversations:{}\n---", out)
+    }
+}
+
 async fn run_ask(
     state: AppState,
     slug: String,
@@ -606,7 +682,13 @@ async fn run_ask(
                 .filter(|source| kept_ids.contains(source.id.as_str()))
                 .collect();
             ctx.passages.extend(kept);
-            let prompt = ask::prompt(&index, &nb, &ctx, &question)?;
+            let mut prompt = ask::prompt(&index, &nb, &ctx, &question)?;
+            // Notes and earlier conversations whose text mentions the
+            // question's terms join as extra context, not citable passages.
+            let ctx_text = notebook_context(&nb, &question);
+            if !ctx_text.is_empty() {
+                prompt.push_str(&ctx_text);
+            }
             Ok((nb, ctx, prompt))
         })
         .await?
