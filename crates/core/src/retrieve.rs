@@ -84,7 +84,10 @@ pub fn web_outline(web: &[WebSource]) -> String {
             .and_then(|url| url.host_str().map(str::to_owned))
             .map(|host| format!(", from the web at {host}"))
             .unwrap_or_default();
-        out.push_str(&format!("{}. {} (Web{origin})\n", source.letter, source.title));
+        out.push_str(&format!(
+            "{}. {} (Web{origin})\n",
+            source.letter, source.title
+        ));
     }
     out
 }
@@ -116,7 +119,15 @@ pub fn web_evidence(
                     // Figures aren't saved for one answer; their marks would
                     // only reach the model as replacement characters.
                     doc.take_marks();
-                    (if title.trim().is_empty() { url.clone() } else { title }, doc, true)
+                    (
+                        if title.trim().is_empty() {
+                            url.clone()
+                        } else {
+                            title
+                        },
+                        doc,
+                        true,
+                    )
                 })
         };
         let (title, doc, markdown) = match extracted {

@@ -206,7 +206,9 @@ pub fn extract(path: &Path) -> Result<Doc> {
 /// saving the file until its reader keeps it.
 pub fn extract_bytes(bytes: &[u8]) -> Result<Doc> {
     let pdfium = pdfium()?;
-    let document = pdfium.load_pdf_from_byte_slice(bytes, None).map_err(load_error)?;
+    let document = pdfium
+        .load_pdf_from_byte_slice(bytes, None)
+        .map_err(load_error)?;
     extract_document(&document)
 }
 

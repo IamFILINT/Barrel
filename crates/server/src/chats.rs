@@ -143,32 +143,33 @@ pub(crate) fn read_chat(nb: &Notebook, id: &str) -> ApiResult<Vec<Answer>> {
 /// search; the addresses already among the sources, so a found page isn't
 /// fetched again under a second letter; and the next free letter, which the
 /// found pages are cited by.
-async fn notebook_web_context(state: &AppState, slug: &str) -> (Vec<String>, HashSet<String>, usize) {
+async fn notebook_web_context(
+    state: &AppState,
+    slug: &str,
+) -> (Vec<String>, HashSet<String>, usize) {
     let (state, slug) = (state.clone(), slug.to_string());
-    blocking(move || -> ApiResult<(Vec<String>, HashSet<String>, usize)> {
-        let lock = state.lock_for(&slug);
-        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-        let owned = nb
-            .sources
-            .iter()
-            .filter(|s| !s.excluded && s.url.is_none())
-            .map(|s| s.title.clone())
-            .collect();
-        let urls = nb
-            .sources
-            .iter()
-            .filter_map(|s| s.url.clone())
-            .collect();
-        let first_letter = nb
-            .sources
-            .iter()
-            .filter_map(|s| letter_index(&s.letter))
-            .map(|n| n + 1)
-            .max()
-            .unwrap_or(0);
-        Ok((owned, urls, first_letter))
-    })
+    blocking(
+        move || -> ApiResult<(Vec<String>, HashSet<String>, usize)> {
+            let lock = state.lock_for(&slug);
+            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+            let owned = nb
+                .sources
+                .iter()
+                .filter(|s| !s.excluded && s.url.is_none())
+                .map(|s| s.title.clone())
+                .collect();
+            let urls = nb.sources.iter().filter_map(|s| s.url.clone()).collect();
+            let first_letter = nb
+                .sources
+                .iter()
+                .filter_map(|s| letter_index(&s.letter))
+                .map(|n| n + 1)
+                .max()
+                .unwrap_or(0);
+            Ok((owned, urls, first_letter))
+        },
+    )
     .await
     .unwrap_or_default()
 }
@@ -276,8 +277,7 @@ async fn fetch_web_evidence(
     // runtime; a page with nothing readable in it is reported like a fetch
     // that failed, beside the pages that did work.
     let (passages, sources, unreadable) =
-        blocking(move || Ok(retrieve::web_evidence(pages, first_letter)))
-            .await?;
+        blocking(move || Ok(retrieve::web_evidence(pages, first_letter))).await?;
     let lagging: Vec<(String, String)> = failed.into_iter().chain(unreadable).collect();
     if passages.is_empty() {
         send_event(
@@ -368,9 +368,9 @@ fn fetch_problem(failed: &[(String, String)]) -> String {
 }
 
 /// Notes and past conversations whose text mentions the question's terms,
-    /// formatted as extra context the answer may draw on. Kept separate from
-    /// sourced passages: a match here is supporting material, not a citable
-    /// passage with a stable label.
+/// formatted as extra context the answer may draw on. Kept separate from
+/// sourced passages: a match here is supporting material, not a citable
+/// passage with a stable label.
 fn notebook_context(nb: &Notebook, question: &str) -> String {
     let needle = question.trim().to_lowercase();
     let terms: Vec<&str> = bowerbird_core::index::query_terms(question);
@@ -439,7 +439,10 @@ fn notebook_context(nb: &Notebook, question: &str) -> String {
     if out.is_empty() {
         String::new()
     } else {
-        format!("\n---\nFrom this notebook's notes and past conversations:{}\n---", out)
+        format!(
+            "\n---\nFrom this notebook's notes and past conversations:{}\n---",
+            out
+        )
     }
 }
 

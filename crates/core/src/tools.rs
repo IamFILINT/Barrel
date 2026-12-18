@@ -6,8 +6,8 @@
 //! is possible: every tool is a fixed, compiled operation.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use futures::future::BoxFuture;
@@ -294,8 +294,7 @@ impl Tool for SearchSources {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
             }
-            validate_args(&self.schema(), &args)
-                .map_err(ToolError::Validation)?;
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
             let query = args
                 .get("query")
                 .and_then(|v| v.as_str())
@@ -382,8 +381,7 @@ impl Tool for SearchNotes {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
             }
-            validate_args(&self.schema(), &args)
-                .map_err(ToolError::Validation)?;
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
             let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(8) as usize;
             let needle = query.trim().to_lowercase();
@@ -457,8 +455,7 @@ impl Tool for SearchChats {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
             }
-            validate_args(&self.schema(), &args)
-                .map_err(ToolError::Validation)?;
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
             let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(8) as usize;
             let needle = query.trim().to_lowercase();
