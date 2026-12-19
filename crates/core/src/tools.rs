@@ -296,6 +296,7 @@ impl Tool for SearchSources {
         args: Value,
         ctx: &'a ToolContext,
     ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
@@ -378,11 +379,12 @@ impl Tool for SearchNotes {
     fn call_timeout_secs(&self) -> u64 {
         30
     }
-    fn execute(
-        &self,
+    fn execute<'a>(
+        &'a self,
         args: Value,
-        ctx: &ToolContext,
-    ) -> BoxFuture<'_, Result<ToolResult, ToolError>> {
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
@@ -457,6 +459,7 @@ impl Tool for SearchChats {
         args: Value,
         ctx: &'a ToolContext,
     ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));

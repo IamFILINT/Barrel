@@ -120,6 +120,7 @@ struct NotebookFile {
     sources: Vec<Source>,
 }
 
+#[derive(Debug)]
 pub struct Notebook {
     pub dir: PathBuf,
     pub title: String,
