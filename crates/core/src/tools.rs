@@ -149,11 +149,11 @@ pub trait Tool: Send + Sync {
     fn scope(&self) -> ToolScope;
     fn category(&self) -> ToolCategory;
     fn call_timeout_secs(&self) -> u64;
-    fn execute(
-        &self,
+    fn execute<'a>(
+        &'a self,
         args: Value,
-        ctx: &ToolContext,
-    ) -> BoxFuture<'_, Result<ToolResult, ToolError>>;
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>>;
 }
 
 /// Error carrying a stable category the UI can render.
@@ -291,11 +291,11 @@ impl Tool for SearchSources {
     fn call_timeout_secs(&self) -> u64 {
         30
     }
-    fn execute(
-        &self,
+    fn execute<'a>(
+        &'a self,
         args: Value,
-        ctx: &ToolContext,
-    ) -> BoxFuture<'_, Result<ToolResult, ToolError>> {
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
@@ -391,7 +391,7 @@ impl Tool for SearchNotes {
             let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(8) as usize;
             let needle = query.trim().to_lowercase();
-            let terms: Vec<&str> = crate::index::query_terms(query);
+            let terms: Vec<String> = crate::index::query_terms(query);
             let matches = |haystack: &str| {
                 let lower = haystack.to_lowercase();
                 (!needle.is_empty() && lower.contains(&needle))
@@ -452,11 +452,11 @@ impl Tool for SearchChats {
     fn call_timeout_secs(&self) -> u64 {
         30
     }
-    fn execute(
-        &self,
+    fn execute<'a>(
+        &'a self,
         args: Value,
-        ctx: &ToolContext,
-    ) -> BoxFuture<'_, Result<ToolResult, ToolError>> {
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
@@ -465,7 +465,7 @@ impl Tool for SearchChats {
             let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(8) as usize;
             let needle = query.trim().to_lowercase();
-            let terms: Vec<&str> = crate::index::query_terms(query);
+            let terms: Vec<String> = crate::index::query_terms(query);
             let matches = |haystack: &str| {
                 let lower = haystack.to_lowercase();
                 (!needle.is_empty() && lower.contains(&needle))
