@@ -573,6 +573,7 @@ name = "bowerbird-core"
 version = "0.3.2"
 dependencies = [
  "android-native-keyring-store",
+ "dom_query 0.28.0",
  "dom_smoothie",
  "encoding_rs",
  "fastembed",

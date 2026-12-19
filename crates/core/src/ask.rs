@@ -186,6 +186,10 @@ pub struct Answer {
     /// Source IDs excluded from this chat.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded_sources: Vec<String>,
+    /// Web pages this answer cited that the reader hasn't saved. Empty for
+    /// answers from the notebook alone, so old chats read unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub web: Vec<crate::retrieve::WebSource>,
 }
 
 /// Settings shared with the model client, which reads keys at request time,
@@ -254,6 +258,7 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
     }
     let mut out = String::from("Sources (the user's documents and web pages Barrel fetched):\n");
     out.push_str(&retrieve::outline(index, nb, &ids, false, &[])?);
+    out.push_str(&retrieve::web_outline(&ctx.web));
     let off: Vec<String> = nb
         .sources
         .iter()
@@ -359,6 +364,7 @@ pub async fn answer(
         follow_ups: Vec::new(),
         thinking: String::new(),
         excluded_sources: Vec::new(),
+        web: Vec::new(),
     })
 }
 
@@ -639,6 +645,7 @@ mod tests {
     fn guide_questions_are_split_from_the_overview() {
         let ctx = Context {
             hits: Vec::new(),
+            web: Vec::new(),
             passages: vec![passage(
                 "A0",
                 "a",
@@ -659,6 +666,7 @@ mod tests {
             follow_ups: Vec::new(),
             thinking: String::new(),
             excluded_sources: Vec::new(),
+            web: Vec::new(),
         };
         let guide = guide_from(answer, vec!["a".into()], &ctx);
         assert_eq!(guide.questions.len(), 3);
@@ -738,6 +746,7 @@ mod tests {
             follow_ups: Vec::new(),
             thinking: String::new(),
             excluded_sources: Vec::new(),
+            web: Vec::new(),
         };
         assert_eq!(
             answer.text_with_found_labels(),

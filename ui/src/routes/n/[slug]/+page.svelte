@@ -11,8 +11,10 @@
 		type Notebook,
 		type NoteSummary,
 		type Source,
-		type Thinking
-	} from '#lib/api.ts';
+		type Thinking,
+		type SearchScope,
+		type ResearchDepth
+		} from '#lib/api.ts';
 	import { Additions } from '#lib/additions.svelte.ts';
 	import { Conversation, scroller } from '#lib/conversation.svelte.ts';
 	import { downloadBlob } from '#lib/drop.ts';
@@ -22,7 +24,6 @@
 	import { StudyRuns } from '#lib/studio.svelte.ts';
 	import AddSources from '#lib/components/AddSources.svelte';
 	import Composer from '#lib/components/Composer.svelte';
-	import Contents from '#lib/components/Contents.svelte';
 	import DropZone from '#lib/components/DropZone.svelte';
 	import Guide from '#lib/components/Guide.svelte';
 	import DraftPane from '#lib/components/DraftPane.svelte';
@@ -62,6 +63,8 @@
 	let tableDialog: TableDialog;
 	let composer = $state<Composer>();
 	let startButton = $state<HTMLButtonElement>();
+	let searchScope = $state<SearchScope>('hybrid');
+	let researchDepth = $state<ResearchDepth>('quick');
 
 	const notices = new Notices();
 	const sheet = new SheetState(() => slug);
@@ -151,7 +154,7 @@
 			const asked = page.url.searchParams.get('ask');
 			if (asked) {
 				replaceState(here, page.state);
-				talk.ask(asked, false);
+				talk.ask(asked, 'notebook', 'quick');
 				return;
 			}
 			writeGuideIfNeeded();
@@ -359,7 +362,7 @@
 
 {#if notebook && notebook.sources.length > 0}<a class="skip" href="#question">Skip to the question</a>{/if}
 
-<div class="spread">
+<div class="notebook-page">
 	<NotebookHeading
 		{notebook}
 		{error}
@@ -371,38 +374,6 @@
 		onexportzip={() => download(api.exportNotebook(slug), `${slug}.zip`)}
 		onexportbib={() => download(api.exportBibtex(slug), `${slug}.bib`)}
 		onrenamed={(next) => (notebook = next)}
-	/>
-
-	<Contents
-		sources={notebook?.sources ?? []}
-		embedding={notebook?.embedding}
-		active={paneItem}
-		ready={notebook !== null}
-		inert={modal}
-		pending={additions.pending}
-		fresh={additions.fresh}
-		chats={talk.chats}
-		chat={talk.chat}
-		{notes}
-		studies={studio.sets}
-		writing={studio.writing}
-		reports={reports.writing}
-		bind:open={contentsOpen}
-		onadd={() => addDialog.show()}
-		onopen={openSource}
-		onexclude={exclude}
-		onchat={talk.open}
-		onnewchat={talk.startNew}
-		onnote={(id) => sheet.open({ noteId: id })}
-		onnewnote={newNote}
-		onnewreport={() => reportDialog.show()}
-		onstudy={studio.open}
-		onnewstudy={(kind) =>
-			kind === 'mindmap' || kind === 'infographic'
-				? studio.create(kind, 1, 'medium', '')
-				: kind === 'table'
-					? tableDialog.show()
-					: studyDialog.show(kind)}
 	/>
 
 	<main class="text" inert={covered}>
@@ -421,7 +392,7 @@
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
 					onopen={sheet.openCitations}
-					onask={(question) => talk.ask(question, false)}
+					onask={(question) => talk.ask(question, 'notebook', 'quick')}
 				/>
 			{/if}
 			{#each talk.turns as turn, i (i)}
@@ -435,6 +406,7 @@
 					warnings={talk.warnings.get(turn.ts)}
 					onopen={sheet.openCitations}
 					onsave={() => talk.saveAnswer(turn)}
+					onsaveweb={(url) => talk.saveWebSource(url)}
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
 			{/each}
@@ -465,6 +437,7 @@
 					thinking={request.thinking}
 					queries={request.queries}
 					sites={request.sites}
+					webSources={request.webSources}
 					warnings={request.warnings}
 					since={request.since}
 					onopen={sheet.openCitations}
@@ -482,7 +455,11 @@
 						busy={talk.busy}
 						thinking={notebook.chat.thinking ?? 'off'}
 						onthinking={setThinking}
-						onask={talk.ask}
+						scope={searchScope}
+						onscope={(s) => (searchScope = s)}
+						depth={researchDepth}
+						ondepth={(d) => (researchDepth = d)}
+						onask={(q, s, d) => talk.ask(q, s, d)}
 						onstop={() => talk.stop()}
 					/>
 				</div>
@@ -549,7 +526,7 @@
 				onopen={sheet.openFromSheet}
 				onask={(question) => {
 					if (narrow.current) sheet.close();
-					talk.ask(question, false);
+					talk.ask(question, 'notebook', 'quick');
 				}}
 				onchange={studio.refresh}
 				ondelete={() => {
@@ -593,7 +570,7 @@
 	onurl={additions.url}
 	ontext={additions.text}
 	onfind={(question) => api.research(slug, question).catch((e) => describe(e))}
-onresearch={research}
+	onresearch={research}
 />
 <StudyDialog
 	bind:this={studyDialog}
@@ -613,26 +590,35 @@ onresearch={research}
 />
 
 <style>
-	/* A centered spread: sources | text | margin. The margin column stays
+	.notebook-page {
+		display: flex;
+		flex-direction: column;
+		min-height: 100%;
+		width: 100%;
+		max-width: 100%;
+	}
+
+	/* A centered spread: text | margin. The margin column stays
 	   empty in the grid; quotes float into it from the text, and the passage
 	   sheet covers it, so the text never moves. */
-	.spread {
-		--sources: 15rem;
-		--sources-gap: 3.5rem;
-		--spread: calc(var(--sources) + var(--sources-gap) + var(--measure) + var(--margin-gap) + var(--margin));
-		/* From just past the text column's right edge to the window's edge. */
-		--pane-width: clamp(20rem, calc(50vw - var(--spread) / 2 + var(--margin-gap) / 2 + var(--margin)), 36rem);
+	.notebook-page > main {
+		--measure: 48rem;
+		--margin-gap: 3rem;
+		--margin: 18rem;
+		--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
 		display: grid;
-		grid-template-columns: var(--sources) var(--sources-gap) var(--measure) calc(var(--margin-gap) + var(--margin));
+		grid-template-columns: var(--measure) calc(var(--margin-gap) + var(--margin));
 		grid-template-rows: auto auto 1fr;
 		grid-template-areas:
-			'head head head head'
-			'sources . title .'
-			'sources . text .';
+			'head head'
+			'title .'
+			'text .';
 		width: var(--spread);
 		min-height: 100dvh;
 		margin-inline: auto;
+		padding-bottom: 2rem;
 	}
+
 	.skip {
 		position: fixed;
 		top: 0.5rem;
@@ -647,39 +633,14 @@ onresearch={research}
 	.skip:focus {
 		transform: none;
 	}
-	@media (min-width: 1240px) {
-		.spread > :global(.contents) {
-			grid-area: sources;
-			position: sticky;
-			top: 3.5rem;
-			align-self: start;
-			max-height: calc(100dvh - 4rem);
-			padding: 3.75rem 0 2rem;
-			overflow-y: auto;
-		}
-	}
-	/* The contents' scrollbar sits out in the gap beside the column rather
-	   than against the checkboxes, and shows while the pointer is over it.
-	   Chromium repaints a scrollbar only when its element's own style
-	   changes, so hovering sets a property rather than styling the thumb. */
-	@media (min-width: 1240px) and (pointer: fine) {
-		.spread > :global(.contents) {
-			--scrollbar-thumb: transparent;
-			margin-inline-end: -2rem;
-			padding-inline-end: calc(2rem - var(--scrollbar));
-			scrollbar-gutter: stable;
-		}
-		.spread > :global(.contents:hover),
-		.spread > :global(.contents:focus-within) {
-			--scrollbar-thumb: var(--edge);
-		}
-	}
+
 	.text {
 		grid-area: text;
 		display: flex;
 		flex-direction: column;
 		padding-bottom: 0;
 	}
+
 	.action {
 		padding: 0;
 		border: 0;
@@ -777,23 +738,9 @@ onresearch={research}
 		overflow-wrap: anywhere;
 	}
 
-	/* Without room for the contents column, the contents open as a drawer
-	   from the running head. */
-	@media (max-width: 1239px) {
-		.spread {
-			--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
-			grid-template-columns: var(--measure) calc(var(--margin-gap) + var(--margin));
-			grid-template-rows: auto auto 1fr;
-			grid-template-areas:
-				'head head'
-				'title .'
-				'text .';
-		}
-	}
-
 	/* No margin: one column, and quotes follow each answer. */
 	@media (max-width: 959px) {
-		.spread {
+		.notebook-page > main {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas: 'head' 'title' 'text';
 			width: min(100% - 3rem, var(--measure));
@@ -801,7 +748,7 @@ onresearch={research}
 	}
 
 	@media (max-width: 719px) {
-		.spread {
+		.notebook-page > main {
 			--strip: calc(3.4rem + env(safe-area-inset-bottom));
 			grid-template-rows: auto auto 1fr;
 			grid-template-areas: 'head' 'title' 'text';

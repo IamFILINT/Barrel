@@ -120,6 +120,7 @@ struct NotebookFile {
     sources: Vec<Source>,
 }
 
+#[derive(Debug)]
 pub struct Notebook {
     pub dir: PathBuf,
     pub title: String,
@@ -169,7 +170,7 @@ pub fn letter_for(mut n: usize) -> String {
 }
 
 /// "A" -> 0, "AA" -> 26: the inverse of `letter_for`.
-fn letter_index(letter: &str) -> Option<usize> {
+pub fn letter_index(letter: &str) -> Option<usize> {
     if letter.is_empty() || !letter.bytes().all(|b| b.is_ascii_uppercase()) {
         return None;
     }

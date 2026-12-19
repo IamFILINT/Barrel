@@ -9,10 +9,13 @@ import {
 	ask,
 	describe,
 	markdownOf,
-type ChatSummary,
-		type Reading,
-		type Turn,
-		type WebWarning
+	type ChatSummary,
+	type Reading,
+	type Turn,
+	type WebSource,
+	type WebWarning,
+	type SearchScope,
+	type ResearchDepth
 	} from '#lib/api.ts';
 import type { Notices } from '#lib/notices.svelte.ts';
 
@@ -34,7 +37,8 @@ export type LiveRequest = {
 	id: string;
 	turn: Turn;
 	question: string;
-	deep: boolean;
+	scope: SearchScope;
+	depth: ResearchDepth;
 	error: string | null;
 	stopped: boolean;
 	reading: Reading | null;
@@ -43,6 +47,8 @@ export type LiveRequest = {
 	queries: string[];
 	/** Pages the search read, until the answer cites them as sources. */
 	sites: string[];
+	/** The pages read, with titles and letters, until the answer is saved. */
+	webSources: WebSource[];
 	/** What the web search failed to get, once the server says. */
 	warnings: WebWarning[];
 	since: number;
@@ -104,7 +110,7 @@ export class Conversation {
 		this.#excluded = options.excluded;
 	}
 
-	ask = async (question: string, deep: boolean) => {
+	ask = async (question: string, scope: SearchScope = 'hybrid', depth: ResearchDepth = 'quick') => {
 		// A conversation id is fixed before the first request, so questions
 		// submitted while it is still answering land in the same conversation.
 		if (!this.chat) this.chat = newChatId();
@@ -122,16 +128,18 @@ export class Conversation {
 				pieces: [],
 				citations: [],
 				timings: { request_ms: 0, first_token_ms: null, total_ms: 0 },
-				deep
+				deep: depth === 'deep' || depth === 'comprehensive'
 			},
 			question,
-			deep,
+			scope,
+			depth,
 			error: null,
 			stopped: false,
 			reading: null,
 			thinking: '',
 			queries: [],
 			sites: [],
+			webSources: [],
 			warnings: [],
 			since: Date.now(),
 			controller
@@ -152,7 +160,8 @@ export class Conversation {
 				this.#slug(),
 				chat,
 				question,
-				deep,
+				scope,
+				depth,
 				{
 					passages: (r) => {
 						live.reading = r;
@@ -194,8 +203,9 @@ done: (saved) => {
 web_search: ({ queries }) => {
 					live.queries = queries;
 				},
-				web_sources: ({ sites }) => {
+				web_sources: ({ sites, sources }) => {
 					live.sites = sites;
+					live.webSources = sources ?? [];
 				},
 				web_error: (warning) => {
 					// The part that succeeded is still used: the warning says
@@ -224,7 +234,7 @@ web_search: ({ queries }) => {
 	retry = (request: LiveRequest) => {
 		this.#box()?.forget(request.question);
 		this.live = this.live.filter((r) => r.id !== request.id);
-		this.ask(request.question, request.deep);
+		this.ask(request.question, request.scope ?? 'hybrid', request.depth ?? 'quick');
 	};
 
 	/** Stops one request, or every request still writing when none is named. */
@@ -277,6 +287,19 @@ web_search: ({ queries }) => {
 	};
 
 	/** Saves an answer as a note. Resolves to an error message, or null once saved. */
+	/** Saves a page a web search cited, so it joins the notebook's sources
+	 * with a letter of its own. Resolves to an error message, or null. */
+	saveWebSource = async (url: string): Promise<string | null> => {
+		try {
+			await api.addUrl(this.#slug(), url);
+			await this.#onnote();
+			this.#notices.announcement = 'Saved to sources.';
+			return null;
+		} catch (e) {
+			return describe(e);
+		}
+	};
+
 	saveAnswer = async (turn: Turn): Promise<string | null> => {
 		try {
 			const note = await api.createNote(this.#slug(), turn.question, markdownOf(turn.pieces, turn.citations));

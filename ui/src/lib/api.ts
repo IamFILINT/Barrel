@@ -81,6 +81,16 @@ export type Turn = {
 	thinking?: string;
 	/** Source IDs excluded in this chat session. */
 	excluded_sources?: string[];
+	/** Web pages this answer cited that aren't saved in the notebook yet. */
+	web?: WebSource[];
+};
+
+/** A web page cited from a search, before it joins the notebook. */
+export type WebSource = {
+	id: string;
+	letter: string;
+	title: string;
+	url: string;
 };
 
 /** A picture from a web source. */
@@ -471,8 +481,8 @@ export type AskHandlers = {
 	/** The web-search queries the model wrote, and how much of the question
 	 * the user's own documents already answered. */
 	web_search?: (payload: { queries: string[]; coverage?: string }) => void;
-	/** The pages the search read and added as sources. */
-	web_sources?: (payload: { sites: string[] }) => void;
+	/** The pages the search read, with the titles and letters they're cited by. */
+	web_sources?: (payload: { sites: string[]; sources: WebSource[] }) => void;
 	/** A web search or a page fetch that failed, in whole or in part. */
 	web_error?: (payload: WebWarning) => void;
 	error: (message: string) => void;
@@ -528,20 +538,24 @@ async function stream(path: string, body: unknown, on: (event: string, payload: 
 	}
 }
 
+export type SearchScope = 'web' | 'notebook' | 'hybrid';
+export type ResearchDepth = 'quick' | 'deep' | 'comprehensive';
+
 /** Asks a question and streams the answer. Aborting `signal` closes the
  * stream, which stops the answer on the server. */
 export function ask(
 	slug: string,
 	chat: string | null,
 	question: string,
-	deep: boolean,
+	scope: SearchScope,
+	depth: ResearchDepth,
 	on: AskHandlers,
 	signal?: AbortSignal,
 	excludedSources: string[] = []
 ): Promise<void> {
 	return stream(
 		`${nb(slug)}/ask`,
-		{ question, deep, chat, excluded_sources: excludedSources },
+		{ question, scope, depth, chat, excluded_sources: excludedSources },
 		(event, payload) => {
 			if (event === 'passages') on.passages(payload);
 			else if (event === 'thinking') on.thinking(payload);

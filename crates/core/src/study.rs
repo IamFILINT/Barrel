@@ -444,6 +444,7 @@ mod tests {
     pub(super) fn ctx() -> Context {
         Context {
             hits: Vec::new(),
+            web: Vec::new(),
             passages: vec![Passage {
                 label: "A0".into(),
                 source_id: "a".into(),

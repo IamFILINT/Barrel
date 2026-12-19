@@ -322,6 +322,11 @@ fn duckduckgo_request<'a>(
             .header("Content-Type", "application/x-www-form-urlencoded")
             .header("Origin", "https://duckduckgo.com")
             .header("Referer", "https://duckduckgo.com/")
+            .header("Sec-Fetch-Dest", "document")
+            .header("Sec-Fetch-Mode", "navigate")
+            .header("Sec-Fetch-Site", "same-origin")
+            .header("Sec-Fetch-User", "?1")
+            .header("Upgrade-Insecure-Requests", "1")
     }
 }
 
@@ -630,6 +635,11 @@ mod tests {
         );
         assert_eq!(header("Origin"), "https://duckduckgo.com");
         assert_eq!(header("Referer"), "https://duckduckgo.com/");
+        assert_eq!(header("Sec-Fetch-Dest"), "document");
+        assert_eq!(header("Sec-Fetch-Mode"), "navigate");
+        assert_eq!(header("Sec-Fetch-Site"), "same-origin");
+        assert_eq!(header("Sec-Fetch-User"), "?1");
+        assert_eq!(header("Upgrade-Insecure-Requests"), "1");
         let body = request
             .body()
             .and_then(|b| b.as_bytes())

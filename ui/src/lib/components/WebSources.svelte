@@ -1,16 +1,44 @@
 <script lang="ts">
-	import type { Citation, Source } from '#lib/api.ts';
+	import type { Citation, Source, WebSource } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import { webRefs, type WebRef } from '#lib/webref.ts';
 
 	let {
 		citations,
-		sources
+		sources,
+		ephemeral = [],
+		onsaveweb
 	}: {
 		citations: Citation[];
 		sources: Map<string, Source>;
+		/** Pages a search cited that aren't notebook sources yet. */
+		ephemeral?: WebSource[];
+		/** Saves one such page into the notebook. Resolves to an error, or null. */
+		onsaveweb?: (url: string) => Promise<string | null>;
 	} = $props();
 
 	const refs = $derived(webRefs(citations, sources));
+
+	/** Pages saved from this card row, and the one currently saving, by address. */
+	let savedUrls = $state<Record<string, boolean>>({});
+	let savingUrl = $state<string | null>(null);
+	let saveError = $state<string | null>(null);
+
+	const isEphemeral = (ref: WebRef) => ephemeral.some((page) => page.id === ref.source.id);
+	/** Saved here, or already among the notebook's sources under its own letter. */
+	const isSaved = (ref: WebRef) =>
+		savedUrls[ref.href] === true ||
+		[...sources.values()].some((source) => source.url === ref.href && !isEphemeral({ ...ref, source }));
+
+	async function savePage(ref: WebRef) {
+		if (!onsaveweb || savingUrl) return;
+		savingUrl = ref.href;
+		saveError = null;
+		const error = await onsaveweb(ref.href);
+		savingUrl = null;
+		if (error) saveError = error;
+		else savedUrls = { ...savedUrls, [ref.href]: true };
+	}
 </script>
 
 {#snippet cards(list: WebRef[])}
@@ -32,6 +60,23 @@
 					</span>
 					<span class="open" aria-hidden="true">↗</span>
 				</a>
+				{#if onsaveweb && isEphemeral(ref)}
+					{#if isSaved(ref)}
+						<button type="button" class="save done" disabled aria-label="{t('web.saved')}: {ref.source.title}">
+							{t('web.saved')}
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="save"
+							disabled={savingUrl === ref.href}
+							aria-label="{t('web.save')}: {ref.source.title}"
+							onclick={() => savePage(ref)}
+						>
+							{savingUrl === ref.href ? t('web.saving') : t('web.save')}
+						</button>
+					{/if}
+				{/if}
 			</li>
 		{/each}
 	</ol>
@@ -45,6 +90,10 @@
 		{#if refs.length > 4}<span class="avatar rest">+{refs.length - 4}</span>{/if}
 	</span>
 {/snippet}
+
+{#if saveError}
+	<p class="save-error" role="alert">{saveError}</p>
+{/if}
 
 {#if refs.length}
 	<nav class="web-sources" aria-label="Web sources">
@@ -166,6 +215,36 @@
 		margin-inline-start: 0.15rem;
 		color: var(--rubric);
 		font-size: var(--t-s);
+	}
+	.list li {
+		display: flex;
+		align-items: stretch;
+		gap: 0.35rem;
+	}
+	.save {
+		flex: none;
+		align-self: center;
+		padding: 0.3rem 0.55rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--sunken);
+		color: var(--ink);
+		font-family: inherit;
+		font-size: var(--t-xs);
+		cursor: pointer;
+	}
+	.save:hover:not(:disabled) {
+		border-color: var(--rubric);
+		color: var(--rubric);
+	}
+	.save.done {
+		color: var(--ink-2);
+		cursor: default;
+	}
+	.save-error {
+		margin: 0.4rem 0 0;
+		color: var(--problem, var(--rubric));
+		font-size: var(--t-xs);
 	}
 	.narrow {
 		display: none;
