@@ -154,7 +154,7 @@
 			const asked = page.url.searchParams.get('ask');
 			if (asked) {
 				replaceState(here, page.state);
-				talk.ask(asked, false);
+				talk.ask(asked, 'notebook', 'quick');
 				return;
 			}
 			writeGuideIfNeeded();
@@ -526,7 +526,7 @@
 				onopen={sheet.openFromSheet}
 				onask={(question) => {
 					if (narrow.current) sheet.close();
-					talk.ask(question, false);
+					talk.ask(question, 'notebook', 'quick');
 				}}
 				onchange={studio.refresh}
 				ondelete={() => {
