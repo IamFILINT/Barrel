@@ -14,6 +14,7 @@ use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::Error;
 use crate::ask;
 use crate::index::Index;
 use crate::notebook::{Notebook, Source};
@@ -290,11 +291,11 @@ impl Tool for SearchSources {
     fn call_timeout_secs(&self) -> u64 {
         30
     }
-    fn execute<'a>(
-        &'a self,
+    fn execute(
+        &self,
         args: Value,
-        ctx: &'a ToolContext,
-    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        ctx: &ToolContext,
+    ) -> BoxFuture<'_, Result<ToolResult, ToolError>> {
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
@@ -377,11 +378,11 @@ impl Tool for SearchNotes {
     fn call_timeout_secs(&self) -> u64 {
         30
     }
-    fn execute<'a>(
-        &'a self,
+    fn execute(
+        &self,
         args: Value,
-        ctx: &'a ToolContext,
-    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        ctx: &ToolContext,
+    ) -> BoxFuture<'_, Result<ToolResult, ToolError>> {
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
@@ -451,11 +452,11 @@ impl Tool for SearchChats {
     fn call_timeout_secs(&self) -> u64 {
         30
     }
-    fn execute<'a>(
-        &'a self,
+    fn execute(
+        &self,
         args: Value,
-        ctx: &'a ToolContext,
-    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        ctx: &ToolContext,
+    ) -> BoxFuture<'_, Result<ToolResult, ToolError>> {
         Box::pin(async move {
             if ctx.cancel.cancelled() {
                 return Err(ToolError::Cancelled("request cancelled".into()));
