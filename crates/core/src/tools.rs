@@ -14,7 +14,7 @@ use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ask::{self};
+use crate::ask;
 use crate::index::Index;
 use crate::notebook::{Notebook, Source};
 use crate::retrieve;
@@ -66,6 +66,7 @@ pub struct ToolResult {
 }
 
 impl ToolResult {
+    #[must_use]
     pub fn ok(summary: impl Into<String>, output: Value, sources: Vec<ToolSourceRef>) -> Self {
         Self {
             ok: true,
@@ -76,6 +77,7 @@ impl ToolResult {
             error: None,
         }
     }
+    #[must_use]
     pub fn write(summary: impl Into<String>, output: Value, sources: Vec<ToolSourceRef>) -> Self {
         Self {
             ok: true,
@@ -86,6 +88,7 @@ impl ToolResult {
             error: None,
         }
     }
+    #[must_use]
     pub fn failed(error: impl Into<String>) -> Self {
         Self {
             ok: false,
@@ -184,6 +187,7 @@ impl From<ToolError> for Error {
 /// Validates `args` against `schema` using only structural checks: required
 /// fields present, known properties only, and types where the schema names
 /// them. Keeps the dependency surface small (no separate JSON-schema crate).
+#[must_use]
 fn validate_args(schema: &Value, args: &Value) -> Result<(), String> {
     let obj = args
         .as_object()
@@ -248,6 +252,7 @@ fn validate_args(schema: &Value, args: &Value) -> Result<(), String> {
 }
 
 /// ToolSourceRef for a notebook source, plus an optional passage label.
+#[must_use]
 fn source_ref(source: &Source, label: Option<String>) -> ToolSourceRef {
     ToolSourceRef {
         source_id: source.id.clone(),
@@ -549,6 +554,7 @@ impl Default for ToolRegistry {
 
 /// Execute one tool call strictly: validate args, run within timeout, honour
 /// cancellation, return provenance-bearing result.
+#[must_use]
 pub async fn execute_tool(
     registry: &ToolRegistry,
     name: &str,
@@ -587,6 +593,7 @@ pub async fn execute_tool(
 /// Bounded tool-calling loop for one request: runs up to `max_iterations`
 /// tool calls, honouring cancellation and per-call timeouts. Returns all
 /// results so the caller can stream them as activity events.
+#[must_use]
 pub async fn run_tool_loop(
     registry: &ToolRegistry,
     calls: Vec<(String, Value)>,
