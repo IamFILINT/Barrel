@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Error;
-use crate::ask;
 use crate::index::Index;
 use crate::notebook::{Notebook, Source};
 use crate::retrieve;
@@ -613,7 +612,7 @@ pub async fn run_tool_loop(
             break;
         }
         if ctx.cancel.cancelled() {
-            results.push(ToolResult::failed("tool loop cancelled".into()));
+            results.push(ToolResult::failed("tool loop cancelled"));
             break;
         }
         iterations += 1;
