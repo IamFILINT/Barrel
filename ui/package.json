@@ -13,23 +13,23 @@
     "test:flows": "playwright test -c playwright.flows.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65",
+    "@playwright/test": "1.66",
     "@resvg/resvg-js": "^2.6.2",
     "@sveltejs/adapter-static": "^4.0.1",
-    "@sveltejs/kit": "3.4",
+    "@sveltejs/kit": "3.5",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tauri-apps/cli": "2.13",
     "@types/markdown-it": "^14.2.0",
-    "svelte": "5.60",
-    "svelte-check": "^4.7.9",
+    "svelte": "5.61",
+    "svelte-check": "^4.8.1",
     "typescript": "^6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   },
   "dependencies": {
     "@fontsource-variable/literata": "5.3",
     "pdfjs-dist": "^6.5.438",
     "prosemirror-commands": "^1.7.2",
-    "prosemirror-history": "^1.5.2",
+    "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-markdown": "1.14",
