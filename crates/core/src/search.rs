@@ -603,7 +603,7 @@ mod tests {
 
     /// The contract DuckDuckGo's pages answer to: a POST with the search in
     /// its form body and a browser's headers. Built, not sent.
-    #[tokio::test]
+    #[test]
     fn a_duckduckgo_request_posts_the_search_in_its_form_body() {
         let http = client().unwrap();
         let url = url(

@@ -187,7 +187,6 @@ impl From<ToolError> for Error {
 /// Validates `args` against `schema` using only structural checks: required
 /// fields present, known properties only, and types where the schema names
 /// them. Keeps the dependency surface small (no separate JSON-schema crate).
-#[must_use]
 fn validate_args(schema: &Value, args: &Value) -> Result<(), String> {
     let obj = args
         .as_object()
@@ -239,10 +238,8 @@ fn validate_args(schema: &Value, args: &Value) -> Result<(), String> {
                         return Err(format!("field `{key}` must be an array"));
                     }
                 }
-                Some("object") => {
-                    if !val.is_object() {
-                        return Err(format!("field `{key}` must be an object"));
-                    }
+                Some("object") if !val.is_object() => {
+                    return Err(format!("field `{key}` must be an object"));
                 }
                 _ => {}
             }
@@ -603,11 +600,10 @@ pub async fn run_tool_loop(
     ctx: &ToolContext,
 ) -> Vec<ToolResult> {
     let mut results = Vec::new();
-    let mut iterations = 0usize;
-    for (name, args) in calls {
-        if iterations >= ctx.max_iterations {
+    for (iteration, (name, args)) in calls.into_iter().enumerate() {
+        if iteration >= ctx.max_iterations {
             results.push(ToolResult::failed(format!(
-                "tool loop stopped: maximum {iterations} iterations reached"
+                "tool loop stopped: maximum {iteration} iterations reached"
             )));
             break;
         }
@@ -615,7 +611,6 @@ pub async fn run_tool_loop(
             results.push(ToolResult::failed("tool loop cancelled"));
             break;
         }
-        iterations += 1;
         results.push(execute_tool(registry, &name, args, ctx).await);
     }
     results

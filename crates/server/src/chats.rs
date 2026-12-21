@@ -373,14 +373,14 @@ fn fetch_problem(failed: &[(String, String)]) -> String {
 /// passage with a stable label.
 fn notebook_context(nb: &Notebook, question: &str) -> String {
     let needle = question.trim().to_lowercase();
-    let terms: Vec<&str> = bowerbird_core::index::query_terms(question);
+    let terms: Vec<String> = bowerbird_core::index::query_terms(question);
     if needle.is_empty() && terms.is_empty() {
         return String::new();
     }
     let matches = |haystack: &str| {
         let lower = haystack.to_lowercase();
         (!needle.is_empty() && lower.contains(&needle))
-            || (!terms.is_empty() && terms.iter().all(|t| lower.contains(t)))
+            || (!terms.is_empty() && terms.iter().all(|t| lower.contains(t.as_str())))
     };
 
     let mut out = String::new();
@@ -461,10 +461,9 @@ async fn run_ask(
     let is_notebook_scope = scope == "notebook" || scope == "hybrid";
 
     let (history, chat, search, coverage, foreign, deep, style, mut plain, chat_excluded) = {
-        let (state, slug, deep, chat, question) = (
+        let (state, slug, chat, question) = (
             state.clone(),
             slug.clone(),
-            is_deep,
             body.chat,
             question.clone(),
         );
