@@ -24,6 +24,7 @@
 	import { StudyRuns } from '#lib/studio.svelte.ts';
 	import AddSources from '#lib/components/AddSources.svelte';
 	import Composer from '#lib/components/Composer.svelte';
+	import Contents from '#lib/components/Contents.svelte';
 	import DropZone from '#lib/components/DropZone.svelte';
 	import Guide from '#lib/components/Guide.svelte';
 	import DraftPane from '#lib/components/DraftPane.svelte';
@@ -55,6 +56,9 @@
 	let guideError = $state<string | null>(null);
 
 	let contentsOpen = $state(false);
+	let contentsCollapsed = $state(false);
+	/** Bumped to focus the sources list when the column is already on screen. */
+	let reveal = $state(0);
 	let addDialog: AddSources;
 	let mergeDialog: MergeNotesDialog;
 	let studyDialog: StudyDialog;
@@ -110,6 +114,12 @@
 	/** Something covers the page, so what's behind it can't be used. */
 	const covered = $derived(modal || (contentsOpen && !wide.current));
 	const included = $derived(notebook?.sources.filter((s) => !s.excluded).length ?? 0);
+	const embedding = $derived(notebook?.embedding);
+	const pending = $derived(additions.pending);
+	const fresh = $derived(additions.fresh);
+	const studySummaries = $derived(studio.sets);
+	const writing = $derived(studio.writing);
+	const reportNames = $derived(reports.writing);
 
 	async function load() {
 		error = null;
@@ -290,6 +300,22 @@
 
 	const openSource = (source: Source) => sheet.open({ sourceId: source.id });
 
+	/** Opens the contents over the page, or brings back the column on wide screens. */
+	function openContents() {
+		if (wide.current) contentsCollapsed = false;
+		else contentsOpen = true;
+	}
+
+	/** The composer's source count: opens the contents, or focuses their sources list. */
+	function revealContents() {
+		if (wide.current) {
+			contentsCollapsed = false;
+			reveal += 1;
+		} else {
+			contentsOpen = true;
+		}
+	}
+
 	async function renameSource(title: string): Promise<string | null> {
 		if (!paneSourceId) return null;
 		try {
@@ -362,18 +388,53 @@
 
 {#if notebook && notebook.sources.length > 0}<a class="skip" href="#question">Skip to the question</a>{/if}
 
-<div class="notebook-page">
+<div class="notebook-page" class:collapsed={contentsCollapsed}>
 	<NotebookHeading
 		{notebook}
 		{error}
 		{covered}
+		showContents={contentsCollapsed}
 		onretry={load}
-		oncontents={() => (contentsOpen = true)}
+		oncontents={openContents}
 		onsearch={() => sheet.open({ search: true })}
 		onstyle={() => notebook && styleDialog.show(notebook.chat)}
 		onexportzip={() => download(api.exportNotebook(slug), `${slug}.zip`)}
 		onexportbib={() => download(api.exportBibtex(slug), `${slug}.bib`)}
 		onrenamed={(next) => (notebook = next)}
+	/>
+
+	<Contents
+		sources={notebook?.sources ?? []}
+		{embedding}
+		active={paneItem}
+		ready={notebook !== null}
+		inert={modal}
+		pending={pending}
+		fresh={fresh}
+		chats={talk.chats}
+		chat={talk.chat}
+		notes={notes}
+		studies={studySummaries}
+		writing={writing}
+		reports={reportNames}
+		bind:open={contentsOpen}
+		{reveal}
+		oncollapse={() => (contentsCollapsed = true)}
+		onadd={() => addDialog.show()}
+		onopen={openSource}
+		onexclude={exclude}
+		onchat={talk.open}
+		onnewchat={talk.startNew}
+		onnote={(id) => sheet.open({ noteId: id })}
+		onnewnote={newNote}
+		onnewreport={() => reportDialog.show()}
+		onstudy={studio.open}
+		onnewstudy={(kind) =>
+			kind === 'mindmap' || kind === 'infographic'
+				? studio.create(kind, 1, 'medium', '')
+				: kind === 'table'
+					? tableDialog.show()
+					: studyDialog.show(kind)}
 	/>
 
 	<main class="text" inert={covered}>
@@ -461,6 +522,7 @@
 						ondepth={(d) => (researchDepth = d)}
 						onask={(q, s, d) => talk.ask(q, s, d)}
 						onstop={() => talk.stop()}
+						onsource={revealContents}
 					/>
 				</div>
 			{/if}
@@ -590,33 +652,70 @@
 />
 
 <style>
-	.notebook-page {
-		display: flex;
-		flex-direction: column;
-		min-height: 100%;
-		width: 100%;
-		max-width: 100%;
-	}
-
-	/* A centered spread: text | margin. The margin column stays
+	/* A centered spread: sources | text | margin. The margin column stays
 	   empty in the grid; quotes float into it from the text, and the passage
-	   sheet covers it, so the text never moves. */
-	.notebook-page > main {
-		--measure: 48rem;
-		--margin-gap: 3rem;
-		--margin: 18rem;
-		--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
+	   sheet covers it, so the text never moves. The widths are fluid so the
+	   spread fits beside the app sidebar and inside the workspace width. */
+	.notebook-page {
+		--sources: clamp(11rem, 14vw, 15rem);
+		--sources-gap: clamp(1rem, 2.2vw, 3.5rem);
+		--measure: clamp(26rem, 36vw, 34rem);
+		--margin-gap: clamp(1rem, 1.8vw, 2.5rem);
+		--margin: clamp(8rem, 12vw, 15rem);
+		--spread: calc(var(--sources) + var(--sources-gap) + var(--measure) + var(--margin-gap) + var(--margin));
+		/* From just past the text column's right edge to the window's edge,
+		   less half the app sidebar's width. */
+		--pane-width: clamp(16rem, calc(50vw - var(--spread) / 2 + var(--margin-gap) / 2 + var(--margin) - 8rem), 36rem);
 		display: grid;
-		grid-template-columns: var(--measure) calc(var(--margin-gap) + var(--margin));
+		grid-template-columns: var(--sources) var(--sources-gap) var(--measure) minmax(0, 1fr);
 		grid-template-rows: auto auto 1fr;
 		grid-template-areas:
-			'head head'
-			'title .'
-			'text .';
-		width: var(--spread);
+			'head head head head'
+			'sources . title .'
+			'sources . text .';
+		width: min(100%, var(--spread));
 		min-height: 100dvh;
 		margin-inline: auto;
 		padding-bottom: 2rem;
+	}
+	@media (min-width: 1240px) {
+		.notebook-page > :global(.contents) {
+			grid-area: sources;
+			position: sticky;
+			top: 3.5rem;
+			align-self: start;
+			max-height: calc(100dvh - 4rem);
+			padding: 3.75rem 0 2rem;
+			overflow-y: auto;
+		}
+	}
+	/* The contents' scrollbar sits out in the gap beside the column rather
+	   than against the checkboxes, and shows while the pointer is over it. */
+	@media (min-width: 1240px) and (pointer: fine) {
+		.notebook-page > :global(.contents) {
+			--scrollbar-thumb: transparent;
+			margin-inline-end: -2rem;
+			padding-inline-end: calc(2rem - var(--scrollbar));
+			scrollbar-gutter: stable;
+		}
+		.notebook-page > :global(.contents:hover),
+		.notebook-page > :global(.contents:focus-within) {
+			--scrollbar-thumb: var(--edge);
+		}
+	}
+	/* The column collapsed on a wide screen: the text fills the centre. */
+	@media (min-width: 1240px) {
+		.notebook-page.collapsed {
+			--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
+			grid-template-columns: var(--measure) minmax(0, 1fr);
+			grid-template-areas:
+				'head head'
+				'title .'
+				'text .';
+		}
+		.notebook-page.collapsed > :global(.contents) {
+			display: none;
+		}
 	}
 
 	.skip {
@@ -738,9 +837,23 @@
 		overflow-wrap: anywhere;
 	}
 
+	/* Without room for the contents column, the contents open as a drawer
+	   from the running head. */
+	@media (max-width: 1239px) {
+		.notebook-page {
+			--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
+			grid-template-columns: var(--measure) minmax(0, 1fr);
+			grid-template-rows: auto auto 1fr;
+			grid-template-areas:
+				'head head'
+				'title .'
+				'text .';
+		}
+	}
+
 	/* No margin: one column, and quotes follow each answer. */
 	@media (max-width: 959px) {
-		.notebook-page > main {
+		.notebook-page {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas: 'head' 'title' 'text';
 			width: min(100% - 3rem, var(--measure));
@@ -748,11 +861,11 @@
 	}
 
 	@media (max-width: 719px) {
-		.notebook-page > main {
+		.notebook-page {
 			--strip: calc(3.4rem + env(safe-area-inset-bottom));
 			grid-template-rows: auto auto 1fr;
 			grid-template-areas: 'head' 'title' 'text';
-			width: calc(100% - 2rem);
+			width: 100%;
 			padding-bottom: var(--strip);
 		}
 		.composer-dock {
