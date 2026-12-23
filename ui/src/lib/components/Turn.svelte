@@ -22,6 +22,7 @@
 		queries = [],
 		sites = [],
 		webSources = [],
+		context = [],
 		warnings = [],
 		since = 0,
 		onopen,
@@ -56,6 +57,8 @@
 		sites?: string[];
 		/** The pages read, with titles and letters, while the answer streams. */
 		webSources?: WebSource[];
+		/** Notes, past conversations, and study sets the notebook added as context. */
+		context?: string[];
 		/** What the web search couldn't get, so the answer says what it
 		 * carries on without rather than looking web-grounded. */
 		warnings?: WebWarning[];
@@ -244,8 +247,14 @@
 			{/if}
 			{#if onstop}<button class="action" onclick={onstop}>Stop</button>{/if}
 		</p>
-		{#if queries.length || sites.length}
+		{#if queries.length || sites.length || context.length}
 			<div class="steps" aria-label={t('web.searching')}>
+				{#if context.length}
+					<p class="step">
+						<span class="step-label">Notebook context</span>
+						{#each context as item, k (k)}<span class="q">{item}</span>{/each}
+					</p>
+				{/if}
 				{#if queries.length}
 					<p class="step">
 						<span class="step-label">{t('web.searching')}</span>

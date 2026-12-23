@@ -49,6 +49,8 @@ export type LiveRequest = {
 	sites: string[];
 	/** The pages read, with titles and letters, until the answer is saved. */
 	webSources: WebSource[];
+	/** Notes, past conversations, and study sets added as context. */
+	context: string[];
 	/** What the web search failed to get, once the server says. */
 	warnings: WebWarning[];
 	since: number;
@@ -140,6 +142,7 @@ export class Conversation {
 			queries: [],
 			sites: [],
 			webSources: [],
+			context: [],
 			warnings: [],
 			since: Date.now(),
 			controller
@@ -206,6 +209,9 @@ web_search: ({ queries }) => {
 				web_sources: ({ sites, sources }) => {
 					live.sites = sites;
 					live.webSources = sources ?? [];
+				},
+				context: ({ items }) => {
+					live.context = items;
 				},
 				web_error: (warning) => {
 					// The part that succeeded is still used: the warning says

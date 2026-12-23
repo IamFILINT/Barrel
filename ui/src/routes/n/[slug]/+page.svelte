@@ -499,6 +499,7 @@
 					queries={request.queries}
 					sites={request.sites}
 					webSources={request.webSources}
+					context={request.context}
 					warnings={request.warnings}
 					since={request.since}
 					onopen={sheet.openCitations}

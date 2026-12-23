@@ -483,6 +483,8 @@ export type AskHandlers = {
 	web_search?: (payload: { queries: string[]; coverage?: string }) => void;
 	/** The pages the search read, with the titles and letters they're cited by. */
 	web_sources?: (payload: { sites: string[]; sources: WebSource[] }) => void;
+	/** Notes, past conversations, and study sets the notebook added as context. */
+	context?: (payload: { items: string[] }) => void;
 	/** A web search or a page fetch that failed, in whole or in part. */
 	web_error?: (payload: WebWarning) => void;
 	error: (message: string) => void;
@@ -565,6 +567,7 @@ export function ask(
 			else if (event === 'followups') on.followups?.(payload);
 			else if (event === 'web_search') on.web_search?.(payload);
 			else if (event === 'web_sources') on.web_sources?.(payload);
+			else if (event === 'context') on.context?.(payload);
 			else if (event === 'web_error') on.web_error?.(payload);
 			else if (event === 'error') on.error(payload.error);
 		},

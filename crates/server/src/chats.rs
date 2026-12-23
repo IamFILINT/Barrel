@@ -367,15 +367,74 @@ fn fetch_problem(failed: &[(String, String)]) -> String {
     }
 }
 
-/// Notes and past conversations whose text mentions the question's terms,
-/// formatted as extra context the answer may draw on. Kept separate from
-/// sourced passages: a match here is supporting material, not a citable
-/// passage with a stable label.
-fn notebook_context(nb: &Notebook, question: &str) -> String {
+/// Plain text of a study set, so its material can be matched and quoted as
+/// supporting context.
+fn study_text(set: &bowerbird_core::study::StudySet) -> String {
+    fn walk(node: &bowerbird_core::study::MapNode, out: &mut String) {
+        out.push('\n');
+        out.push_str(&node.title);
+        for child in &node.children {
+            walk(child, out);
+        }
+    }
+    let mut out = String::new();
+    if !set.title.is_empty() {
+        out.push_str(&set.title);
+    }
+    for card in &set.cards {
+        out.push_str(&format!("\n{} — {}", card.front, card.back));
+    }
+    for question in &set.questions {
+        out.push_str(&format!("\n{}", question.question));
+        for choice in &question.choices {
+            out.push_str(&format!("\n{choice}"));
+        }
+        if !question.explanation.is_empty() {
+            out.push_str(&format!("\n{}", question.explanation));
+        }
+    }
+    if let Some(table) = &set.table {
+        out.push_str(&format!("\n{}", table.columns.join(" | ")));
+        for row in &table.rows {
+            out.push_str(&format!("\n{}", row.cells.join(" | ")));
+        }
+    }
+    for slide in &set.slides {
+        out.push_str(&format!("\n{}\n{}", slide.title, slide.points.join("\n")));
+    }
+    if let Some(map) = &set.map {
+        walk(map, &mut out);
+    }
+    if let Some(info) = &set.infographic {
+        if !info.subtitle.is_empty() {
+            out.push_str(&format!("\n{}", info.subtitle));
+        }
+        for fact in info
+            .figures
+            .iter()
+            .chain(&info.timeline)
+            .chain(&info.points)
+        {
+            out.push_str(&format!("\n{}: {}", fact.head, fact.text));
+        }
+    }
+    if let Some(audio) = &set.audio {
+        for line in &audio.lines {
+            out.push_str(&format!("\n{}", line.text));
+        }
+    }
+    out
+}
+
+/// Notes, past conversations, and study material whose text mentions the
+/// question's terms, formatted as extra context the answer may draw on. Kept
+/// separate from sourced passages: a match here is supporting material, not a
+/// citable passage with a stable label.
+fn notebook_context(nb: &Notebook, question: &str) -> (String, Vec<String>) {
     let needle = question.trim().to_lowercase();
     let terms: Vec<String> = bowerbird_core::index::query_terms(question);
     if needle.is_empty() && terms.is_empty() {
-        return String::new();
+        return (String::new(), Vec::new());
     }
     let matches = |haystack: &str| {
         let lower = haystack.to_lowercase();
@@ -384,6 +443,7 @@ fn notebook_context(nb: &Notebook, question: &str) -> String {
     };
 
     let mut out = String::new();
+    let mut used: Vec<String> = Vec::new();
     let mut count = 0usize;
     const MAX: usize = 6;
 
@@ -402,6 +462,7 @@ fn notebook_context(nb: &Notebook, question: &str) -> String {
                     title,
                     retrieve::snippet_around(&plain, question, 300)
                 ));
+                used.push(format!("Note “{title}”"));
                 count += 1;
             }
         }
@@ -430,18 +491,58 @@ fn notebook_context(nb: &Notebook, question: &str) -> String {
                         chat_title,
                         retrieve::snippet_around(&plain, question, 300)
                     ));
+                    used.push(format!("Earlier conversation “{chat_title}”"));
                     count += 1;
                 }
             }
         }
     }
 
+    // Study sets the reader made from the same sources join as supporting
+    // material too, so chat can use a quiz, table, or deck it already has.
+    if let Ok(items) = nb.items("studio", "json") {
+        for item in items {
+            if count >= MAX {
+                break;
+            }
+            let path = nb.dir.join("studio").join(format!("{}.json", item.id));
+            let Ok(raw) = std::fs::read_to_string(path) else {
+                continue;
+            };
+            let Ok(set) = serde_json::from_str::<bowerbird_core::study::StudySet>(&raw) else {
+                continue;
+            };
+            let plain = study_text(&set);
+            if matches(&set.title) || matches(&plain) {
+                let kind = match set.kind {
+                    bowerbird_core::study::Kind::Flashcards => "flashcards",
+                    bowerbird_core::study::Kind::Quiz => "quiz",
+                    bowerbird_core::study::Kind::MindMap => "mind map",
+                    bowerbird_core::study::Kind::Table => "table",
+                    bowerbird_core::study::Kind::Slides => "slides",
+                    bowerbird_core::study::Kind::Infographic => "infographic",
+                    bowerbird_core::study::Kind::Audio => "audio overview",
+                };
+                out.push_str(&format!(
+                    "\nStudy set “{}” ({kind}):\n{}\n",
+                    set.title,
+                    retrieve::snippet_around(&plain, question, 300)
+                ));
+                used.push(format!("Study set “{}” ({kind})", set.title));
+                count += 1;
+            }
+        }
+    }
+
     if out.is_empty() {
-        String::new()
+        (String::new(), Vec::new())
     } else {
-        format!(
-            "\n---\nFrom this notebook's notes and past conversations:{}\n---",
-            out
+        (
+            format!(
+                "\n---\nFrom this notebook's notes, past conversations, and study material:{}\n---",
+                out
+            ),
+            used,
         )
     }
 }
@@ -461,12 +562,8 @@ async fn run_ask(
     let is_notebook_scope = scope == "notebook" || scope == "hybrid";
 
     let (history, chat, search, coverage, foreign, deep, style, mut plain, chat_excluded) = {
-        let (state, slug, chat, question) = (
-            state.clone(),
-            slug.clone(),
-            body.chat,
-            question.clone(),
-        );
+        let (state, slug, chat, question) =
+            (state.clone(), slug.clone(), body.chat, question.clone());
         blocking(move || {
             // Before opening: the sync below drops what the opened notebook
             // doesn't list, such as a source added while waiting for the lock.
@@ -621,19 +718,21 @@ async fn run_ask(
     // In web scope the notebook contributes nothing, even when it has
     // sources: the answer is written from the pages just fetched.
     let include_notebook = is_notebook_scope;
-    let (nb, ctx, prompt) = if plain {
+    let (nb, ctx, prompt, context_used) = if plain {
         let (state, slug, question) = (state.clone(), slug.clone(), question.clone());
-        blocking(move || -> ApiResult<(Notebook, Context, String)> {
-            let lock = state.lock_for(&slug);
-            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-            let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-            let ctx = Context {
-                hits: Vec::new(),
-                passages: Vec::new(),
-                web: Vec::new(),
-            };
-            Ok((nb, ctx, question))
-        })
+        blocking(
+            move || -> ApiResult<(Notebook, Context, String, Vec<String>)> {
+                let lock = state.lock_for(&slug);
+                let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+                let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+                let ctx = Context {
+                    hits: Vec::new(),
+                    passages: Vec::new(),
+                    web: Vec::new(),
+                };
+                Ok((nb, ctx, question, Vec::new()))
+            },
+        )
         .await?
     } else {
         let (question, state, slug, chat_excluded, web_passages, web_sources) = (
@@ -644,55 +743,66 @@ async fn run_ask(
             web_passages,
             web_sources,
         );
-        blocking(move || -> ApiResult<(Notebook, Context, String)> {
-            let lock = state.lock_for(&slug);
-            let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-            let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-            let (index, _) = Index::open_synced(&nb)?;
-            let mut ctx = if include_notebook {
-                let mut ctx = match &picks {
-                    Some(picks) => {
-                        retrieve::gather_with_sections(&index, &nb, &search, picks, &chat_excluded)?
+        blocking(
+            move || -> ApiResult<(Notebook, Context, String, Vec<String>)> {
+                let lock = state.lock_for(&slug);
+                let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+                let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
+                let (index, _) = Index::open_synced(&nb)?;
+                let mut ctx = if include_notebook {
+                    let mut ctx = match &picks {
+                        Some(picks) => retrieve::gather_with_sections(
+                            &index,
+                            &nb,
+                            &search,
+                            picks,
+                            &chat_excluded,
+                        )?,
+                        None => retrieve::gather(&index, &nb, &search, &chat_excluded)?,
+                    };
+                    if ctx.passages.is_empty() {
+                        ctx = retrieve::gather_overview(&index, &nb, &chat_excluded)?;
                     }
-                    None => retrieve::gather(&index, &nb, &search, &chat_excluded)?,
+                    ctx
+                } else {
+                    Context {
+                        hits: Vec::new(),
+                        passages: Vec::new(),
+                        web: Vec::new(),
+                    }
                 };
-                if ctx.passages.is_empty() {
-                    ctx = retrieve::gather_overview(&index, &nb, &chat_excluded)?;
+                // Web passages take what room the notebook's left in the prompt,
+                // and only the pages that made it in are named in the outline
+                // and saved with the answer.
+                let mut used: usize = ctx.passages.iter().map(|p| p.text.len()).sum();
+                let mut kept: Vec<Passage> = Vec::new();
+                for passage in web_passages {
+                    if used + passage.text.len() <= retrieve::CHAR_BUDGET {
+                        used += passage.text.len();
+                        kept.push(passage);
+                    }
                 }
-                ctx
-            } else {
-                Context {
-                    hits: Vec::new(),
-                    passages: Vec::new(),
-                    web: Vec::new(),
+                let kept_ids: HashSet<&str> = kept.iter().map(|p| p.source_id.as_str()).collect();
+                ctx.web = web_sources
+                    .into_iter()
+                    .filter(|source| kept_ids.contains(source.id.as_str()))
+                    .collect();
+                ctx.passages.extend(kept);
+                let mut prompt = ask::prompt(&index, &nb, &ctx, &question)?;
+                let mut context_used: Vec<String> = Vec::new();
+                // In notebook and hybrid scope, notes, earlier conversations, and
+                // study material whose text mentions the question's terms join as
+                // extra context. In web scope the notebook contributes nothing.
+                if include_notebook {
+                    let (ctx_text, items) = notebook_context(&nb, &question);
+                    if !ctx_text.is_empty() {
+                        prompt.push_str(&ctx_text);
+                    }
+                    context_used = items;
                 }
-            };
-            // Web passages take what room the notebook's left in the prompt,
-            // and only the pages that made it in are named in the outline
-            // and saved with the answer.
-            let mut used: usize = ctx.passages.iter().map(|p| p.text.len()).sum();
-            let mut kept: Vec<Passage> = Vec::new();
-            for passage in web_passages {
-                if used + passage.text.len() <= retrieve::CHAR_BUDGET {
-                    used += passage.text.len();
-                    kept.push(passage);
-                }
-            }
-            let kept_ids: HashSet<&str> = kept.iter().map(|p| p.source_id.as_str()).collect();
-            ctx.web = web_sources
-                .into_iter()
-                .filter(|source| kept_ids.contains(source.id.as_str()))
-                .collect();
-            ctx.passages.extend(kept);
-            let mut prompt = ask::prompt(&index, &nb, &ctx, &question)?;
-            // Notes and earlier conversations whose text mentions the
-            // question's terms join as extra context, not citable passages.
-            let ctx_text = notebook_context(&nb, &question);
-            if !ctx_text.is_empty() {
-                prompt.push_str(&ctx_text);
-            }
-            Ok((nb, ctx, prompt))
-        })
+                Ok((nb, ctx, prompt, context_used))
+            },
+        )
         .await?
     };
     if !plain && ctx.passages.is_empty() {
@@ -701,6 +811,13 @@ async fn run_ask(
             "This notebook has no readable text yet. Add a PDF, a link, or pasted text first."
                 .into(),
         ));
+    }
+    if !context_used.is_empty() {
+        send_event(
+            &tx,
+            "context",
+            &serde_json::json!({ "items": context_used }),
+        );
     }
     let mut letters: Vec<String> = Vec::new();
     for passage in &ctx.passages {
@@ -964,6 +1081,50 @@ mod tests {
 
     use super::*;
     use crate::tests::test_state;
+
+    #[test]
+    fn notebook_context_includes_matching_study_material() {
+        use bowerbird_core::study::{Card, Difficulty, Kind, StudySet};
+
+        let dir = std::env::temp_dir().join(format!("bowerbird-context-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb = Notebook::open_or_create(&dir, "Study").unwrap();
+        let set = StudySet {
+            kind: Kind::Flashcards,
+            title: "Westphalia deck".to_string(),
+            created: 0,
+            model: "test".to_string(),
+            difficulty: Difficulty::Medium,
+            topic: String::new(),
+            cards: vec![Card {
+                front: "When was the Peace of Westphalia signed?".to_string(),
+                back: "In 1648.".to_string(),
+                citation: None,
+                level: 0,
+                due: 0,
+            }],
+            questions: Vec::new(),
+            attempts: Vec::new(),
+            map: None,
+            table: None,
+            slides: Vec::new(),
+            infographic: None,
+            audio: None,
+        };
+        std::fs::create_dir_all(nb.dir.join("studio")).unwrap();
+        std::fs::write(
+            nb.dir.join("studio").join("deck.json"),
+            serde_json::to_string(&set).unwrap(),
+        )
+        .unwrap();
+        let (ctx, items) = notebook_context(&nb, "When was the Peace of Westphalia signed?");
+        assert!(ctx.contains("Westphalia deck"));
+        assert!(ctx.contains("Study set"));
+        assert!(items.iter().any(|item| item.contains("Westphalia deck")));
+        let (unrelated, unrelated_items) = notebook_context(&nb, "How do bowerbirds build a nest?");
+        assert!(unrelated.is_empty());
+        assert!(unrelated_items.is_empty());
+    }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_question_waiting_for_the_notebook_keeps_what_was_added_meanwhile() {
