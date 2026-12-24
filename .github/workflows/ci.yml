@@ -74,6 +74,7 @@ jobs:
       - run: cargo build -p bowerbird-server --locked
       - run: ui/node_modules/.bin/playwright install --with-deps chromium
       - run: npm --prefix ui run test:flows
+      - run: npm --prefix ui run test:quick
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -92,6 +93,7 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: npm --prefix ui ci
       - run: npm --prefix ui run check
+      - run: npm --prefix ui run test:unit
 
   # DuckDuckGo's pages, read as Bowerbird reads them. A refusal, or a page
   # that changed its layout, is reported but nothing hangs on it: the
