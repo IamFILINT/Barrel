@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::sync::PoisonError;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::extract::{Path as UrlPath, State};
@@ -14,7 +14,7 @@ use bowerbird_core::ask::{self, Answer, Citation, Exchange, Timings};
 use bowerbird_core::cite::{self, Piece};
 use bowerbird_core::export;
 use bowerbird_core::index::Index;
-use bowerbird_core::notebook::{Notebook, letter_index};
+use bowerbird_core::notebook::{ChatStyle, Notebook, letter_index};
 use bowerbird_core::retrieve::{self, Context, Passage, WebSource};
 use bowerbird_core::search;
 use bowerbird_core::settings::Settings;
@@ -32,8 +32,8 @@ const HISTORY_TURNS: usize = 3;
 pub(crate) struct Question {
     question: String,
     /// Search scope: web, notebook, or hybrid.
-    #[serde(default = "default_scope")]
-    scope: String,
+    #[serde(default)]
+    scope: SearchScope,
     /// Research depth: quick, deep, or comprehensive.
     #[serde(default = "default_depth")]
     depth: String,
@@ -47,8 +47,27 @@ pub(crate) struct Question {
     excluded_sources: Vec<String>,
 }
 
-fn default_scope() -> String {
-    "hybrid".to_string()
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum SearchScope {
+    Web,
+    Notebook,
+    #[default]
+    Hybrid,
+}
+
+impl SearchScope {
+    fn searches_web(self, automatic_hybrid: bool) -> bool {
+        match self {
+            Self::Web => true,
+            Self::Notebook => false,
+            Self::Hybrid => automatic_hybrid,
+        }
+    }
+
+    fn includes_notebook(self) -> bool {
+        self != Self::Web
+    }
 }
 
 fn default_depth() -> String {
@@ -71,13 +90,17 @@ pub(crate) async fn ask_question(
         ));
     }
     {
+        let include_notebook = body.scope.includes_notebook();
         let (library, slug, chat) = (state.library.clone(), slug.clone(), body.chat.clone());
         blocking(move || {
             let nb = Notebook::open(&notebook_dir(&library, &slug)?)?;
             if let Some(chat) = &chat {
                 nb.item_path("chats", chat, "jsonl")?;
             }
-            usable_sources(&nb)
+            if include_notebook {
+                usable_sources(&nb)?;
+            }
+            Ok::<(), ApiError>(())
         })
         .await?;
     }
@@ -232,7 +255,9 @@ async fn fetch_web_evidence(
     let mut hits = search::merge(searched.into_iter().filter_map(Result::ok).collect());
     // A page already among the sources is cited from the notebook, not
     // fetched again beside it.
-    hits.retain(|hit| !known_urls.contains(&hit.url));
+    if !force {
+        hits.retain(|hit| !known_urls.contains(&hit.url));
+    }
     hits.truncate(WEB_SOURCES_MAX);
     if hits.is_empty() {
         send_event(
@@ -555,11 +580,10 @@ async fn run_ask(
     tx: tokio::sync::mpsc::UnboundedSender<SseEvent>,
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
-    let scope = body.scope.clone();
+    let scope = body.scope;
     let depth = body.depth.clone();
+    let include_notebook = scope.includes_notebook();
     let is_deep = depth == "deep" || depth == "comprehensive";
-    let is_web_scope = scope == "web" || scope == "hybrid";
-    let is_notebook_scope = scope == "notebook" || scope == "hybrid";
 
     let (history, chat, search, coverage, foreign, deep, style, mut plain, chat_excluded) = {
         let (state, slug, chat, question) =
@@ -571,20 +595,44 @@ async fn run_ask(
             let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             let dir = notebook_dir(&state.library, &slug)?;
             let nb = Notebook::open(&dir)?;
-            let style = nb.chat.clone();
+            let style = if include_notebook {
+                nb.chat.clone()
+            } else {
+                ChatStyle::default()
+            };
             let chat = chat.unwrap_or_else(|| nb.new_item_id("chats", "jsonl"));
             let log = read_chat(&nb, &chat)?;
-            let history: Vec<Exchange> = log[log.len().saturating_sub(HISTORY_TURNS)..]
-                .iter()
-                .map(Exchange::from)
-                .collect();
-            // Chat-level excluded sources: from the last answer and the request.
-            let chat_excluded: Vec<String> = log
+            // Exclusions belong to the conversation and must survive a Web
+            // turn. They remain local bookkeeping, not a model input.
+            let mut chat_excluded: Vec<String> = log
                 .last()
                 .map(|a| a.excluded_sources.clone())
                 .unwrap_or_default()
                 .into_iter()
-                .chain(body.excluded_sources.clone())
+                .chain(body.excluded_sources)
+                .collect();
+            chat_excluded.sort_unstable();
+            chat_excluded.dedup();
+
+            // Web-only requests start with the current question. Reusing the
+            // previous answer or source-language samples would send notebook
+            // information outside the selected scope.
+            if !include_notebook {
+                return Ok((
+                    Vec::new(),
+                    chat,
+                    question,
+                    retrieve::Coverage::Weak,
+                    None,
+                    None,
+                    style,
+                    true,
+                    chat_excluded,
+                ));
+            }
+            let history: Vec<Exchange> = log[log.len().saturating_sub(HISTORY_TURNS)..]
+                .iter()
+                .map(Exchange::from)
                 .collect();
             let search =
                 retrieve::search_text(&question, history.last().map(|e| e.question.as_str()));
@@ -598,7 +646,7 @@ async fn run_ask(
             // Scope: notebook - only use notebook sources, no web search
             // Scope: web - only use web search, no notebook sources
             // Scope: hybrid - use both (current behavior)
-            let use_notebook = is_notebook_scope && !nb.sources.is_empty();
+            let use_notebook = !nb.sources.is_empty();
 
             // With no sources and notebook scope, this is an ordinary conversation
             if !use_notebook {
@@ -665,37 +713,53 @@ async fn run_ask(
     let mut web_sources: Vec<WebSource> = Vec::new();
     // `search` carries the previous question into a short follow-up, so an old
     // chat searches for what the follow-up is actually about.
-    let auto_web_search = state.settings().search.auto_web_search && is_web_scope;
-    if auto_web_search {
-        match fetch_web_evidence(
-            &state,
-            &slug,
-            &search,
-            coverage,
-            scope == "web",
-            &helper_client,
-            &helper_model,
-            &tx,
+    if scope.searches_web(state.settings().search.auto_web_search) {
+        const WEB_RESEARCH_LIMIT: Duration = Duration::from_secs(22);
+        let result = tokio::time::timeout(
+            WEB_RESEARCH_LIMIT,
+            fetch_web_evidence(
+                &state,
+                &slug,
+                &search,
+                coverage,
+                scope == SearchScope::Web,
+                &helper_client,
+                &helper_model,
+                &tx,
+            ),
         )
-        .await
-        {
-            Ok((passages, sources)) if !passages.is_empty() => {
+        .await;
+        match result {
+            Ok(Ok((passages, sources))) if !passages.is_empty() => {
                 plain = false;
                 web_passages = passages;
                 web_sources = sources;
             }
-            // No search was needed, or found nothing: the answer carries on
-            // from the notebook rather than failing with the search.
-            Ok(_) => {}
-            // A search that failed says so before the answer, rather than
-            // being answered as though the web had been searched.
-            Err(ApiError(_, message)) => {
+            Ok(Ok(_)) => {}
+            Ok(Err(ApiError(_, message))) => {
                 send_event(
                     &tx,
                     "web_error",
-                    &serde_json::json!({ "stage": "search", "status": "failed", "message": message }),
+                    &serde_json::json!({
+                        "stage": "search", "status": "failed", "message": message
+                    }),
                 );
             }
+            Err(_) => {
+                send_event(
+                    &tx,
+                    "web_error",
+                    &serde_json::json!({
+                        "stage": "search", "status": "failed", "message": "Web research took more than 22 seconds."
+                    }),
+                );
+            }
+        }
+        if scope == SearchScope::Web && web_passages.is_empty() {
+            return Err(ApiError(
+                StatusCode::BAD_GATEWAY,
+                "No usable web evidence was found. Try again or choose Notebook or Hybrid. No unsourced answer was written.".into(),
+            ));
         }
     }
     // A question in another language than the sources is searched in theirs
@@ -717,7 +781,7 @@ async fn run_ask(
 
     // In web scope the notebook contributes nothing, even when it has
     // sources: the answer is written from the pages just fetched.
-    let include_notebook = is_notebook_scope;
+    let did_deep_notebook_search = picks.is_some();
     let (nb, ctx, prompt, context_used) = if plain {
         let (state, slug, question) = (state.clone(), slug.clone(), question.clone());
         blocking(
@@ -748,20 +812,24 @@ async fn run_ask(
                 let lock = state.lock_for(&slug);
                 let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
                 let nb = Notebook::open(&notebook_dir(&state.library, &slug)?)?;
-                let (index, _) = Index::open_synced(&nb)?;
-                let mut ctx = if include_notebook {
+                let index = if include_notebook {
+                    Some(Index::open_synced(&nb)?.0)
+                } else {
+                    None
+                };
+                let mut ctx = if let Some(index) = &index {
                     let mut ctx = match &picks {
                         Some(picks) => retrieve::gather_with_sections(
-                            &index,
+                            index,
                             &nb,
                             &search,
                             picks,
                             &chat_excluded,
                         )?,
-                        None => retrieve::gather(&index, &nb, &search, &chat_excluded)?,
+                        None => retrieve::gather(index, &nb, &search, &chat_excluded)?,
                     };
                     if ctx.passages.is_empty() {
-                        ctx = retrieve::gather_overview(&index, &nb, &chat_excluded)?;
+                        ctx = retrieve::gather_overview(index, &nb, &chat_excluded)?;
                     }
                     ctx
                 } else {
@@ -788,7 +856,10 @@ async fn run_ask(
                     .filter(|source| kept_ids.contains(source.id.as_str()))
                     .collect();
                 ctx.passages.extend(kept);
-                let mut prompt = ask::prompt(&index, &nb, &ctx, &question)?;
+                let mut prompt = match &index {
+                    Some(index) => ask::prompt(index, &nb, &ctx, &question)?,
+                    None => ask::web_prompt(&ctx, &question),
+                };
                 let mut context_used: Vec<String> = Vec::new();
                 // In notebook and hybrid scope, notes, earlier conversations, and
                 // study material whose text mentions the question's terms join as
@@ -808,8 +879,12 @@ async fn run_ask(
     if !plain && ctx.passages.is_empty() {
         return Err(ApiError(
             StatusCode::NOT_FOUND,
-            "This notebook has no readable text yet. Add a PDF, a link, or pasted text first."
-                .into(),
+            if include_notebook {
+                "This notebook has no readable text yet. Add a PDF, a link, or pasted text first."
+                    .into()
+            } else {
+                "No web passages fit the answer. Try a more specific web question.".into()
+            },
         ));
     }
     if !context_used.is_empty() {
@@ -842,9 +917,9 @@ async fn run_ask(
     );
 
     let system = if plain {
-        ask::plain_system_prompt(&nb.chat)
+        ask::plain_system_prompt(&style)
     } else {
-        ask::system_prompt(&nb.chat)
+        ask::system_prompt(&style)
     };
     let mut thinking_buf = String::new();
     let mut answer = ask::answer(
@@ -868,7 +943,7 @@ async fn run_ask(
     )
     .await?;
     answer.thinking = thinking_buf;
-    answer.deep = (depth == "deep" || depth == "comprehensive") && !plain;
+    answer.deep = did_deep_notebook_search && !plain;
     answer.excluded_sources = chat_excluded;
     answer.web = ctx.web.clone();
 
@@ -885,7 +960,13 @@ async fn run_ask(
             let lock = state.lock_for(&slug);
             let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             nb.append_chat(&chat, &answer)?;
-            TurnView::new(answer, &Index::open(&nb.index_path())?)
+            if include_notebook {
+                TurnView::new(answer, &Index::open(&nb.index_path())?)
+            } else {
+                // Request-scoped web pages have no stored figures; serving
+                // this response does not need the notebook's local index.
+                Ok(TurnView::from(answer))
+            }
         })
         .await?
     };
@@ -1126,6 +1207,43 @@ mod tests {
         assert!(unrelated_items.is_empty());
     }
 
+    #[test]
+    fn search_scope_distinguishes_explicit_web_from_automatic_hybrid() {
+        let cases = [
+            (SearchScope::Notebook, false, false, true),
+            (SearchScope::Notebook, true, false, true),
+            (SearchScope::Hybrid, false, false, true),
+            (SearchScope::Hybrid, true, true, true),
+            (SearchScope::Web, false, true, false),
+            (SearchScope::Web, true, true, false),
+        ];
+        for (scope, automatic, searches_web, notebook) in cases {
+            assert_eq!(scope.searches_web(automatic), searches_web);
+            assert_eq!(scope.includes_notebook(), notebook);
+        }
+    }
+
+    #[test]
+    fn older_clients_default_to_hybrid_and_invalid_scopes_are_refused() {
+        let old: Question = serde_json::from_str(r#"{"question":"Example"}"#).unwrap();
+        assert_eq!(old.scope, SearchScope::Hybrid);
+        for (input, mode) in [
+            ("web", SearchScope::Web),
+            ("notebook", SearchScope::Notebook),
+            ("hybrid", SearchScope::Hybrid),
+        ] {
+            let input = format!(r#"{{"question":"Example","scope":"{input}"}}"#);
+            assert_eq!(
+                serde_json::from_str::<Question>(&input).unwrap().scope,
+                mode
+            );
+        }
+        assert!(
+            serde_json::from_str::<Question>(r#"{"question":"Example","scope":"invalid"}"#)
+                .is_err()
+        );
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn a_question_waiting_for_the_notebook_keeps_what_was_added_meanwhile() {
         let (state, library) = test_state("ask-race");
@@ -1142,7 +1260,7 @@ mod tests {
             "history".to_string(),
             Question {
                 question: "When was the peace signed?".to_string(),
-                scope: "hybrid".to_string(),
+                scope: SearchScope::Hybrid,
                 depth: "quick".to_string(),
                 _deep: false,
                 chat: None,

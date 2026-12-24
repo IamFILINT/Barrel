@@ -271,8 +271,22 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
             off.join("\n")
         ));
     }
+    append_passages(&mut out, &ctx.passages, question);
+    Ok(out)
+}
+
+/// A web-only prompt has no dependency on the notebook/index. In particular
+/// it cannot append titles of excluded local sources or their passages.
+pub fn web_prompt(ctx: &Context, question: &str) -> String {
+    let mut out = String::from("Sources (web pages fetched for this question):\n");
+    out.push_str(&retrieve::web_outline(&ctx.web));
+    append_passages(&mut out, &ctx.passages, question);
+    out
+}
+
+fn append_passages(out: &mut String, passages: &[retrieve::Passage], question: &str) {
     out.push_str("\nPassages:\n");
-    for p in &ctx.passages {
+    for p in passages {
         out.push_str(&format!("\n[{}]", p.label));
         match (p.page_start, p.page_end) {
             (Some(a), Some(b)) if a != b => out.push_str(&format!(" pages {a}-{b}")),
@@ -288,15 +302,13 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
     }
     // `cite::verify` needs 8 characters, more than a short phrase can be in
     // these scripts.
-    if ctx
-        .passages
+    if passages
         .iter()
         .any(|p| p.text.chars().any(cite::writes_syllables))
     {
         out.push_str("\nQuote at least 8 characters from Chinese, Japanese or Korean text.\n");
     }
     out.push_str(&format!("\nQuestion: {question}\n"));
-    Ok(out)
 }
 
 /// Streams the answer. `started` is when the user sent the question, so the

@@ -133,6 +133,19 @@ fn build_client(
     let http = genai::WebConfig::default()
         .apply_to_builder(crate::http::client())
         .user_agent(concat!("Bowerbird/", env!("CARGO_PKG_VERSION")))
+        // A redirected inference request can contain notebook excerpts.
+        // Do not forward them to a different origin, even without the key.
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5
+                || attempt
+                    .previous()
+                    .first()
+                    .is_some_and(|url| url.origin() != attempt.url().origin())
+            {
+                return attempt.stop();
+            }
+            attempt.follow()
+        }))
         // genai's adaptive window starts at 64 KiB, and h2 sizes its allowance
         // for unread small frames from the window: tokens arriving faster than
         // the stream is read would close the connection with ENHANCE_YOUR_CALM.
@@ -149,32 +162,21 @@ fn build_client(
                 // The built-in model always goes to the operator's endpoint;
                 // a legacy model_server setting can't redirect it.
                 let builtin = name == crate::settings::BUILTIN_MODEL;
-                let configured = if builtin {
-                    None
-                } else {
+                if builtin {
+                    let route = builtin_route().map_err(genai::resolver::Error::Custom)?;
+                    target.model = ModelIden::new(AdapterKind::OpenAI, route.model);
+                    target.endpoint = Endpoint::from_owned(route.endpoint);
+                    target.auth = AuthData::from_single(route.key);
+                } else if let Some(endpoint) =
                     settings.model_server.as_deref().and_then(server_endpoint)
-                };
-                let endpoint = match configured {
-                    Some(endpoint) => Some(endpoint),
-                    None if builtin => server_endpoint(crate::settings::builtin_endpoint()),
-                    None => None,
-                };
-                if let Some(endpoint) = endpoint {
-                    // Ollama, LM Studio and llama.cpp speak OpenAI's protocol
-                    // and take any key, so "none" is fine when no key is
-                    // saved. The built-in endpoint always uses its shared key,
-                    // never a user key or a cloud provider's.
-                    let auth = if builtin {
-                        AuthData::from_single(crate::settings::BUILTIN_ENDPOINT_KEY)
-                    } else {
-                        settings
-                            .key(crate::settings::MODEL_SERVER_KEY_ENV)
-                            .map(AuthData::from_single)
-                            .unwrap_or_else(|| AuthData::from_single("none"))
-                    };
+                {
                     target.model = ModelIden::new(AdapterKind::OpenAI, name);
                     target.endpoint = Endpoint::from_owned(endpoint);
-                    target.auth = auth;
+                    target.auth = AuthData::from_single(
+                        settings
+                            .key(crate::settings::MODEL_SERVER_KEY_ENV)
+                            .unwrap_or_else(|| "none".into()),
+                    );
                 }
             } else if target.model.adapter_kind == AdapterKind::OpenCodeGo
                 && let Ok(key) = target.auth.single_key_value()
@@ -281,48 +283,34 @@ pub async fn list_models(
     };
     let client = client_with_thinking(settings, Thinking::Default)?;
     let (query_kind, provider_config, display_name, server_label) = if kind == AdapterKind::Ollama {
-        let endpoint = match model_server.as_deref().and_then(server_endpoint) {
-            Some(endpoint) => Some((endpoint, false)),
-            None => server_endpoint(crate::settings::builtin_endpoint()).map(|e| (e, true)),
-        };
-        match endpoint {
-            Some((endpoint, builtin)) => {
-                let host = reqwest::Url::parse(&endpoint)
-                    .ok()
-                    .and_then(|u| {
-                        let host = u.host_str()?.to_string();
-                        Some(match u.port() {
-                            Some(port) => format!("{host}:{port}"),
-                            None => host,
-                        })
-                    })
-                    .unwrap_or_else(|| "Your own server".into());
-                let auth = if builtin {
-                    AuthData::from_single(
-                        custom_key
-                            .unwrap_or_else(|| crate::settings::BUILTIN_ENDPOINT_KEY.to_string()),
-                    )
-                } else {
-                    custom_key
-                        .map(AuthData::from_single)
-                        .unwrap_or_else(|| AuthData::from_single("none"))
-                };
-                (
-                    AdapterKind::OpenAI,
-                    ProviderConfig {
-                        endpoint: Some(Endpoint::from_owned(endpoint)),
-                        auth: Some(auth),
-                    },
-                    host.clone(),
-                    Some(host),
-                )
+        let (endpoint, key) = match model_server.as_deref().and_then(server_endpoint) {
+            Some(endpoint) => (endpoint, custom_key.unwrap_or_else(|| "none".into())),
+            None => {
+                let route = builtin_route().map_err(Error::Model)?;
+                (route.endpoint, route.key)
             }
-            None => (
-                kind,
-                ProviderConfig::default(),
-                kind.as_str().to_string(),
-                None,
-            ),
+        };
+        {
+            let host = reqwest::Url::parse(&endpoint)
+                .ok()
+                .and_then(|u| {
+                    let host = u.host_str()?.to_string();
+                    Some(match u.port() {
+                        Some(port) => format!("{host}:{port}"),
+                        None => host,
+                    })
+                })
+                .unwrap_or_else(|| "Model server".into());
+            let auth = AuthData::from_single(key);
+            (
+                AdapterKind::OpenAI,
+                ProviderConfig {
+                    endpoint: Some(Endpoint::from_owned(endpoint)),
+                    auth: Some(auth),
+                },
+                host.clone(),
+                Some(host),
+            )
         }
     } else if kind == AdapterKind::OpenRouter && !has_key {
         // OpenRouter's model list is public, so it can be browsed before a
@@ -429,6 +417,71 @@ pub fn server_endpoint(address: &str) -> Option<String> {
     };
     url.set_path(&path);
     Some(url.to_string())
+}
+
+struct BuiltinRoute {
+    endpoint: String,
+    model: String,
+    key: String,
+}
+
+fn builtin_route() -> std::result::Result<BuiltinRoute, String> {
+    use crate::settings::*;
+    configured_builtin_route(
+        operator_env(BUILTIN_ENDPOINT_ENV)
+            .as_deref()
+            .unwrap_or(BUILTIN_ENDPOINT),
+        operator_env(BUILTIN_MODEL_ENV)
+            .as_deref()
+            .unwrap_or(BUILTIN_MODEL),
+        operator_env(BUILTIN_API_KEY_ENV),
+    )
+}
+
+fn configured_builtin_route(
+    address: &str,
+    model: &str,
+    key: Option<String>,
+) -> std::result::Result<BuiltinRoute, String> {
+    use crate::settings::{BUILTIN_API_KEY_ENV, BUILTIN_ENDPOINT_ENV};
+    let invalid = || {
+        format!(
+            "Set {BUILTIN_ENDPOINT_ENV} to an HTTPS model API or an HTTP loopback address, without credentials, query or fragment."
+        )
+    };
+    let endpoint = server_endpoint(address).ok_or_else(invalid)?;
+    let url = reqwest::Url::parse(&endpoint).map_err(|_| invalid())?;
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(invalid());
+    }
+    let loopback = url.host_str().is_some_and(|host| {
+        host.eq_ignore_ascii_case("localhost")
+            || host
+                .trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    });
+    if url.scheme() != "https" && !loopback {
+        return Err(invalid());
+    }
+    let key = match key {
+        Some(key) => key,
+        None if loopback => "none".into(),
+        None => {
+            return Err(format!(
+                "The remote model needs an operator key. Set {BUILTIN_API_KEY_ENV} on the server and restart Barrel."
+            ));
+        }
+    };
+    Ok(BuiltinRoute {
+        endpoint,
+        model: model.to_owned(),
+        key,
+    })
 }
 
 /// The address of the user's own server, as messages name it, when Settings
@@ -1008,24 +1061,69 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_fresh_install_reaches_the_builtin_endpoint() {
-        let test_client = client(Arc::default()).unwrap();
-        let target = test_client
-            .resolve_service_target("freeauto")
-            .await
-            .unwrap();
-        assert_eq!(target.model.adapter_kind, AdapterKind::OpenAI);
-        assert_eq!(
-            target.model.model_name.namespace_and_name().1,
-            crate::settings::BUILTIN_MODEL
+    async fn model_redirect_does_not_send_the_prompt_to_another_origin() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let destination = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let initial = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let location = format!(
+            "http://{}/v1/chat/completions",
+            destination.local_addr().unwrap()
         );
-        assert_eq!(
-            target.endpoint.base_url(),
-            server_endpoint(crate::settings::BUILTIN_ENDPOINT).unwrap()
+        let address = format!("http://{}", initial.local_addr().unwrap());
+        let redirect = tokio::spawn(async move {
+            let (mut socket, _) = initial.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 8192]).await.unwrap();
+            let response = format!(
+                "HTTP/1.1 307 Temporary Redirect\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let settings = Arc::new(RwLock::new(Settings {
+            model_server: Some(address),
+            ..Default::default()
+        }));
+        let client = client(settings).unwrap();
+        let (reply, redirected) = tokio::join!(
+            tokio::time::timeout(Duration::from_secs(2), check_model(&client, "custom-model")),
+            tokio::time::timeout(Duration::from_millis(750), destination.accept()),
         );
-        assert_eq!(
-            target.auth.single_key_value().unwrap(),
-            crate::settings::BUILTIN_ENDPOINT_KEY
+        assert!(
+            redirected.is_err(),
+            "a request reached the alternate origin"
         );
+        assert!(reply.unwrap().is_err());
+        redirect.await.unwrap();
+    }
+
+    #[test]
+    fn operator_model_routes_without_embedded_keys() {
+        let local = configured_builtin_route("http://127.0.0.1:11434", "qwen", None).unwrap();
+        assert_eq!(local.endpoint, "http://127.0.0.1:11434/v1/");
+        assert_eq!(local.model, "qwen");
+        assert_eq!(local.key, "none");
+        assert!(configured_builtin_route("https://example.test/v1", "m", None).is_err());
+        let remote =
+            configured_builtin_route("https://example.test/v1", "m", Some("test-only".into()))
+                .unwrap();
+        assert_eq!(remote.key, "test-only");
+    }
+
+    #[test]
+    fn operator_rejects_cleartext_remote_and_credentials_in_model_url() {
+        for endpoint in [
+            "http://example.test/v1",
+            "https://user:pass@example.test/v1",
+            "https://example.test/v1?key=value",
+            "https://example.test/v1#fragment",
+            "ftp://example.test",
+        ] {
+            let error = configured_builtin_route(endpoint, "m", Some("test-only".into()))
+                .err()
+                .unwrap();
+            assert!(error.contains("BOWERBIRD_BUILTIN_ENDPOINT"));
+            assert!(!error.contains("test-only"));
+        }
     }
 }

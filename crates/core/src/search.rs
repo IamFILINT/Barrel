@@ -25,9 +25,8 @@ pub struct SearchSettings {
     /// Base address of the user's SearXNG, such as `http://localhost:8888`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searxng_url: Option<String>,
-    /// When true, the assistant decides per question whether the web is
-    /// needed and searches it on its own. When false, questions are answered
-    /// without searching the web.
+    /// Enables automatic web searches for Hybrid questions. Explicit Web
+    /// questions are not gated by this preference.
     #[serde(default = "default_auto_web_search")]
     pub auto_web_search: bool,
 }

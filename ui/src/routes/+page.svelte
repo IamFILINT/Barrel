@@ -226,16 +226,16 @@
 			<div class="hero">
 				<h1 class="greeting">{t('chat.greeting')}</h1>
 				<p class="subtitle">{t('chat.subtitle')}</p>
-				<div class="prompt-chips" role="list" aria-label={t('home.example_prompts')}>
+				<ul class="prompt-chips" role="list" aria-label={t('home.example_prompts')}>
 					{#each [
 						{ text: t('suggest.summarize'), action: () => suggest(t('suggest.summarize')) },
 						{ text: t('suggest.compare'), action: () => suggest(t('suggest.compare')) },
 						{ text: t('suggest.explain'), action: () => suggest(t('suggest.explain')) },
 						{ text: t('suggest.find'), action: () => suggest(t('suggest.find')) }
 					] as prompt (prompt.text)}
-						<button class="prompt-chip" onclick={prompt.action} role="listitem">{prompt.text}</button>
+						<li><button type="button" class="prompt-chip" onclick={prompt.action}>{prompt.text}</button></li>
 					{/each}
-				</div>
+				</ul>
 				{#if recentNotebooks.length || recentChats.length}
 					<div class="recent-work" aria-label={t('home.recent_work')}>
 						<h2 class="recent-work-title">{t('home.recent_work')}</h2>
@@ -264,6 +264,7 @@
 					<TurnView
 						slug={chatSlug}
 						{turn}
+						trace={talk.traces.get(turn.ts)}
 						number={i + 1}
 						{sources}
 						active={activeCitations}
@@ -275,17 +276,16 @@
 					<TurnView
 						slug={chatSlug}
 						turn={request.turn}
+						trace={request}
 						number={talk.turns.length + i + 1}
 						{sources}
 						active={activeCitations}
 						onopen={(cited) => (activeCitations = cited)}
 						webSources={request.webSources}
-						context={request.context}
 						live
 						fill={i === talk.live.length - 1}
 						error={request.error}
 						stopped={request.stopped}
-						reading={request.reading}
 						thinking={request.thinking}
 						since={request.since}
 						onretry={() => talk.retry(request)}
@@ -476,9 +476,10 @@
 	}
 
 	.prompt-chips {
+		list-style: none;
+		margin: 2rem 0 0;
 		display: flex;
 		gap: 0.5rem;
-		margin-top: 2rem;
 		overflow-x: auto;
 		padding: 0.25rem 0.25rem 0.5rem;
 		scrollbar-width: thin;
@@ -655,9 +656,7 @@
 		transition: transform 0.25s ease;
 		visibility: hidden;
 	}
-	[dir='rtl'] .citations {
-		inset-inline-end: auto;
-		inset-inline-start: 0;
+	:global([dir='rtl']) .citations:not(.open) {
 		transform: translateX(-100%);
 	}
 	.citations.open {
@@ -673,7 +672,7 @@
 			max-height: 45dvh;
 			transform: translateY(100%);
 		}
-		[dir='rtl'] .citations {
+		:global([dir='rtl']) .citations:not(.open) {
 			transform: translateY(100%);
 		}
 		.citations.open {

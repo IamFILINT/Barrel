@@ -16,11 +16,12 @@ const PEACE =
 
 // Every test starts from the same settings. The stand-in takes the built-in
 // endpoint's place before the server starts, so nothing here can reach a real
-// provider, whatever keys this machine has.
+// provider, whatever keys this machine has. Web-specific cases use fixtures;
+// ordinary notebook questions should not depend on DuckDuckGo uptime.
 test.beforeEach(async ({ request }) => {
 	const saved = await request.put('/api/settings', {
 		headers: auth,
-		data: { thinking: 'default', search: { backend: 'duckduckgo' } }
+		data: { thinking: 'default', search: { backend: 'duckduckgo', auto_web_search: false } }
 	});
 	expect(saved.ok()).toBeTruthy();
 	await request.delete(`${MODEL_SERVER}/asked`);
@@ -248,11 +249,47 @@ test('model, provider and server choices are ignored, and no API keys are accept
 
 	await page.goto(`/settings#token=${TOKEN}`);
 	await page.getByRole('button', { name: 'Model' }).click();
-	await expect(page.getByText('There is no model, provider, or API key to configure.')).toBeVisible();
+	await expect(page.getByText('The application operator configures the model.', { exact: false })).toBeVisible();
 	await expect(page.getByLabel('Model for answers')).toHaveCount(0);
 	await expect(page.getByLabel('Brave')).toHaveCount(0);
 	await expect(page.getByLabel('Tavily')).toHaveCount(0);
 	await expect(page.getByLabel('Exa')).toHaveCount(0);
+});
+
+test('settings tests the operator model without sending notebook content', async ({ page, request }) => {
+	await page.goto(`/settings#token=${TOKEN}`);
+	await page.getByRole('button', { name: 'Model', exact: true }).click();
+	await page.getByRole('button', { name: 'Test model connection' }).click();
+	await expect(page.getByRole('status')).toContainText('The model answered successfully.');
+	const calls = await (await request.get(`${MODEL_SERVER}/asked`)).json();
+	expect(calls).toHaveLength(1);
+	expect(calls[0].model).toBe('stand-in-writer:1b');
+	expect(calls[0].messages).toEqual([{ role: 'user', content: 'Reply with the word OK.' }]);
+
+	await page.route('**/api/settings/test', route => route.fulfill({
+		status: 504, json: { error: 'The model server did not respond within 12 seconds.' }
+	}));
+	await page.getByRole('button', { name: 'Test model connection' }).click();
+	await expect(page.getByRole('alert')).toContainText('The model server did not respond');
+	await expect(page.getByText('The model answered successfully.')).toHaveCount(0);
+});
+
+test('Persian mobile menu opens from the right and returns keyboard focus', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.addInitScript(() => localStorage.setItem('barrel.lang', 'fa'));
+	await page.goto(`/#token=${TOKEN}`);
+	await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+	const trigger = page.getByRole('button', { name: 'باز کردن منو' });
+	await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+	await trigger.click();
+	await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+	const close = page.getByRole('button', { name: 'بستن نوار کناری' });
+	await expect(close).toBeFocused();
+	await expect(page.getByRole('button', { name: 'جستجوی جدید' })).toBeVisible();
+	await expect.poll(async () => Math.round((await page.locator('#sidebar').boundingBox())!.x)).toBe(110);
+	await page.keyboard.press('Escape');
+	await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+	await expect(trigger).toBeFocused();
 });
 
 test('links pasted together are all added even if the dialog closes first', async ({ page, request }) => {

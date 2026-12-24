@@ -53,6 +53,7 @@
 	let noteVersion = $state(0);
 	let guide = $state<GuideState | null>(null);
 	let guideWriting = $state(false);
+	let deferGuide = $state(false);
 	let guideError = $state<string | null>(null);
 
 	let contentsOpen = $state(false);
@@ -122,6 +123,7 @@
 	const reportNames = $derived(reports.writing);
 
 	async function load() {
+		deferGuide = page.url.searchParams.get('quick') === '1';
 		error = null;
 		try {
 			const [nb, chatList, noteList, guideState] = await Promise.all([
@@ -175,7 +177,7 @@
 
 	/** Writes the overview when the page would show it and the sources changed since. */
 	async function writeGuideIfNeeded() {
-		if (!notebook || guideWriting || talk.turns.length || talk.busy || guide?.fresh) return;
+		if (deferGuide || !notebook || guideWriting || talk.turns.length || talk.busy || guide?.fresh) return;
 		if (!notebook.sources.some((s) => !s.excluded && s.chunks > 0)) return;
 		guideWriting = true;
 		guideError = null;
@@ -351,9 +353,10 @@
 	}
 
 	function shortcut(e: KeyboardEvent) {
+		if (e.defaultPrevented || e.isComposing || e.repeat || document.querySelector('dialog[open]')) return;
 		const target = e.target as HTMLElement;
 		const typing = target.closest('input, textarea, [contenteditable]') !== null;
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && notebook && notebook.sources.length > 0) {
+		if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && notebook && notebook.sources.length > 0) {
 			e.preventDefault();
 			sheet.open({ search: true });
 			return;
@@ -460,11 +463,11 @@
 				<TurnView
 					{slug}
 					{turn}
+					trace={talk.traces.get(turn.ts)}
 					number={i + 1}
 					fill={talk.askedHere && talk.live.length === 0 && i === talk.turns.length - 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
-					warnings={talk.warnings.get(turn.ts)}
 					onopen={sheet.openCitations}
 					onsave={() => talk.saveAnswer(turn)}
 					onsaveweb={(url) => talk.saveWebSource(url)}
@@ -487,6 +490,8 @@
 				<TurnView
 					{slug}
 					turn={request.turn}
+					trace={request}
+					webSources={request.webSources}
 					number={talk.turns.length + i + 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
@@ -494,13 +499,7 @@
 					fill={i === talk.live.length - 1}
 					error={request.error}
 					stopped={request.stopped}
-					reading={request.reading}
 					thinking={request.thinking}
-					queries={request.queries}
-					sites={request.sites}
-					webSources={request.webSources}
-					context={request.context}
-					warnings={request.warnings}
 					since={request.since}
 					onopen={sheet.openCitations}
 					onretry={() => talk.retry(request)}

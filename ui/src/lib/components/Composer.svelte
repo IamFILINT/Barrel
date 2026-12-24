@@ -193,10 +193,10 @@
 
 <style>
 	.composer {
-		display: flex;
-		gap: 0.75rem;
-		align-items: flex-end;
-		padding: 0.55rem 0.55rem 0.55rem 1rem;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.55rem;
+		padding: 0.55rem 0.75rem;
 		border-radius: 6px;
 		background: var(--raised);
 		box-shadow: inset 0 0 0 1px var(--edge);
@@ -205,8 +205,10 @@
 		box-shadow: inset 0 0 0 1px var(--ink);
 	}
 	textarea {
-		flex: 1;
+		box-sizing: border-box;
+		width: 100%;
 		min-width: 0;
+		min-height: 2.25rem;
 		max-height: 12rem;
 		padding: 0.4rem 0;
 		border: 0;
@@ -357,11 +359,7 @@
 	/* Phones: the question gets the full width; options and the button go below. */
 	@media (max-width: 719px) {
 		.composer {
-			flex-wrap: wrap;
-			padding: 0.5rem 0.5rem 0.5rem 0.85rem;
-		}
-		textarea {
-			flex-basis: 100%;
+			padding: 0.5rem 0.75rem;
 		}
 		.controls {
 			flex: 1;

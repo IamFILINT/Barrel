@@ -18,6 +18,7 @@ import {
 	type ResearchDepth
 	} from '#lib/api.ts';
 import type { Notices } from '#lib/notices.svelte.ts';
+import type { ResearchEvidence } from '#lib/research-trace.ts';
 
 /** The question box, as far as the conversation uses it. */
 type QuestionBox = { restore: (question: string) => void; forget: (question: string) => void; focus: () => void };
@@ -81,9 +82,8 @@ export class Conversation {
 	/** A question was asked on this page, so the newest turn keeps a screen's height. */
 	askedHere = $state(false);
 
-	/** What each saved answer's web search couldn't get, by the answer's time,
-	 * so the answer keeps telling what it carries on without. */
-	warnings = $state(new Map<number, WebWarning[]>());
+	/** Evidence observed this session, by saved turn time. Never inferred on reload. */
+	traces = $state(new Map<number, ResearchEvidence>());
 
 	#slug: () => string;
 	#notices: Notices;
@@ -154,9 +154,11 @@ export class Conversation {
 		this.#notices.announcement = '';
 		this.askedHere = true;
 		revealQuestion();
+		const activeRequest = () => stillLive() && !live.error && !live.stopped && !controller.signal.aborted;
 		const fail = (message: string) => {
+			if (!activeRequest()) return;
 			live.error = message;
-			if (stillLive()) this.#box()?.restore(question);
+			this.#box()?.restore(question);
 		};
 		try {
 			await ask(
@@ -167,28 +169,39 @@ export class Conversation {
 				depth,
 				{
 					passages: (r) => {
+						if (!activeRequest()) return;
 						live.reading = r;
-						if (stillLive()) this.chat = r.chat;
+						this.chat = r.chat;
 					},
-					thinking: (text) => (live.thinking += text),
+					thinking: (text) => { if (activeRequest()) live.thinking += text; },
 					text: (text) => {
+						if (!activeRequest()) return;
 						const last = live.turn.pieces.at(-1);
 						if (last && 'text' in last) last.text += text;
 						else live.turn.pieces.push({ text });
 					},
 					cite: (citation) => {
+						if (!activeRequest()) return;
 						live.turn.citations.push(citation);
 						live.turn.pieces.push({ cite: live.turn.citations.length - 1 });
 					},
-done: (saved) => {
-					const finished = this.live.find((r) => r.id === live.id);
-					this.live = this.live.filter((r) => r.id !== live.id);
-					this.turns.push(saved);
-					if (finished?.warnings.length) {
-						this.warnings.set(saved.ts, finished.warnings);
-						this.warnings = new Map(this.warnings);
-					}
-					if (page.url.searchParams.get('c') !== this.chat) {
+					done: (saved) => {
+						if (!activeRequest()) return;
+						const trace: ResearchEvidence = {
+							scope: live.scope, depth: live.depth, reading: live.reading,
+							queries: [...live.queries], sites: [...live.sites], context: [...live.context],
+							warnings: [...live.warnings]
+						};
+						const traces = new Map(this.traces);
+						traces.set(saved.ts, trace);
+						if (traces.size > 100) {
+							const oldest = traces.keys().next().value;
+							if (oldest !== undefined) traces.delete(oldest);
+						}
+						this.traces = traces;
+						this.live = this.live.filter((r) => r.id !== live.id);
+						this.turns.push(saved);
+						if (page.url.searchParams.get('c') !== this.chat) {
 							replaceState(`${page.url.pathname}?c=${encodeURIComponent(this.chat ?? '')}`, page.state);
 						}
 						api.chats(this.#slug()).then((list) => (this.chats = list));
@@ -198,26 +211,28 @@ done: (saved) => {
 							: 'Answer ready.';
 					},
 					followups: ({ ts, follow_ups }) => {
+						if (controller.signal.aborted || this.chat !== chat) return;
 						const turn = this.turns.find((t) => t.ts === ts);
 						if (!turn) return;
 						turn.follow_ups = follow_ups;
 						this.turns = this.turns.slice();
 					},
-web_search: ({ queries }) => {
-					live.queries = queries;
-				},
-				web_sources: ({ sites, sources }) => {
-					live.sites = sites;
-					live.webSources = sources ?? [];
-				},
-				context: ({ items }) => {
-					live.context = items;
-				},
-				web_error: (warning) => {
-					// The part that succeeded is still used: the warning says
-					// what the answer carries on without.
-					if (stillLive()) live.warnings.push(warning);
-				},
+					web_search: ({ queries }) => {
+						if (activeRequest()) live.queries = [...new Set([...live.queries, ...queries])];
+					},
+					web_sources: ({ sites, sources }) => {
+						if (!activeRequest()) return;
+						live.sites = [...new Set([...live.sites, ...sites])];
+						live.webSources = [...new Map([...live.webSources, ...(sources ?? [])].map((source) => [source.id, source])).values()];
+					},
+					context: ({ items }) => {
+						if (activeRequest()) live.context = [...new Set([...live.context, ...items])];
+					},
+					web_error: (warning) => {
+						if (activeRequest() && !live.warnings.some((w) =>
+							w.stage === warning.stage && w.status === warning.status && w.message === warning.message
+						)) live.warnings.push(warning);
+					},
 					error: fail
 				},
 				controller.signal,
@@ -255,7 +270,7 @@ web_search: ({ queries }) => {
 	open = async (id: string) => {
 		if (this.live.length) this.stop();
 		this.live = [];
-		this.warnings = new Map();
+		this.traces = new Map();
 		this.askedHere = false;
 		try {
 			this.turns = await api.turns(this.#slug(), id);
@@ -271,7 +286,7 @@ web_search: ({ queries }) => {
 	startNew = async () => {
 		if (this.live.length) this.stop();
 		this.live = [];
-		this.warnings = new Map();
+		this.traces = new Map();
 		this.askedHere = false;
 		this.chat = null;
 		this.turns = [];

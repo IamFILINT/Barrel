@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { Citation, Reading, Source, Turn, WebSource, WebWarning } from '#lib/api.ts';
+	import type { Citation, Source, Turn, WebSource } from '#lib/api.ts';
 	import { seconds } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
-	import { siteName } from '#lib/webref.ts';
+	import type { ResearchEvidence } from '#lib/research-trace.ts';
+	import ResearchTrace from './ResearchTrace.svelte';
 	import CitedText from './CitedText.svelte';
 	import FigureImage from './FigureImage.svelte';
 	import WebSources from './WebSources.svelte';
@@ -17,13 +18,9 @@
 		fill = false,
 		error = null,
 		stopped = false,
-		reading = null,
 		thinking = '',
-		queries = [],
-		sites = [],
 		webSources = [],
-		context = [],
-		warnings = [],
+		trace,
 		since = 0,
 		onopen,
 		onretry,
@@ -47,21 +44,10 @@
 		error?: string | null;
 		/** The reader stopped the answer. */
 		stopped?: boolean;
-		/** Passages the live answer is written from, once the server says. */
-		reading?: Reading | null;
-		/** Reasoning the live answer's model has written so far. */
+		/** Evidence for this request, preserved through its live-to-saved transition. */
+		trace?: ResearchEvidence;
 		thinking?: string;
-		/** Web-search queries the model wrote, once it searched. */
-		queries?: string[];
-		/** Pages the web search read. */
-		sites?: string[];
-		/** The pages read, with titles and letters, while the answer streams. */
 		webSources?: WebSource[];
-		/** Notes, past conversations, and study sets the notebook added as context. */
-		context?: string[];
-		/** What the web search couldn't get, so the answer says what it
-		 * carries on without rather than looking web-grounded. */
-		warnings?: WebWarning[];
 		/** When the live question was sent, in milliseconds since the epoch. */
 		since?: number;
 		onopen: (citations: Citation[], el: HTMLElement) => void;
@@ -77,9 +63,6 @@
 		/** Saves a web page this answer cited. Resolves to an error message, or null. */
 		onsaveweb?: (url: string) => Promise<string | null>;
 	} = $props();
-
-	/** A short label for a page's host, so a source list stays readable. */
-	const host = siteName;
 
 	let saved = $state(false);
 	let saveError = $state<string | null>(null);
@@ -146,9 +129,6 @@
 		followThinking = thinkingBox.scrollHeight - thinkingBox.scrollTop - thinkingBox.clientHeight < 24;
 	}
 
-	const list = (letters: string[]) =>
-		letters.length < 3 ? letters.join(' and ') : `${letters.slice(0, -1).join(', ')} and ${letters.at(-1)}`;
-
 	let article: HTMLElement;
 	let plates = $state<HTMLElement>();
 	let tail = $state<HTMLElement>();
@@ -189,7 +169,13 @@
 			{/if}
 		</div>
 	</div>
-	<CitedText pieces={turn.pieces} citations={turn.citations} {sources} {active} {onopen} />
+	{#if trace}
+		<ResearchTrace evidence={trace} outcome={stopped ? 'cancelled' : error ? 'failed' : live ? 'running' : 'completed'} writing={turn.pieces.some((piece) => 'text' in piece && !!piece.text.trim())} {total} unverified={missing} />
+		{#each trace.warnings as warning (warning.stage + warning.status + warning.message)}
+			<p class="meta problem" role="status">{warning.message}</p>
+		{/each}
+	{/if}
+	<CitedText pieces={turn.pieces} citations={turn.citations} sources={allSources} {active} {onopen} />
 	<WebSources citations={turn.citations} sources={allSources} ephemeral={webPages} {onsaveweb} />
 	{#if turn.figures?.length}
 		<div class="plates" bind:this={plates}>
@@ -226,14 +212,8 @@
 				Writing, {elapsed} s
 			{:else if thinking}
 				Thinking, {elapsed} s
-			{:else if reading}
-				Reading {reading.count === 1 ? '1 passage' : `${reading.count} passages`} from {list(reading.sources)}, {elapsed} s
-			{:else if queries.length}
-				Searching the web ({queries.length}), {elapsed} s
-			{:else if sites.length}
-				Reading {sites.length === 1 ? '1 site' : `${sites.length} sites`}, {elapsed} s
 			{:else}
-				Finding passages, {elapsed} s
+				{t('trace.live', { seconds: elapsed })}
 			{/if}
 			{#if hasThinkingText}
 				<button
@@ -247,33 +227,6 @@
 			{/if}
 			{#if onstop}<button class="action" onclick={onstop}>Stop</button>{/if}
 		</p>
-		{#if queries.length || sites.length || context.length}
-			<div class="steps" aria-label={t('web.searching')}>
-				{#if context.length}
-					<p class="step">
-						<span class="step-label">Notebook context</span>
-						{#each context as item, k (k)}<span class="q">{item}</span>{/each}
-					</p>
-				{/if}
-				{#if queries.length}
-					<p class="step">
-						<span class="step-label">{t('web.searching')}</span>
-						{#each queries as query, k (k)}<span class="q">{query}</span>{/each}
-					</p>
-				{/if}
-				{#if sites.length}
-					<p class="step">
-						<span class="step-label">{sites.length === 1 ? t('web.site') : t('web.sites', { count: sites.length })}</span>
-						{#each sites as site, k (k)}
-							<a class="site" href={site} target="_blank" rel="noopener noreferrer">{host(site)}</a>
-						{/each}
-					</p>
-				{/if}
-			</div>
-		{/if}
-		{#each warnings as warning (warning.stage + warning.status + warning.message)}
-			<p class="meta problem" role="status">{warning.message}</p>
-		{/each}
 		{#if hasThinkingText && showThinking}
 			<!-- Scrolls, so it takes keyboard focus; no live region, since it changes with every word. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -318,9 +271,6 @@
 			{/if}
 		</p>
 		{#if saveError}<p class="meta problem" role="alert">{saveError}</p>{/if}
-		{#each warnings as warning (warning.stage + warning.status + warning.message)}
-			<p class="meta problem" role="status">{warning.message}</p>
-		{/each}
 		{#if hasThinkingText && showThinking}
 			<div class="thinking" id="thinking-{number}" role="region" aria-label="The model's thinking">
 				{turn.thinking?.trim() ? turn.thinking : thinking}
@@ -501,33 +451,6 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
-	}
-	/* Tool calls: what the model searched and the pages it read, kept small
-	   and above the answer, like the steps row in other chat tools. */
-	.steps {
-		margin: 0.35rem 0 0;
-		font-size: var(--t-xs);
-		color: var(--ink-2);
-	}
-	.step {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
-		align-items: baseline;
-		margin: 0.2rem 0 0;
-	}
-	.step-label {
-		font-style: italic;
-	}
-	.q {
-		padding: 0.05rem 0.45rem;
-		border-radius: 999px;
-		background: var(--sunken);
-		color: var(--ink-2);
-		white-space: normal;
-	}
-	.site {
-		color: var(--rubric);
 	}
 	.thinking {
 		max-height: 12rem;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import type { NotebookSummary } from '#lib/api.ts';
@@ -15,17 +15,19 @@
 		badge?: number;
 	}
 
-	const primaryNav: NavItem[] = [
+	const primaryNav: NavItem[] = $derived([
 		{ href: '/', label: t('nav.new_search'), icon: 'search' },
 		{ href: '/library', label: t('nav.library'), icon: 'library' },
-	];
+	]);
 
-	const secondaryNav: NavItem[] = [
+	const secondaryNav: NavItem[] = $derived([
 		{ href: '/settings', label: t('nav.settings'), icon: 'settings' },
-	];
+	]);
 
 	let isOpen = $state(false);
 	let isMobile = $state(false);
+	let menuButton: HTMLButtonElement | undefined = $state();
+	let closeButton: HTMLButtonElement | undefined = $state();
 	let recentNotebooks = $state<NotebookSummary[]>([]);
 	let recentLoading = $state(false);
 
@@ -50,12 +52,17 @@
 		return () => window.removeEventListener('resize', checkMobile);
 	});
 
-	function toggle() {
-		isOpen = !isOpen;
+	async function openMenu() {
+		isOpen = true;
+		await tick();
+		closeButton?.focus();
 	}
 
-	function close() {
-		if (isMobile) isOpen = false;
+	async function close() {
+		if (!isMobile || !isOpen) return;
+		isOpen = false;
+		await tick();
+		menuButton?.focus();
 	}
 
 	function go(href: string) {
@@ -86,14 +93,16 @@
 	};
 </script>
 
-{#if isMobile && !isOpen}
-	<button class="mobile-menu-btn" onclick={toggle} aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+<svelte:window onkeydown={(event) => { if (isOpen && event.key === 'Escape') void close(); }} />
+
+{#if isMobile}
+	<button class="mobile-menu-btn" bind:this={menuButton} onclick={openMenu} aria-label={t('sidebar.open_menu')} aria-expanded={isOpen} aria-controls="sidebar">
 		{@html icons.menu}
 	</button>
 {/if}
 
-<div class="sidebar" class:open={isOpen} class:mobile={isMobile}>
-	<aside class="sidebar-panel" id="sidebar" role="navigation" aria-label="Main navigation">
+<div class="sidebar" class:open={isOpen} class:mobile={isMobile} inert={isMobile && !isOpen}>
+	<aside class="sidebar-panel" id="sidebar" role="navigation" aria-label={t('sidebar.main_navigation')}>
 		<!-- Logo / Brand -->
 		<div class="sidebar-header">
 			<a href="/" class="brand" onclick={close} title={t('app.name')}>
@@ -101,7 +110,7 @@
 				<span class="brand-text">{t('app.name')}</span>
 			</a>
 			{#if isMobile}
-				<button class="close-btn" onclick={close} aria-label="Close sidebar">
+				<button class="close-btn" bind:this={closeButton} onclick={close} aria-label={t('sidebar.close_menu')}>
 					{@html icons.close}
 				</button>
 			{/if}
@@ -215,17 +224,17 @@
 		transform: none;
 	}
 	/* Persian runs right-to-left: the drawer slides in from the right edge. */
-	[dir='rtl'] .sidebar.mobile {
+	:global([dir='rtl']) .sidebar.mobile {
 		transform: translateX(100%);
 	}
-	[dir='rtl'] .sidebar.mobile.open {
+	:global([dir='rtl']) .sidebar.mobile.open {
 		transform: none;
 	}
 
 	.overlay {
 		position: fixed;
 		inset: 0;
-		z-index: 1;
+		z-index: 95;
 		background: rgba(0, 0, 0, 0.4);
 	}
 	.sidebar.mobile .sidebar-panel {
@@ -495,7 +504,8 @@
 	.mobile-menu-btn:hover {
 		background: var(--sunken);
 	}
-	.mobile-menu-btn svg {
+	.mobile-menu-btn :global(svg) {
 		width: 24px;
 		height: 24px;
-	}</style>
+	}
+</style>

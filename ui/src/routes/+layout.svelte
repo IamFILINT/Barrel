@@ -8,6 +8,7 @@
 	import { SIGN_IN_EVENT, signInNeeded, takeTokenFromUrl } from '#lib/api.ts';
 	import SignIn from '#lib/components/SignIn.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import LibraryQuickSearch from '#lib/components/LibraryQuickSearch.svelte';
 	import { dir, lang } from '#lib/i18n.svelte.ts';
 
 	let { children } = $props();
@@ -57,6 +58,7 @@
 
 		<!-- Main content area -->
 		<div class="main-area">
+			<LibraryQuickSearch />
 			<!-- Workspace -->
 			<main class="workspace">
 				<div class="workspace-inner">

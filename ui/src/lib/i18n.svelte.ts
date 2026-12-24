@@ -173,7 +173,7 @@ export const dict: Dict = {
 	// Composer scope selector
 	'composer.scope_label': { en: 'Search scope', fa: 'محدوده جستجو' },
 	'composer.scope_web': { en: 'Web', fa: 'وب' },
-	'composer.scope_web_hint': { en: 'Search the web for this question. Your notebook sources are not included.', fa: 'برای این پرسش در وب جستجو می‌کند. منابع دفترچه‌چه شما شامل نمی‌شود.' },
+	'composer.scope_web_hint': { en: 'Search the web using this question only. Notebook sources and earlier answers are not used.', fa: 'فقط با همین پرسش در وب جست‌وجو کن؛ از منابع دفترچه و پاسخ‌های قبلی استفاده نمی‌شود.' },
 	'composer.scope_notebook': { en: 'Notebook', fa: 'دفترچه' },
 	'composer.scope_notebook_hint': { en: 'Search only your notebook sources. No web search is performed.', fa: 'فقط در منابع دفترچه‌چه شما جستجو می‌کند. جستجوی وب انجام نمی‌شود.' },
 	'composer.scope_hybrid': { en: 'Hybrid', fa: 'ترکیبی' },
@@ -194,6 +194,9 @@ export const dict: Dict = {
 	'nav.settings': { en: 'Settings', fa: 'تنظیمات' },
 
 	// Sidebar
+	'sidebar.open_menu': { en: 'Open menu', fa: 'باز کردن منو' },
+	'sidebar.close_menu': { en: 'Close sidebar', fa: 'بستن نوار کناری' },
+	'sidebar.main_navigation': { en: 'Main navigation', fa: 'ناوبری اصلی' },
 	'sidebar.recent_notebooks': { en: 'Recent notebooks', fa: 'دفاتر اخیر' },
 	'sidebar.loading': { en: 'Loading…', fa: 'بارگذاری…' },
 
@@ -259,6 +262,42 @@ export const dict: Dict = {
 	'signin.incorrect': { en: 'Incorrect password', fa: 'رمز عبور نادرست' },
 
 	// Settings page
+	'trace.title': { en: 'Research activity', fa: 'فعالیت پژوهش' },
+	'trace.status.running': { en: 'In progress', fa: 'در حال انجام' },
+	'trace.status.completed': { en: 'Completed', fa: 'انجام شد' },
+	'trace.status.partial': { en: 'Partial', fa: 'ناقص' },
+	'trace.status.failed': { en: 'Failed', fa: 'ناموفق' },
+	'trace.status.cancelled': { en: 'Stopped', fa: 'متوقف شد' },
+	'trace.status.empty': { en: 'No results', fa: 'بدون نتیجه' },
+	'trace.status.unconfirmed': { en: 'Unconfirmed', fa: 'تأیید نشده' },
+	'trace.step.request': { en: 'Question submitted', fa: 'پرسش ثبت شد' },
+	'trace.step.search': { en: 'Web search', fa: 'جست‌وجوی وب' },
+	'trace.step.fetch': { en: 'Web pages', fa: 'صفحه‌های وب' },
+	'trace.step.passages': { en: 'Selected passages: {count}', fa: 'بخش‌های انتخاب‌شده: {count}' },
+	'trace.step.context': { en: 'Notebook context: {count}', fa: 'زمینهٔ دفترچه: {count}' },
+	'trace.step.writing': { en: 'Answer writing', fa: 'نوشتن پاسخ' },
+	'trace.step.citations': { en: 'Citation checks: {count}', fa: 'بررسی استنادها: {count}' },
+	'trace.step.saved': { en: 'Answer stored in this conversation', fa: 'پاسخ در این گفت‌وگو ثبت شد' },
+	'trace.unverified': { en: 'Unverified quotes: {count}', fa: 'نقل‌قول‌های تأییدنشده: {count}' },
+	'trace.live': { en: 'Waiting for the answer · {seconds}s', fa: 'در انتظار پاسخ · {seconds} ثانیه' },
+	'quick.title': { en: 'Search all notebooks', fa: 'جست‌وجو در همهٔ دفترچه‌ها' },
+	'quick.label': { en: 'Search library', fa: 'جست‌وجوی کتابخانه' },
+	'quick.placeholder': { en: 'Notebook, passage, note, or conversation…', fa: 'دفترچه، متن منبع، یادداشت یا گفت‌وگو…' },
+	'quick.local': { en: 'Searches your Barrel library only. Nothing goes to the web or the AI model.', fa: 'فقط در کتابخانهٔ بَرِل جست‌وجو می‌کند؛ چیزی به وب یا مدل هوش مصنوعی نمی‌فرستد.' },
+	'quick.keys': { en: '↑ ↓ Choose · Enter Open · Esc Close', fa: '↑ ↓ انتخاب · Enter باز کردن · Esc بستن' },
+	'quick.recent': { en: 'Recent notebooks', fa: 'دفترچه‌های اخیر' },
+	'quick.searching': { en: 'Searching…', fa: 'در حال جست‌وجو…' },
+	'quick.empty': { en: 'No matches.', fa: 'نتیجه‌ای پیدا نشد.' },
+	'quick.no_notebooks': { en: 'No notebooks yet.', fa: 'هنوز دفترچه‌ای نداری.' },
+	'quick.more_text': { en: 'Type another character to search source text.', fa: 'برای جست‌وجو در متن منابع، یک نویسهٔ دیگر بنویس.' },
+	'quick.unavailable': { en: 'Text search failed. Try again; notebook titles may still match.', fa: 'جست‌وجوی متن انجام نشد. دوباره امتحان کن؛ جست‌وجوی عنوان دفترچه‌ها ممکن است همچنان کار کند.' },
+	'quick.list_unavailable': { en: 'Could not load recent notebooks.', fa: 'دفترچه‌های اخیر بارگیری نشدند.' },
+	'quick.notebook': { en: 'Notebook', fa: 'دفترچه' },
+	'quick.passage': { en: 'Passage', fa: 'متن منبع' },
+	'quick.note': { en: 'Note', fa: 'یادداشت' },
+	'quick.chat': { en: 'Conversation', fa: 'گفت‌وگو' },
+	'quick.untitled': { en: 'Untitled', fa: 'بدون عنوان' },
+	'quick.page': { en: 'Page {page}', fa: 'صفحهٔ {page}' },
 	'settings.title': { en: 'Settings', fa: 'تنظیمات' },
 	'settings.filter': { en: 'Search settings', fa: 'جستجوی تنظیمات' },
 	'settings.no_match': { en: 'No matching categories', fa: 'دسته‌ای پیدا نشد' },
@@ -269,9 +308,12 @@ export const dict: Dict = {
 	},
 	'settings.model': { en: 'Model', fa: 'مدل' },
 	'settings.model_hint': {
-		en: 'Barrel answers through its own built-in model. There is no model, provider, or API key to configure.',
-		fa: 'بَرِل از مدل داخلی خودتان پاسخ می‌دهد. هیچ مدل، ارائه‌دهنده یا کلید API برای تنظیم وجود ندارد.'
+		en: 'The application operator configures the model. This test sends only a short sample prompt, not notebook content.',
+		fa: 'مدل را مدیر برنامه تنظیم می‌کند. این آزمایش فقط یک پیام نمونه می‌فرستد، نه محتوای دفترچه.'
 	},
+	'settings.model_test': { en: 'Test model connection', fa: 'آزمایش اتصال مدل' },
+	'settings.model_testing': { en: 'Testing connection…', fa: 'در حال آزمایش اتصال…' },
+	'settings.model_ok': { en: 'The model answered successfully.', fa: 'مدل با موفقیت پاسخ داد.' },
 	'settings.ocr': { en: 'Scanned PDFs (OCR)', fa: 'پی‌دی‌اف‌های اسکن‌شده (OCR)' },
 	'settings.web_search': { en: 'Web search', fa: 'جستجوی وب' },
 	'settings.search_hint': {
@@ -293,8 +335,8 @@ export const dict: Dict = {
 	'settings.search_saved': { en: 'Saved.', fa: 'ذخیره شد.' },
 	'settings.auto_web_search': { en: 'Search the web automatically', fa: 'جستجوی خودکار در وب' },
 	'settings.auto_web_search_hint': {
-		en: 'Let the assistant decide when a question needs fresh information from the web. When off, it answers without searching.',
-		fa: 'به دستیار اجازه دهید تصمیم بگیرد یک پرسش نیاز به اطلاعات تازه از وب دارد. وقتی خاموش باشد، بدون جستجو پاسخ می‌دهد.'
+		en: 'In Hybrid mode, let Barrel decide whether to search the web. Turning this off does not disable a question you explicitly send in Web mode.',
+		fa: 'در حالت ترکیبی، بَرِل می‌تواند تصمیم بگیرد که در وب جست‌وجو کند. خاموش کردن این گزینه، جست‌وجوی صریح در حالت وب را غیرفعال نمی‌کند.'
 	},
 	'settings.loading': { en: 'Loading settings…', fa: 'در حال بارگذاری تنظیمات…' },
 	'settings.providers': { en: 'Model providers', fa: 'ارائه‌دهندگان مدل' },

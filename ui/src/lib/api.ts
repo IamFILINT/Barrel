@@ -381,7 +381,7 @@ const source = (slug: string, id: string) => `${nb(slug)}/sources/${encodeURICom
 export const api = {
 	/** Sets the cookie that keeps this browser signed in. */
 	signIn: (password: string) => post<void>('/login', { password }),
-	notebooks: () => request<NotebookSummary[]>('/notebooks'),
+	notebooks: (signal?: AbortSignal) => request<NotebookSummary[]>('/notebooks', { signal }),
 	notebook: (slug: string) => request<Notebook>(nb(slug)),
 	chats: (slug: string) => request<ChatSummary[]>(`${nb(slug)}/chats`),
 	turns: (slug: string, chat: string) => request<Turn[]>(`${nb(slug)}/chats/${encodeURIComponent(chat)}`),
@@ -389,7 +389,8 @@ export const api = {
 		(await fetchApi(`${nb(slug)}/chats/${encodeURIComponent(chat)}/export`)).blob(),
 	deleteChat: (slug: string, chat: string) =>
 		request<void>(`${nb(slug)}/chats/${encodeURIComponent(chat)}`, { method: 'DELETE' }),
-	searchLibrary: (q: string) => request<LibrarySearch>(`/search?q=${encodeURIComponent(q)}`),
+	searchLibrary: (q: string, signal?: AbortSignal) =>
+		request<LibrarySearch>(`/search?q=${encodeURIComponent(q)}`, { signal }),
 	searchNotebook: (slug: string, q: string, includeExcluded = false) =>
 		request<NotebookSearch>(
 			`${nb(slug)}/search?q=${encodeURIComponent(q)}${includeExcluded ? '&include_excluded=true' : ''}`
