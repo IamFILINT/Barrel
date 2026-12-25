@@ -921,3 +921,47 @@ pub async fn run_tool_loop(
     }
     results
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::notebook::Notebook;
+
+    #[tokio::test]
+    async fn create_note_requires_confirmation_then_runs() {
+        let dir = std::env::temp_dir().join(format!("bowerbird-tools-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb_dir = dir.join("nb");
+        Notebook::open_or_create(&nb_dir, "Test").unwrap();
+        let library = dir.clone();
+        let slug = "nb".to_string();
+        let nb = Notebook::open(&nb_dir).unwrap();
+        let ctx = ToolContext::new(slug.clone(), std::sync::Arc::new(nb), library);
+        let registry = ToolRegistry::new();
+
+        let r = execute_tool(
+            &registry,
+            "create_note",
+            serde_json::json!({"title": "T", "body": "B"}),
+            &ctx,
+            false,
+        )
+        .await;
+        assert!(r.needs_confirmation);
+
+        let r = execute_tool(
+            &registry,
+            "create_note",
+            serde_json::json!({"title": "T", "body": "B"}),
+            &ctx,
+            true,
+        )
+        .await;
+        assert!(r.ok);
+        assert!(!r.needs_confirmation);
+
+        let nb = Notebook::open(&nb_dir).unwrap();
+        assert_eq!(nb.items("notes", "md").unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
