@@ -849,9 +849,7 @@ pub async fn plan_tool_call(
     let json = crate::ask::json_object(&reply)?;
     let proposed: Proposed = serde_json::from_str(json).ok()?;
     let name = proposed.tool?;
-    if registry.get(&name).is_none() {
-        return None;
-    }
+    let _ = registry.get(&name)?;
     let args = proposed.args.unwrap_or_else(|| serde_json::json!({}));
     Some((name, args))
 }
