@@ -8,10 +8,9 @@ use axum::extract::{Path as UrlPath, State};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use bowerbird_core::notebook::Notebook;
 use bowerbird_core::tools::{ToolContext, ToolRegistry, execute_tool};
 
-use crate::{ApiError, ApiResult, AppState, Body, blocking, notebook_dir, open_notebook};
+use crate::{ApiResult, AppState, Body, blocking, open_notebook};
 
 #[derive(Deserialize)]
 pub(crate) struct ToolCall {
