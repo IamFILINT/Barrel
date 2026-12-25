@@ -517,6 +517,94 @@ impl Tool for SearchChats {
     }
 }
 
+/// ---------- Read tool: list study sets ----------
+struct ListStudySets;
+
+impl Tool for ListStudySets {
+    fn name(&self) -> &'static str {
+        "list_study_sets"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "query": { "type": "string" },
+                "limit": { "type": "integer" }
+            },
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Read
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+            let needle = query.trim().to_lowercase();
+            let terms: Vec<String> = crate::index::query_terms(query);
+            let matches = |haystack: &str| {
+                if needle.is_empty() && terms.is_empty() {
+                    return true;
+                }
+                let lower = haystack.to_lowercase();
+                (!needle.is_empty() && lower.contains(&needle))
+                    || (!terms.is_empty() && terms.iter().all(|t| lower.contains(t)))
+            };
+            let mut found: Vec<Value> = Vec::new();
+            if let Ok(items) = ctx.notebook.items("studio", "json") {
+                for item in items {
+                    if found.len() >= limit {
+                        break;
+                    }
+                    let path = ctx
+                        .notebook
+                        .dir
+                        .join("studio")
+                        .join(format!("{}.json", item.id));
+                    let Ok(raw) = std::fs::read_to_string(path) else {
+                        continue;
+                    };
+                    let Ok(set) = serde_json::from_str::<crate::study::StudySet>(&raw) else {
+                        continue;
+                    };
+                    if !matches(&set.title) && !matches(&set.topic) {
+                        continue;
+                    }
+                    found.push(serde_json::json!({
+                        "id": item.id,
+                        "kind": serde_json::to_string(&set.kind).unwrap_or_default().trim_matches('"').to_string(),
+                        "title": set.title,
+                        "topic": set.topic,
+                        "count": set.cards.len() + set.questions.len(),
+                        "created": set.created,
+                    }));
+                }
+            }
+            Ok(ToolResult::ok(
+                format!("{} study set(s) found", found.len()),
+                serde_json::json!({ "query": query, "study_sets": found }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
 /// ---------- Write tool: create a note ----------
 struct CreateNote;
 
@@ -866,6 +954,7 @@ impl ToolRegistry {
             Box::new(SearchSources) as Box<dyn Tool>,
             Box::new(SearchNotes) as Box<dyn Tool>,
             Box::new(SearchChats) as Box<dyn Tool>,
+            Box::new(ListStudySets) as Box<dyn Tool>,
             Box::new(CreateNote) as Box<dyn Tool>,
             Box::new(UpdateNote) as Box<dyn Tool>,
             Box::new(DeleteNote) as Box<dyn Tool>,
