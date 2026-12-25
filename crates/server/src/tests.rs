@@ -621,3 +621,41 @@ fn a_fresh_token_is_printed_for_the_one_person_on_the_machine() {
     let line = startup_message("127.0.0.1:7477".parse().unwrap(), &fresh, false);
     assert!(line.contains(&fresh), "{line}");
 }
+
+#[tokio::test]
+async fn tools_run_write_tools_only_after_confirmation() {
+    let (addr, _) = history_notebook("tools").await;
+    let t = Some("right-token");
+    // unconfirmed: needs_confirmation, no note created
+    let body = r#"{"args":{"title":"Tool note","body":"Body"},"confirmed":false}"#;
+    let r = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/create_note",
+            t,
+            body,
+        )
+        .await,
+    );
+    assert_eq!(r["needs_confirmation"], true);
+    let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
+    assert!(list.as_array().unwrap().is_empty());
+
+    // confirmed: creates the note
+    let body = r#"{"args":{"title":"Tool note","body":"Body"},"confirmed":true}"#;
+    let r = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/create_note",
+            t,
+            body,
+        )
+        .await,
+    );
+    assert_eq!(r["ok"], true);
+    assert_eq!(r["needs_confirmation"], false);
+    let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+}
