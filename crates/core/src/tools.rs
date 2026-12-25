@@ -804,13 +804,13 @@ impl Tool for DeleteSource {
 fn bowerbird_core_notebook_open(
     library: &std::path::Path,
     slug: &str,
-) -> Result<Notebook, bowerbird_core::Error> {
+) -> Result<Notebook, crate::Error> {
     Notebook::open(&library.join(slug))
 }
 fn bowerbird_core_notebook_open_mut(
     library: &std::path::Path,
     slug: &str,
-) -> Result<Notebook, bowerbird_core::Error> {
+) -> Result<Notebook, crate::Error> {
     Notebook::open(&library.join(slug))
 }
 
