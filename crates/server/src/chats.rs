@@ -894,6 +894,32 @@ async fn run_ask(
             &serde_json::json!({ "items": context_used }),
         );
     }
+    // Model-driven tool planning: ask whether this question is a notebook
+    // action, and if so propose/execute it before writing the answer.
+    if include_notebook {
+        use bowerbird_core::tools::{ToolContext, ToolRegistry, execute_tool, plan_tool_call};
+        use std::sync::Arc;
+        let registry = ToolRegistry::new();
+        if let Some((name, args)) =
+            plan_tool_call(&helper_client, &helper_model, &question, &registry).await
+        {
+            let nb_for_tool = bowerbird_core::notebook::Notebook::open(
+                &notebook_dir(&state.library, &slug).unwrap(),
+            )
+            .unwrap();
+            let tool_ctx = ToolContext::new(
+                slug.clone(),
+                Arc::new(nb_for_tool),
+                (*state.library).clone(),
+            );
+            let result = execute_tool(&registry, &name, args.clone(), &tool_ctx, false).await;
+            send_event(
+                &tx,
+                "tool",
+                &serde_json::json!({ "name": name, "args": args, "result": result }),
+            );
+        }
+    }
     let mut letters: Vec<String> = Vec::new();
     for passage in &ctx.passages {
         let letter = match nb.source(&passage.source_id) {
