@@ -814,6 +814,48 @@ fn bowerbird_core_notebook_open_mut(
     Notebook::open(&library.join(slug))
 }
 
+/// Asks the model whether the question is a notebook action. Returns the
+/// proposed tool name and args, or None when no tool applies.
+pub async fn plan_tool_call(
+    client: &genai::Client,
+    model: &str,
+    question: &str,
+    registry: &ToolRegistry,
+) -> Option<(String, serde_json::Value)> {
+    let mut system = String::from(
+        "Decide whether the user's question asks to perform a notebook action. \
+         If it does, reply with JSON {\"tool\": <tool name>, \"args\": {...}} using one of the listed tools. \
+         Otherwise reply with {\"tool\": null}. Reply with JSON only.\nAvailable tools:\n",
+    );
+    for name in registry.names() {
+        if let Some(tool) = registry.get(name) {
+            system.push_str(&format!("- {}: {}\n", name, tool.schema()));
+        }
+    }
+    let reply = crate::ask::complete(
+        client,
+        model,
+        &system,
+        question.to_string(),
+        crate::settings::Thinking::Off,
+    )
+    .await
+    .ok()?;
+    #[derive(serde::Deserialize)]
+    struct Proposed {
+        tool: Option<String>,
+        args: Option<serde_json::Value>,
+    }
+    let json = crate::ask::json_object(&reply)?;
+    let proposed: Proposed = serde_json::from_str(json).ok()?;
+    let name = proposed.tool?;
+    if registry.get(&name).is_none() {
+        return None;
+    }
+    let args = proposed.args.unwrap_or_else(|| serde_json::json!({}));
+    Some((name, args))
+}
+
 /// The registry: name -> tool. Fixed at compile time; no dynamic loading.
 pub struct ToolRegistry {
     tools: HashMap<String, Box<dyn Tool>>,

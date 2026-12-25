@@ -903,10 +903,9 @@ async fn run_ask(
         if let Some((name, args)) =
             plan_tool_call(&helper_client, &helper_model, &question, &registry).await
         {
-            let nb_for_tool = bowerbird_core::notebook::Notebook::open(
-                &notebook_dir(&state.library, &slug).unwrap(),
-            )
-            .unwrap();
+            let dir = notebook_dir(&state.library, &slug)?;
+            let nb_for_tool =
+                bowerbird_core::notebook::Notebook::open(&dir).map_err(ApiError::from)?;
             let tool_ctx = ToolContext::new(
                 slug.clone(),
                 Arc::new(nb_for_tool),
