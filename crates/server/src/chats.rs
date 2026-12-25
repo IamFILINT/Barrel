@@ -782,7 +782,7 @@ async fn run_ask(
     // In web scope the notebook contributes nothing, even when it has
     // sources: the answer is written from the pages just fetched.
     let did_deep_notebook_search = picks.is_some();
-    let (nb, ctx, prompt, context_used) = if plain {
+    let (nb, ctx, mut prompt, context_used) = if plain {
         let (state, slug, question) = (state.clone(), slug.clone(), question.clone());
         blocking(
             move || -> ApiResult<(Notebook, Context, String, Vec<String>)> {
@@ -912,6 +912,18 @@ async fn run_ask(
                 (*state.library).clone(),
             );
             let result = execute_tool(&registry, &name, args.clone(), &tool_ctx, false).await;
+            // Read tools ran for real; feed their output into the answer prompt.
+            if result.ok && !result.needs_confirmation {
+                prompt.push_str("\n\n## Tool result: ");
+                prompt.push_str(&name);
+                prompt.push('\n');
+                prompt.push_str(&result.summary);
+                prompt.push('\n');
+                if let Ok(pretty) = serde_json::to_string_pretty(&result.output) {
+                    prompt.push_str(&pretty);
+                    prompt.push('\n');
+                }
+            }
             send_event(
                 &tx,
                 "tool",
