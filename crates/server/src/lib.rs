@@ -13,6 +13,7 @@ mod settings;
 mod sources;
 mod speech;
 mod studio;
+mod tools;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -205,6 +206,8 @@ pub fn router(config: Config) -> Router {
             post(studio::record_attempt),
         )
         .route("/notebooks/{slug}/ask", post(chats::ask_question))
+        .route("/notebooks/{slug}/tools", get(tools::list_tools))
+        .route("/notebooks/{slug}/tools/{name}", post(tools::run_tool))
         .route("/notebooks/{slug}/sources/file", post(sources::add_files))
         .route("/notebooks/{slug}/sources/url", post(sources::add_url))
         .route("/notebooks/{slug}/sources/text", post(sources::add_text))

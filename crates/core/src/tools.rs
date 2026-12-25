@@ -121,6 +121,8 @@ impl CancelToken {
 pub struct ToolContext {
     pub slug: String,
     pub notebook: Arc<Notebook>,
+    /// Library root, so write tools that need a mutable notebook can reopen it.
+    pub library: std::path::PathBuf,
     pub cancel: CancelToken,
     /// Maximum tool iterations for this request.
     pub max_iterations: usize,
@@ -129,10 +131,11 @@ pub struct ToolContext {
 }
 
 impl ToolContext {
-    pub fn new(slug: String, notebook: Arc<Notebook>) -> Self {
+    pub fn new(slug: String, notebook: Arc<Notebook>, library: std::path::PathBuf) -> Self {
         Self {
             slug,
             notebook,
+            library,
             cancel: CancelToken::default(),
             max_iterations: 8,
             call_timeout_secs: 60,
@@ -514,6 +517,303 @@ impl Tool for SearchChats {
     }
 }
 
+/// ---------- Write tool: create a note ----------
+struct CreateNote;
+
+impl Tool for CreateNote {
+    fn name(&self) -> &'static str {
+        "create_note"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "title": { "type": "string", "description": "Note title." },
+                "body": { "type": "string", "description": "Markdown body." }
+            },
+            "required": ["title"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let title = args
+                .get("title")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Untitled note");
+            let body = args.get("body").and_then(|v| v.as_str()).unwrap_or("");
+            let nb = bowerbird_core_notebook_open(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let id = nb.new_item_id("notes", "md");
+            nb.write_note(&id, title, body)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("note \"{title}\" created"),
+                serde_json::json!({ "id": id, "title": title }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
+/// ---------- Write tool: update a note ----------
+struct UpdateNote;
+
+impl Tool for UpdateNote {
+    fn name(&self) -> &'static str {
+        "update_note"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "body": { "type": "string" }
+            },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?;
+            let nb = bowerbird_core_notebook_open(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let (cur_title, cur_body) = nb
+                .read_note(id)
+                .map_err(|e| ToolError::NotFound(e.to_string()))?;
+            let title = args
+                .get("title")
+                .and_then(|v| v.as_str())
+                .unwrap_or(&cur_title);
+            let body = args
+                .get("body")
+                .and_then(|v| v.as_str())
+                .unwrap_or(&cur_body);
+            nb.write_note(id, title, body)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("note \"{title}\" updated"),
+                serde_json::json!({ "id": id, "title": title }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
+/// ---------- Write tool: delete a note ----------
+struct DeleteNote;
+
+impl Tool for DeleteNote {
+    fn name(&self) -> &'static str {
+        "delete_note"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?;
+            let nb = bowerbird_core_notebook_open(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            nb.delete_item("notes", id, "md")
+                .map_err(|e| ToolError::NotFound(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("note {id} deleted"),
+                serde_json::json!({ "id": id }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
+/// ---------- Write tool: rename a source ----------
+struct RenameSource;
+
+impl Tool for RenameSource {
+    fn name(&self) -> &'static str {
+        "rename_source"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" }
+            },
+            "required": ["id", "title"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?;
+            let title = args
+                .get("title")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("title is required".into()))?;
+            let mut nb = bowerbird_core_notebook_open_mut(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let source = nb
+                .rename_source(id, title)
+                .map_err(|e| ToolError::NotFound(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("source {} renamed to {}", source.id, source.title),
+                serde_json::json!({ "id": source.id, "title": source.title }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
+/// ---------- Write tool: delete a source ----------
+struct DeleteSource;
+
+impl Tool for DeleteSource {
+    fn name(&self) -> &'static str {
+        "delete_source"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?;
+            let mut nb = bowerbird_core_notebook_open_mut(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            nb.remove_source(id)
+                .map_err(|e| ToolError::NotFound(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("source {id} deleted"),
+                serde_json::json!({ "id": id }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
+/// Helpers to open a notebook from the context, avoiding a direct import name clash.
+fn bowerbird_core_notebook_open(
+    library: &std::path::Path,
+    slug: &str,
+) -> Result<Notebook, bowerbird_core::Error> {
+    Notebook::open(&library.join(slug))
+}
+fn bowerbird_core_notebook_open_mut(
+    library: &std::path::Path,
+    slug: &str,
+) -> Result<Notebook, bowerbird_core::Error> {
+    Notebook::open(&library.join(slug))
+}
+
 /// The registry: name -> tool. Fixed at compile time; no dynamic loading.
 pub struct ToolRegistry {
     tools: HashMap<String, Box<dyn Tool>>,
@@ -526,6 +826,11 @@ impl ToolRegistry {
             Box::new(SearchSources) as Box<dyn Tool>,
             Box::new(SearchNotes) as Box<dyn Tool>,
             Box::new(SearchChats) as Box<dyn Tool>,
+            Box::new(CreateNote) as Box<dyn Tool>,
+            Box::new(UpdateNote) as Box<dyn Tool>,
+            Box::new(DeleteNote) as Box<dyn Tool>,
+            Box::new(RenameSource) as Box<dyn Tool>,
+            Box::new(DeleteSource) as Box<dyn Tool>,
         ] {
             tools.insert(tool.name().to_string(), tool);
         }
@@ -560,6 +865,7 @@ pub async fn execute_tool(
     name: &str,
     args: Value,
     ctx: &ToolContext,
+    confirmed: bool,
 ) -> ToolResult {
     if ctx.cancel.cancelled() {
         return ToolResult::failed("request cancelled before tool call");
@@ -567,7 +873,7 @@ pub async fn execute_tool(
     let Some(tool) = registry.get(name) else {
         return ToolResult::failed(format!("unknown tool `{name}`"));
     };
-    if matches!(tool.category(), ToolCategory::Write) {
+    if matches!(tool.category(), ToolCategory::Write) && !confirmed {
         // Write tools are never auto-executed; they report needs_confirmation.
         return ToolResult::write(
             format!("{} requires confirmation", tool.name()),
@@ -611,7 +917,64 @@ pub async fn run_tool_loop(
             results.push(ToolResult::failed("tool loop cancelled"));
             break;
         }
-        results.push(execute_tool(registry, &name, args, ctx).await);
+        results.push(execute_tool(registry, &name, args, ctx, false).await);
     }
     results
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::notebook::Notebook;
+    use std::path::PathBuf;
+
+    fn temp_notebook() -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("bowerbird-tools-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb_dir = dir.join("nb");
+        let nb = Notebook::open_or_create(&nb_dir, "Test").unwrap();
+        let _ = nb;
+        (dir, nb_dir)
+    }
+
+    #[tokio::test]
+    async fn create_note_requires_confirmation_then_runs() {
+        let (dir, nb_dir) = temp_notebook();
+        let library = dir.clone();
+        let slug = "nb".to_string();
+        // rename folder to slug? Notebook folder name is nb, not slug. Use dir/nb as library?
+        // ToolContext expects library.join(slug). So set library=dir, slug="nb" won't match folder "nb"?
+        // Actually notebook folder is nb_dir = dir/nb. library.join("nb") = dir/nb. Good.
+        let nb = Notebook::open(&nb_dir).unwrap();
+        let ctx = ToolContext::new(slug.clone(), std::sync::Arc::new(nb), library.clone());
+        let registry = ToolRegistry::new();
+
+        // unconfirmed: needs_confirmation
+        let r = execute_tool(
+            &registry,
+            "create_note",
+            serde_json::json!({"title":"T","body":"B"}),
+            &ctx,
+            false,
+        )
+        .await;
+        assert!(!r.ok || r.needs_confirmation);
+        assert!(r.needs_confirmation);
+
+        // confirmed: creates note
+        let r = execute_tool(
+            &registry,
+            "create_note",
+            serde_json::json!({"title":"T","body":"B"}),
+            &ctx,
+            true,
+        )
+        .await;
+        assert!(r.ok);
+        assert!(!r.needs_confirmation);
+        let nb = Notebook::open(&nb_dir).unwrap();
+        let items = nb.items("notes", "md").unwrap();
+        assert_eq!(items.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
