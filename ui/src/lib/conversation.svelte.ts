@@ -54,6 +54,8 @@ export type LiveRequest = {
 	context: string[];
 	/** What the web search failed to get, once the server says. */
 	warnings: WebWarning[];
+	/** Notebook tools the assistant proposed or ran for this request. */
+	tools: { name: string; args: unknown; result: unknown }[];
 	since: number;
 	controller: AbortController;
 };
@@ -144,6 +146,7 @@ export class Conversation {
 			webSources: [],
 			context: [],
 			warnings: [],
+			tools: [],
 			since: Date.now(),
 			controller
 		};
@@ -227,6 +230,9 @@ export class Conversation {
 					},
 					context: ({ items }) => {
 						if (activeRequest()) live.context = [...new Set([...live.context, ...items])];
+					},
+					tool: (payload) => {
+						if (activeRequest()) live.tools.push({ name: payload.name, args: payload.args, result: payload.result });
 					},
 					web_error: (warning) => {
 						if (activeRequest() && !live.warnings.some((w) =>

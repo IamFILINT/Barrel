@@ -39,6 +39,7 @@
 	import StyleDialog from '#lib/components/StyleDialog.svelte';
 	import TableDialog from '#lib/components/TableDialog.svelte';
 	import TurnView from '#lib/components/Turn.svelte';
+	import ToolCallCard from '#lib/components/ToolCallCard.svelte';
 
 	const slug = $derived(page.params.slug ?? '');
 	// Below this width there is no margin, so passages open in a sheet over the text.
@@ -505,6 +506,9 @@
 					onretry={() => talk.retry(request)}
 					onstop={() => talk.stop(request)}
 				/>
+				{#each request.tools ?? [] as tool (tool.name + JSON.stringify(tool.args))}
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} />
+				{/each}
 			{/each}
 			{#if notebook.sources.length > 0}
 				<div class="composer-dock">
