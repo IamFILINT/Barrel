@@ -144,6 +144,15 @@ export type Table = { columns: string[]; rows: { cells: string[]; citation: Cita
 export type MapNode = { title: string; children?: MapNode[] };
 export type ReportKind = 'study-guide' | 'briefing' | 'timeline' | 'faq' | 'custom';
 export type Difficulty = 'easy' | 'medium' | 'hard';
+export type ToolSummary = { name: string; schema: unknown };
+export type ToolResult = {
+	ok: boolean;
+	summary: string;
+	output: unknown;
+	sources: { source_id: string; letter: string; title: string; label: string | null }[];
+	needs_confirmation: boolean;
+	error: string | null;
+};
 export type StudySummary = {
 	id: string;
 	kind: StudyKind;
@@ -410,6 +419,9 @@ export const api = {
 	mergeNotes: (slug: string, id: string, from: string[]) =>
 		post<Note>(`${nb(slug)}/notes/${encodeURIComponent(id)}/merge`, { from }),
 	noteToSource: (slug: string, id: string) => post<Notebook>(`${nb(slug)}/notes/${encodeURIComponent(id)}/source`, {}),
+	tools: (slug: string) => request<ToolSummary[]>(`${nb(slug)}/tools`),
+	runTool: (slug: string, name: string, args: unknown, confirmed = false) =>
+		post<ToolResult>(`${nb(slug)}/tools/${encodeURIComponent(name)}`, { args, confirmed }),
 	studio: (slug: string) => request<StudySummary[]>(`${nb(slug)}/studio`),
 	study: (slug: string, id: string) => request<StudySet>(`${nb(slug)}/studio/${encodeURIComponent(id)}`),
 	createStudy: (
