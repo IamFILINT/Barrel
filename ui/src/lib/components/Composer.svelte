@@ -356,6 +356,14 @@
 		color: var(--rubric);
 	}
 
+	/* Fingers need full-size targets for the options and the send button. */
+	@media (pointer: coarse) {
+		button,
+		.reason select {
+			min-height: 2.75rem;
+		}
+	}
+
 	/* Phones: the question gets the full width; options and the button go below. */
 	@media (max-width: 719px) {
 		.composer {

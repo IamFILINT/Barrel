@@ -94,10 +94,15 @@
 		border: 1px solid var(--rubric);
 		border-radius: 999px;
 		background: var(--rubric);
-		color: white;
+		color: var(--on-accent);
 		font-size: var(--t-xs);
 		font-weight: 600;
 		cursor: pointer;
+	}
+	@media (pointer: coarse) {
+		.confirm {
+			min-height: 2.75rem;
+		}
 	}
 	.confirm:disabled {
 		opacity: 0.6;
