@@ -605,6 +605,129 @@ impl Tool for ListStudySets {
     }
 }
 
+/// ---------- Read tool: get a study set ----------
+struct GetStudySet;
+
+impl Tool for GetStudySet {
+    fn name(&self) -> &'static str {
+        "get_study_set"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "id": { "type": "string" }
+            },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Read
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+            if id.is_empty() {
+                return Err(ToolError::Validation("id is required".into()));
+            }
+            let path = ctx.notebook.dir.join("studio").join(format!("{}.json", id));
+            let Ok(raw) = std::fs::read_to_string(&path) else {
+                return Err(ToolError::NotFound(format!("study set `{id}` not found")));
+            };
+            let Ok(set) = serde_json::from_str::<crate::study::StudySet>(&raw) else {
+                return Err(ToolError::Internal(format!("study set `{id}` is corrupt")));
+            };
+            Ok(ToolResult::ok(
+                format!("loaded study set `{}`", set.title),
+                serde_json::to_value(&set).unwrap_or(Value::Null),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
+/// ---------- Write tool: delete a study set ----------
+struct DeleteStudySet;
+
+impl Tool for DeleteStudySet {
+    fn name(&self) -> &'static str {
+        "delete_study_set"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "id": { "type": "string" }
+            },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if id.is_empty() {
+                return Err(ToolError::Validation("id is required".into()));
+            }
+            let nb = Notebook::open(&ctx.library.join(&ctx.slug))
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let path = nb
+                .item_path("studio", &id, "json")
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            if !path.exists() {
+                return Err(ToolError::NotFound(format!("study set `{id}` not found")));
+            }
+            nb.delete_item("studio", &id, "json")
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let _ = std::fs::remove_file(nb.item_path("studio", &id, "ogg").unwrap_or_default());
+            Ok(ToolResult::ok(
+                format!("deleted study set `{id}`"),
+                serde_json::json!({ "id": id }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
 /// ---------- Write tool: create a note ----------
 struct CreateNote;
 
@@ -955,6 +1078,8 @@ impl ToolRegistry {
             Box::new(SearchNotes) as Box<dyn Tool>,
             Box::new(SearchChats) as Box<dyn Tool>,
             Box::new(ListStudySets) as Box<dyn Tool>,
+            Box::new(GetStudySet) as Box<dyn Tool>,
+            Box::new(DeleteStudySet) as Box<dyn Tool>,
             Box::new(CreateNote) as Box<dyn Tool>,
             Box::new(UpdateNote) as Box<dyn Tool>,
             Box::new(DeleteNote) as Box<dyn Tool>,
