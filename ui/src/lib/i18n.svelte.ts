@@ -157,7 +157,54 @@ export const dict: Dict = {
 	'turn.stop': { en: 'Stop', fa: 'توقف' },
 	'turn.dismiss': { en: 'Dismiss', fa: 'بستن' },
 	'studio.thinking_label': { en: 'Studio model thinking', fa: 'استدلال مدل کارگاه' },
+	'studio.reading_sources': { en: 'Reading sources, {seconds} s', fa: 'خواندن منابع، {seconds} ثانیه' },
+	'studio.thinking_s': { en: 'Thinking, {seconds} s', fa: 'استدلال، {seconds} ثانیه' },
+	'studio.writing_s': { en: 'Writing, {seconds} s', fa: 'نوشتن، {seconds} ثانیه' },
+	'studio.notice': { en: '{what} ({detail}). It opens when ready.', fa: '{what} ({detail}). وقتی آماده شد باز می‌شود.' },
+	'studio.stopped': { en: '{what} stopped before finishing. Try again.', fa: '{what} پیش از پایان متوقف شد. دوباره امتحان کن.' },
+	'studio.writing.flashcards': { en: 'Writing flashcards', fa: 'نوشتن کارت‌های فیش' },
+	'studio.writing.quiz': { en: 'Writing a quiz', fa: 'نوشتن آزمون' },
+	'studio.writing.mindmap': { en: 'Drawing a mind map', fa: 'کشیدن نقشه ذهنی' },
+	'studio.writing.table': { en: 'Building a table', fa: 'ساختن جدول' },
+	'studio.writing.slides': { en: 'Making slides', fa: 'ساختن اسلاید' },
+	'studio.writing.infographic': { en: 'Laying out an infographic', fa: 'طراحی اینفوگرافیک' },
+	'studio.writing.audio': { en: 'Writing an audio overview', fa: 'نوشتن مرور صوتی' },
+	'studio.ready.flashcards': { en: 'Flashcards ready.', fa: 'کارت‌های فیش آماده است.' },
+	'studio.ready.quiz': { en: 'Quiz ready.', fa: 'آزمون آماده است.' },
+	'studio.ready.mindmap': { en: 'Mind map ready.', fa: 'نقشه ذهنی آماده است.' },
+	'studio.ready.table': { en: 'Table ready.', fa: 'جدول آماده است.' },
+	'studio.ready.slides': { en: 'Slides ready.', fa: 'اسلایدها آماده است.' },
+	'studio.ready.infographic': { en: 'Infographic ready.', fa: 'اینفوگرافیک آماده است.' },
+	'studio.ready.audio': {
+		en: 'Audio overview script ready; recording it now.',
+		fa: 'متن مرور صوتی آماده است؛ اکنون ضبط می‌شود.'
+	},
 	'composer.question': { en: 'Question', fa: 'پرسش' },
+	'turn.picture': { en: 'Picture', fa: 'تصویر' },
+	'turn.picture_label': { en: '{caption}, from source {letter}', fa: '{caption}، از منبع {letter}' },
+	'turn.writing_s': { en: 'Writing, {seconds} s', fa: 'نوشتن، {seconds} ثانیه' },
+	'turn.thinking_s': { en: 'Thinking, {seconds} s', fa: 'استدلال، {seconds} ثانیه' },
+	'turn.no_citations': { en: 'No citations.', fa: 'بدون ارجاع.' },
+	'turn.quote_one': { en: 'Its quote was found in the sources.', fa: 'نقل‌قول آن در منابع یافت شد.' },
+	'turn.quotes_all': { en: 'All {count} quotes were found in the sources.', fa: 'همه {count} نقل‌قول در منابع یافت شد.' },
+	'turn.quotes_missing': {
+		en: "{missing} of {total} quotes weren't found in the sources.",
+		fa: '{missing} از {total} نقل‌قول در منابع یافت نشد.'
+	},
+	'draft.writing_label': { en: 'Writing {title}', fa: 'نوشتن {title}' },
+	'draft.close': { en: 'Close the draft', fa: 'بستن پیش‌نویس' },
+	'draft.thinking_status': {
+		en: "Thinking, {seconds} s. It's saved to your notes even if you close this.",
+		fa: 'استدلال، {seconds} ثانیه. حتی اگر این را ببندید، در یادداشت‌هایتان ذخیره می‌شود.'
+	},
+	'draft.writing_status': {
+		en: "Writing from the sources, {seconds} s. It's saved to your notes even if you close this.",
+		fa: 'نوشتن از منابع، {seconds} ثانیه. حتی اگر این را ببندید، در یادداشت‌هایتان ذخیره می‌شود.'
+	},
+	'draft.writing_status_plain': {
+		en: "Writing from the sources. It's saved to your notes even if you close this.",
+		fa: 'نوشتن از منابع. حتی اگر این را ببندید، در یادداشت‌هایتان ذخیره می‌شود.'
+	},
 	'send': { en: 'Send', fa: 'ارسال' },
 	'stop': { en: 'Stop all', fa: 'توقف همه' },
 	'deep': { en: 'Deep search', fa: 'جستجوی عمیق' },

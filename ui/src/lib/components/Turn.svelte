@@ -184,7 +184,10 @@
 				{#if citation?.source_id}
 					<button
 						class="plate"
-						aria-label="{figure.caption || 'Picture'}, from source {citation.letter}"
+						aria-label={t('turn.picture_label', {
+							caption: figure.caption || t('turn.picture'),
+							letter: citation.letter
+						})}
 						onclick={(e) => onopen([citation], e.currentTarget)}
 					>
 						<FigureImage {slug} sourceId={citation.source_id} {figure} />
@@ -209,9 +212,9 @@
 		<p class="meta live">
 			<span class="dot" aria-hidden="true"></span>
 			{#if turn.pieces.length}
-				Writing, {elapsed} s
+				{t('turn.writing_s', { seconds: elapsed })}
 			{:else if thinking}
-				Thinking, {elapsed} s
+				{t('turn.thinking_s', { seconds: elapsed })}
 			{:else}
 				{t('trace.live', { seconds: elapsed })}
 			{/if}
@@ -254,14 +257,18 @@
 			</button>
 		{/if}
 		<p class="meta tail" bind:this={tail}>
-			{turn.model}{#if turn.deep}, Deep search{/if}, {seconds(turn.timings.total_ms)} s.
+			{turn.model}{#if turn.deep}, {t('deep')}{/if}, {seconds(turn.timings.total_ms)} s.
 			{#if total === 0}
-				No citations.
+				{t('turn.no_citations')}
 			{:else if missing === 0}
-				{total === 1 ? 'Its quote was' : `All ${total} quotes were`} found in the sources.
+				{#if total === 1}
+					{t('turn.quote_one')}
+				{:else}
+					{t('turn.quotes_all', { count: total })}
+				{/if}
 			{:else}
 				<button class="action problem" onclick={showUnverified}>
-					{missing} of {total} quotes weren't found in the sources.
+					{t('turn.quotes_missing', { missing, total })}
 				</button>
 			{/if}
 			{#if onsave && saved && onopennote}

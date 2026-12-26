@@ -54,7 +54,7 @@
 	}
 </script>
 
-<Sheet label="Writing {title}" mark="¶" {modal} closeLabel="Close the draft" {onclose}>
+<Sheet label={t('draft.writing_label', { title })} mark="¶" {modal} closeLabel={t('draft.close')} {onclose}>
 	{#snippet heading()}
 		<h2>{title}</h2>
 		<p class="meta" role="status">
@@ -62,10 +62,12 @@
 				<span class="problem">{error}</span>
 			{:else if !pieces.length && thinking}
 				<span class="dot" aria-hidden="true"></span>
-				Thinking, {elapsed} s. It's saved to your notes even if you close this.
+				{t('draft.thinking_status', { seconds: elapsed })}
 			{:else}
 				<span class="dot" aria-hidden="true"></span>
-				Writing from the sources{#if since}, {elapsed} s{/if}. It's saved to your notes even if you close this.
+				{since
+					? t('draft.writing_status', { seconds: elapsed })
+					: t('draft.writing_status_plain')}
 			{/if}
 			{#if hasThinkingText}
 				<button

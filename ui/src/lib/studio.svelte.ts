@@ -11,30 +11,31 @@ import {
 	type StudySet,
 	type StudySummary
 } from '#lib/api.ts';
+import { t } from '#lib/i18n.svelte.ts';
 import type { Notices, Thought } from '#lib/notices.svelte.ts';
 import type { SheetState } from '#lib/sheet.svelte.ts';
 
 /** Study sets that open on a page of their own rather than in the sheet. */
 const PAGES: Partial<Record<StudyKind, string>> = { mindmap: 'map', slides: 'slides', infographic: 'infographic' };
 
-const WRITING: Record<StudyKind, string> = {
-	flashcards: 'Writing flashcards',
-	quiz: 'Writing a quiz',
-	mindmap: 'Drawing a mind map',
-	table: 'Building a table',
-	slides: 'Making slides',
-	infographic: 'Laying out an infographic',
-	audio: 'Writing an audio overview'
+const WRITING_KEYS: Record<StudyKind, string> = {
+	flashcards: 'studio.writing.flashcards',
+	quiz: 'studio.writing.quiz',
+	mindmap: 'studio.writing.mindmap',
+	table: 'studio.writing.table',
+	slides: 'studio.writing.slides',
+	infographic: 'studio.writing.infographic',
+	audio: 'studio.writing.audio'
 };
 
-const READY: Record<StudyKind, string> = {
-	flashcards: 'Flashcards ready.',
-	quiz: 'Quiz ready.',
-	mindmap: 'Mind map ready.',
-	table: 'Table ready.',
-	slides: 'Slides ready.',
-	infographic: 'Infographic ready.',
-	audio: 'Audio overview script ready; recording it now.'
+const READY_KEYS: Record<StudyKind, string> = {
+	flashcards: 'studio.ready.flashcards',
+	quiz: 'studio.ready.quiz',
+	mindmap: 'studio.ready.mindmap',
+	table: 'studio.ready.table',
+	slides: 'studio.ready.slides',
+	infographic: 'studio.ready.infographic',
+	audio: 'studio.ready.audio'
 };
 
 /** One study set being written. */
@@ -84,19 +85,23 @@ export class StudyRuns {
 		this.writing.push({ kind, detail: '', thought: { text: '', shown: false } });
 		// Read back, so that what is written to the run reaches the page.
 		const run = this.writing.at(-1)!;
-		const what = WRITING[kind];
+		const what = () => t(WRITING_KEYS[kind]);
 		const startedAt = Date.now();
 		let phase: 'passages' | 'thinking' | 'writing' = 'passages';
 		const statusLine = () => {
 			const sec = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
-			if (phase === 'thinking') return `Thinking, ${sec} s`;
-			if (phase === 'writing') return `Writing, ${sec} s`;
-			return `Reading sources, ${sec} s`;
+			if (phase === 'thinking') return t('studio.thinking_s', { seconds: sec });
+			if (phase === 'writing') return t('studio.writing_s', { seconds: sec });
+			return t('studio.reading_sources', { seconds: sec });
 		};
 		// The notice is this run's for as long as it carries this run's reasoning.
 		const noticed = () => notices.notice?.thought === run.thought;
 		const report = () => {
-			notices.notice = { text: `${what} (${run.detail}). It opens when ready.`, problem: false, thought: run.thought };
+			notices.notice = {
+				text: t('studio.notice', { what: what(), detail: run.detail }),
+				problem: false,
+				thought: run.thought
+			};
 		};
 		run.detail = statusLine();
 		report();
@@ -128,11 +133,11 @@ export class StudyRuns {
 				return;
 			}
 			if (!outcome.set) {
-				notices.problem(`${what} stopped before finishing. Try again.`);
+				notices.problem(t('studio.stopped', { what: what() }));
 				return;
 			}
 			await this.refresh();
-			notices.announcement = READY[kind];
+			notices.announcement = t(READY_KEYS[kind]);
 			if (noticed()) notices.notice = null;
 			if (PAGES[kind] || !this.#sheet.pane) this.open({ id: outcome.set.id, kind });
 		} catch (e) {
