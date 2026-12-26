@@ -140,7 +140,7 @@
 							aria-label={t('audio.source_label', {
 								letter: group[0].letter,
 								quotes: group.map((c) => c.quote).join('; ')
-							})}{doubtful ? t('audio.source_unverified') : ''}
+							}) + (doubtful ? t('audio.source_unverified') : '')}
 							title={group.map((c) => c.quote).join('\n')}
 							onclick={(e) => onopen(group, e.currentTarget)}>{group[0].letter}{#if doubtful}†{/if}</button
 						>
