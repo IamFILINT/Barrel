@@ -21,28 +21,20 @@ pub const CONFIG_ENV: &str = "BOWERBIRD_CONFIG";
 /// provider, and a provider key never goes to the custom endpoint.
 pub const MODEL_SERVER_KEY_ENV: &str = "MODEL_SERVER_API_KEY";
 
-/// The built-in OpenAI-compatible endpoint, its shared key, and the model it
-/// serves. They let the app answer out of the box, with no key to enter. The
-/// model is fixed to this endpoint; only the operator can redirect it, through
-/// `BOWERBIRD_BUILTIN_ENDPOINT`, which the browser test harness uses to reach
-/// its stand-in server.
+/// Operator-only inference configuration. The alias is stable so older
+/// notebooks and clients continue to use the same local API contract.
 pub const BUILTIN_ENDPOINT: &str = "https://llm.leoguard.ir/v1";
-pub const BUILTIN_ENDPOINT_KEY: &str = "sk-d73b3306a00d1a4e-vq38yq-47ab9f02";
 pub const BUILTIN_MODEL: &str = "freeauto";
+pub const BUILTIN_ENDPOINT_ENV: &str = "BOWERBIRD_BUILTIN_ENDPOINT";
+pub const BUILTIN_API_KEY_ENV: &str = "BOWERBIRD_BUILTIN_API_KEY";
+pub const BUILTIN_MODEL_ENV: &str = "BOWERBIRD_BUILTIN_MODEL";
 
-/// The endpoint the built-in model uses. Unset, it is [`BUILTIN_ENDPOINT`];
-/// an operator can set `BOWERBIRD_BUILTIN_ENDPOINT` to a proxy or test
-/// stand-in. It is read once, and no request or saved setting can change it.
-pub fn builtin_endpoint() -> &'static str {
-    use std::sync::OnceLock;
-    static ENDPOINT: OnceLock<String> = OnceLock::new();
-    ENDPOINT.get_or_init(|| {
-        std::env::var("BOWERBIRD_BUILTIN_ENDPOINT")
-            .ok()
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| BUILTIN_ENDPOINT.to_string())
-    })
+/// Read only server process configuration, never request fields or saved UI keys.
+pub(crate) fn operator_env(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
 }
 
 /// How much reasoning to ask a thinking model for. `Default` sends nothing,

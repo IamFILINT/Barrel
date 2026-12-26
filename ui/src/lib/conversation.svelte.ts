@@ -9,12 +9,16 @@ import {
 	ask,
 	describe,
 	markdownOf,
-type ChatSummary,
-		type Reading,
-		type Turn,
-		type WebWarning
+	type ChatSummary,
+	type Reading,
+	type Turn,
+	type WebSource,
+	type WebWarning,
+	type SearchScope,
+	type ResearchDepth
 	} from '#lib/api.ts';
 import type { Notices } from '#lib/notices.svelte.ts';
+import type { ResearchEvidence } from '#lib/research-trace.ts';
 
 /** The question box, as far as the conversation uses it. */
 type QuestionBox = { restore: (question: string) => void; forget: (question: string) => void; focus: () => void };
@@ -34,7 +38,8 @@ export type LiveRequest = {
 	id: string;
 	turn: Turn;
 	question: string;
-	deep: boolean;
+	scope: SearchScope;
+	depth: ResearchDepth;
 	error: string | null;
 	stopped: boolean;
 	reading: Reading | null;
@@ -43,8 +48,14 @@ export type LiveRequest = {
 	queries: string[];
 	/** Pages the search read, until the answer cites them as sources. */
 	sites: string[];
+	/** The pages read, with titles and letters, until the answer is saved. */
+	webSources: WebSource[];
+	/** Notes, past conversations, and study sets added as context. */
+	context: string[];
 	/** What the web search failed to get, once the server says. */
 	warnings: WebWarning[];
+	/** Notebook tools the assistant proposed or ran for this request. */
+	tools: { name: string; args: unknown; result: unknown }[];
 	since: number;
 	controller: AbortController;
 };
@@ -73,9 +84,8 @@ export class Conversation {
 	/** A question was asked on this page, so the newest turn keeps a screen's height. */
 	askedHere = $state(false);
 
-	/** What each saved answer's web search couldn't get, by the answer's time,
-	 * so the answer keeps telling what it carries on without. */
-	warnings = $state(new Map<number, WebWarning[]>());
+	/** Evidence observed this session, by saved turn time. Never inferred on reload. */
+	traces = $state(new Map<number, ResearchEvidence>());
 
 	#slug: () => string;
 	#notices: Notices;
@@ -104,7 +114,7 @@ export class Conversation {
 		this.#excluded = options.excluded;
 	}
 
-	ask = async (question: string, deep: boolean) => {
+	ask = async (question: string, scope: SearchScope = 'hybrid', depth: ResearchDepth = 'quick') => {
 		// A conversation id is fixed before the first request, so questions
 		// submitted while it is still answering land in the same conversation.
 		if (!this.chat) this.chat = newChatId();
@@ -122,17 +132,21 @@ export class Conversation {
 				pieces: [],
 				citations: [],
 				timings: { request_ms: 0, first_token_ms: null, total_ms: 0 },
-				deep
+				deep: depth === 'deep' || depth === 'comprehensive'
 			},
 			question,
-			deep,
+			scope,
+			depth,
 			error: null,
 			stopped: false,
 			reading: null,
 			thinking: '',
 			queries: [],
 			sites: [],
+			webSources: [],
+			context: [],
 			warnings: [],
+			tools: [],
 			since: Date.now(),
 			controller
 		};
@@ -143,40 +157,54 @@ export class Conversation {
 		this.#notices.announcement = '';
 		this.askedHere = true;
 		revealQuestion();
+		const activeRequest = () => stillLive() && !live.error && !live.stopped && !controller.signal.aborted;
 		const fail = (message: string) => {
+			if (!activeRequest()) return;
 			live.error = message;
-			if (stillLive()) this.#box()?.restore(question);
+			this.#box()?.restore(question);
 		};
 		try {
 			await ask(
 				this.#slug(),
 				chat,
 				question,
-				deep,
+				scope,
+				depth,
 				{
 					passages: (r) => {
+						if (!activeRequest()) return;
 						live.reading = r;
-						if (stillLive()) this.chat = r.chat;
+						this.chat = r.chat;
 					},
-					thinking: (text) => (live.thinking += text),
+					thinking: (text) => { if (activeRequest()) live.thinking += text; },
 					text: (text) => {
+						if (!activeRequest()) return;
 						const last = live.turn.pieces.at(-1);
 						if (last && 'text' in last) last.text += text;
 						else live.turn.pieces.push({ text });
 					},
 					cite: (citation) => {
+						if (!activeRequest()) return;
 						live.turn.citations.push(citation);
 						live.turn.pieces.push({ cite: live.turn.citations.length - 1 });
 					},
-done: (saved) => {
-					const finished = this.live.find((r) => r.id === live.id);
-					this.live = this.live.filter((r) => r.id !== live.id);
-					this.turns.push(saved);
-					if (finished?.warnings.length) {
-						this.warnings.set(saved.ts, finished.warnings);
-						this.warnings = new Map(this.warnings);
-					}
-					if (page.url.searchParams.get('c') !== this.chat) {
+					done: (saved) => {
+						if (!activeRequest()) return;
+						const trace: ResearchEvidence = {
+							scope: live.scope, depth: live.depth, reading: live.reading,
+							queries: [...live.queries], sites: [...live.sites], context: [...live.context],
+							warnings: [...live.warnings]
+						};
+						const traces = new Map(this.traces);
+						traces.set(saved.ts, trace);
+						if (traces.size > 100) {
+							const oldest = traces.keys().next().value;
+							if (oldest !== undefined) traces.delete(oldest);
+						}
+						this.traces = traces;
+						this.live = this.live.filter((r) => r.id !== live.id);
+						this.turns.push(saved);
+						if (page.url.searchParams.get('c') !== this.chat) {
 							replaceState(`${page.url.pathname}?c=${encodeURIComponent(this.chat ?? '')}`, page.state);
 						}
 						api.chats(this.#slug()).then((list) => (this.chats = list));
@@ -186,22 +214,31 @@ done: (saved) => {
 							: 'Answer ready.';
 					},
 					followups: ({ ts, follow_ups }) => {
+						if (controller.signal.aborted || this.chat !== chat) return;
 						const turn = this.turns.find((t) => t.ts === ts);
 						if (!turn) return;
 						turn.follow_ups = follow_ups;
 						this.turns = this.turns.slice();
 					},
-web_search: ({ queries }) => {
-					live.queries = queries;
-				},
-				web_sources: ({ sites }) => {
-					live.sites = sites;
-				},
-				web_error: (warning) => {
-					// The part that succeeded is still used: the warning says
-					// what the answer carries on without.
-					if (stillLive()) live.warnings.push(warning);
-				},
+					web_search: ({ queries }) => {
+						if (activeRequest()) live.queries = [...new Set([...live.queries, ...queries])];
+					},
+					web_sources: ({ sites, sources }) => {
+						if (!activeRequest()) return;
+						live.sites = [...new Set([...live.sites, ...sites])];
+						live.webSources = [...new Map([...live.webSources, ...(sources ?? [])].map((source) => [source.id, source])).values()];
+					},
+					context: ({ items }) => {
+						if (activeRequest()) live.context = [...new Set([...live.context, ...items])];
+					},
+					tool: (payload) => {
+						if (activeRequest()) live.tools.push({ name: payload.name, args: payload.args, result: payload.result });
+					},
+					web_error: (warning) => {
+						if (activeRequest() && !live.warnings.some((w) =>
+							w.stage === warning.stage && w.status === warning.status && w.message === warning.message
+						)) live.warnings.push(warning);
+					},
 					error: fail
 				},
 				controller.signal,
@@ -224,7 +261,7 @@ web_search: ({ queries }) => {
 	retry = (request: LiveRequest) => {
 		this.#box()?.forget(request.question);
 		this.live = this.live.filter((r) => r.id !== request.id);
-		this.ask(request.question, request.deep);
+		this.ask(request.question, request.scope ?? 'hybrid', request.depth ?? 'quick');
 	};
 
 	/** Stops one request, or every request still writing when none is named. */
@@ -239,7 +276,7 @@ web_search: ({ queries }) => {
 	open = async (id: string) => {
 		if (this.live.length) this.stop();
 		this.live = [];
-		this.warnings = new Map();
+		this.traces = new Map();
 		this.askedHere = false;
 		try {
 			this.turns = await api.turns(this.#slug(), id);
@@ -255,7 +292,7 @@ web_search: ({ queries }) => {
 	startNew = async () => {
 		if (this.live.length) this.stop();
 		this.live = [];
-		this.warnings = new Map();
+		this.traces = new Map();
 		this.askedHere = false;
 		this.chat = null;
 		this.turns = [];
@@ -277,6 +314,19 @@ web_search: ({ queries }) => {
 	};
 
 	/** Saves an answer as a note. Resolves to an error message, or null once saved. */
+	/** Saves a page a web search cited, so it joins the notebook's sources
+	 * with a letter of its own. Resolves to an error message, or null. */
+	saveWebSource = async (url: string): Promise<string | null> => {
+		try {
+			await api.addUrl(this.#slug(), url);
+			await this.#onnote();
+			this.#notices.announcement = 'Saved to sources.';
+			return null;
+		} catch (e) {
+			return describe(e);
+		}
+	};
+
 	saveAnswer = async (turn: Turn): Promise<string | null> => {
 		try {
 			const note = await api.createNote(this.#slug(), turn.question, markdownOf(turn.pieces, turn.citations));

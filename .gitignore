@@ -12,3 +12,4 @@ barrel-release.jks
 barrel-keystore-base64.txt
 *.jks
 crates/desktop/gen/android/keystore.properties
+Barrel-Redesign-Web-Scope.zip

@@ -7,6 +7,8 @@
 	import { replaceState } from '$app/navigation';
 	import { SIGN_IN_EVENT, signInNeeded, takeTokenFromUrl } from '#lib/api.ts';
 	import SignIn from '#lib/components/SignIn.svelte';
+	import Sidebar from '#lib/components/Sidebar.svelte';
+	import LibraryQuickSearch from '#lib/components/LibraryQuickSearch.svelte';
 	import { dir, lang } from '#lib/i18n.svelte.ts';
 
 	let { children } = $props();
@@ -45,7 +47,78 @@
 			removeEventListener(SIGN_IN_EVENT, askForPassword);
 			removeEventListener('click', openOutside);
 		};
-	});
-</script>
+	});</script>
 
-{#if signingIn}<SignIn />{:else}{@render children()}{/if}
+{#if signingIn}
+	<SignIn />
+{:else}
+	<div class="app-shell">
+		<!-- Sidebar -->
+		<Sidebar />
+
+		<!-- Main content area -->
+		<div class="main-area">
+			<LibraryQuickSearch />
+			<!-- Workspace -->
+			<main class="workspace">
+				<div class="workspace-inner">
+					{@render children()}
+				</div>
+			</main>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.app-shell {
+		min-height: 100vh;
+		display: flex;
+		background: var(--page);
+	}
+
+	/* Sidebar takes fixed width on desktop */
+	.app-shell :global(.sidebar:not(.mobile)) {
+		position: sticky;
+		top: 0;
+		height: 100vh;
+	}
+
+	.main-area {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.workspace {
+		flex: 1;
+		display: flex;
+		overflow: hidden;
+	}
+
+	.workspace-inner {
+		flex: 1;
+		min-width: 0;
+		overflow: auto;
+		padding: 1.5rem;
+		max-width: 1200px;
+		margin: 0 auto;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	/* Responsive: tablet */
+	@media (max-width: 1023px) {
+	.workspace-inner {
+		padding: 1rem;
+	}
+	}
+
+	/* Responsive: mobile */
+	@media (max-width: 719px) {
+	.workspace-inner {
+		padding: 0.75rem;
+		padding-bottom: 5rem; /* Space for composer dock */
+	}
+	}
+</style>

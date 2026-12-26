@@ -25,9 +25,8 @@ pub struct SearchSettings {
     /// Base address of the user's SearXNG, such as `http://localhost:8888`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searxng_url: Option<String>,
-    /// When true, the assistant decides per question whether the web is
-    /// needed and searches it on its own. When false, questions are answered
-    /// without searching the web.
+    /// Enables automatic web searches for Hybrid questions. Explicit Web
+    /// questions are not gated by this preference.
     #[serde(default = "default_auto_web_search")]
     pub auto_web_search: bool,
 }
@@ -322,6 +321,11 @@ fn duckduckgo_request<'a>(
             .header("Content-Type", "application/x-www-form-urlencoded")
             .header("Origin", "https://duckduckgo.com")
             .header("Referer", "https://duckduckgo.com/")
+            .header("Sec-Fetch-Dest", "document")
+            .header("Sec-Fetch-Mode", "navigate")
+            .header("Sec-Fetch-Site", "same-origin")
+            .header("Sec-Fetch-User", "?1")
+            .header("Upgrade-Insecure-Requests", "1")
     }
 }
 
@@ -598,7 +602,7 @@ mod tests {
 
     /// The contract DuckDuckGo's pages answer to: a POST with the search in
     /// its form body and a browser's headers. Built, not sent.
-    #[tokio::test]
+    #[test]
     fn a_duckduckgo_request_posts_the_search_in_its_form_body() {
         let http = client().unwrap();
         let url = url(
@@ -630,6 +634,11 @@ mod tests {
         );
         assert_eq!(header("Origin"), "https://duckduckgo.com");
         assert_eq!(header("Referer"), "https://duckduckgo.com/");
+        assert_eq!(header("Sec-Fetch-Dest"), "document");
+        assert_eq!(header("Sec-Fetch-Mode"), "navigate");
+        assert_eq!(header("Sec-Fetch-Site"), "same-origin");
+        assert_eq!(header("Sec-Fetch-User"), "?1");
+        assert_eq!(header("Upgrade-Insecure-Requests"), "1");
         let body = request
             .body()
             .and_then(|b| b.as_bytes())

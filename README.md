@@ -7,7 +7,8 @@
 Barrel is an Android-first, local-first research and knowledge workspace.
 Notebooks, sources, indexes, conversations and generated documents stay on the
 device. Model inference uses a built-in OpenAI-compatible endpoint provided by
-a trusted operator: there is no user key to paste, and the endpoint is fixed.
+a trusted operator. No credential is embedded or configurable through the web UI.
+See [operator model setup](docs/OPERATOR_MODEL.md) to use a local or hosted model.
 
 Builds, tests, Android packaging and releases run in GitHub Actions.
 
@@ -39,7 +40,7 @@ Builds, tests, Android packaging and releases run in GitHub Actions.
 ## Download
 
 Signed 64-bit ARM Android APKs and their `SHA256SUMS` are attached to each
-[release](https://github.com/IamFILINT/Barrel/releases). The latest is v0.3.1.
+[release](https://github.com/IamFILINT/Barrel/releases).
 Verify the checksum before installing.
 
 ## What leaves your device
@@ -111,3 +112,11 @@ are listed with their licenses in
 [ARCHITECTURE.md](ARCHITECTURE.md) describes how the code fits together,
 [CONTRIBUTING.md](CONTRIBUTING.md) how to send a change, and
 [SECURITY.md](SECURITY.md) how to report a vulnerability.
+
+### Quick library search
+
+Select **Search all notebooks** in the top bar. Ctrl/Command+K opens it outside
+a notebook; Ctrl/Command+Shift+K opens it from a notebook without replacing its
+existing search shortcut. Open any result with Enter, or Esc to close. Search
+runs against the existing library API; jumping from a result stays in the
+local reader and does not start an automatic model overview.

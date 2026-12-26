@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { ChatSummary, NoteSummary, Progress, Source, StudyKind, StudySummary } from '#lib/api.ts';
 	import { embeddingNote, readingNote, sourceMeta, transcribingNote } from '#lib/format.ts';
 	import { closeOnBack, popLayer, pushLayer } from '#lib/layers.svelte.ts';
@@ -18,6 +19,9 @@
 		writing = [],
 		reports = [],
 		open = $bindable(false),
+		/** Bumped to bring focus to the sources list when the column is already shown. */
+		reveal = 0,
+		oncollapse,
 		onadd,
 		onopen,
 		onexclude,
@@ -53,6 +57,10 @@
 		reports?: string[];
 		/** Below the three-column width, the contents open over the page. */
 		open?: boolean;
+		/** From this width the contents are a column; below it they open over the page. */
+		reveal?: number;
+		/** Collapses the column on wide screens. */
+		oncollapse?: () => void;
 		onadd: () => void;
 		onopen: (source: Source) => void;
 		onexclude: (sources: Source[], excluded: boolean) => void;
@@ -72,6 +80,7 @@
 			? embedding.done / embedding.total
 			: null
 	);
+	const wide = new MediaQuery('min-width: 1240px');
 	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 	function studyMeta(s: StudySummary): string {
 		switch (s.kind) {
@@ -100,19 +109,39 @@
 		infographic: 'Laying out an infographic…',
 		audio: 'Writing an audio overview…'
 	};
+	/** Work the notebook is doing right now, from real state only. */
+	const activity = $derived.by(() => {
+		const items: string[] = [];
+		for (const name of pending) items.push(`Adding ${name}…`);
+		for (const source of sources) {
+			if (source.error) items.push(`${source.title}: ${source.error}`);
+			else if (source.transcribing) items.push(`${source.title}: ${transcribingNote(source.transcribing)}`);
+			else if (source.reading) items.push(`${source.title}: ${readingNote(source.reading)}`);
+		}
+		if (embedding) items.push(embeddingNote(embedding));
+		for (const run of writing) {
+			items.push(`${WRITING[run.kind]}${run.detail ? ` (${run.detail})` : ''}`);
+		}
+		for (const name of reports) items.push(`Writing a ${name}…`);
+		return items;
+	});
+	function jump(id: string) {
+		document.getElementById(id)?.scrollIntoView({ block: 'start' });
+	}
 
 	let panel = $state<HTMLElement>();
 	let toggle = $state<HTMLButtonElement>();
 	let returnTo: HTMLElement | null = null;
 
 	// Opened over the page, the contents take focus and a history entry, and
-	// give focus back on closing.
+	// give focus back on closing. As a column they are always on the page, so
+	// they need neither.
 	$effect(() => {
-		if (open) {
+		if (open && !wide.current) {
 			returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			toggle?.focus();
 			pushLayer('contents');
-		} else if (returnTo) {
+		} else if ((!open || wide.current) && returnTo) {
 			const target = returnTo;
 			returnTo = null;
 			if (!panel?.contains(document.activeElement) && document.activeElement !== document.body) return;
@@ -120,9 +149,18 @@
 		}
 	});
 
-	closeOnBack('contents', () => open, () => (open = false));
+	// The composer's source count brings focus to the sources list when the
+	// column is already on screen.
+	let seenReveal = 0;
 	$effect(() => {
-		if (!open) popLayer('contents');
+		if (reveal === seenReveal) return;
+		seenReveal = reveal;
+		if (wide.current) panel?.querySelector<HTMLElement>('.sources-part .source')?.focus();
+	});
+
+	closeOnBack('contents', () => open && !wide.current, () => (open = false));
+	$effect(() => {
+		if (!open || wide.current) popLayer('contents');
 	});
 
 	/** Runs an action from the list, closing the contents first, so a sheet the
@@ -131,7 +169,7 @@
 		<A extends unknown[]>(action: (...args: A) => void) =>
 		async (...args: A) => {
 			open = false;
-			await popLayer('contents');
+			if (!wide.current) await popLayer('contents');
 			action(...args);
 		};
 </script>
@@ -148,7 +186,23 @@
 {#if open}<button class="scrim" aria-label="Close contents" tabindex="-1" onclick={() => (open = false)}></button>{/if}
 <aside class="contents" class:open aria-label="Contents" {inert} bind:this={panel}>
 	{#if ready}
-		<section class="part sources-part">
+		<div class="panel-tools">
+			<nav class="jump" aria-label="Sections">
+				<button onclick={() => jump('contents-sources')}>Sources</button>
+				{#if sources.length}
+					<button onclick={() => jump('contents-study')}>Study</button>
+					<button onclick={() => jump('contents-notes')}>Notes</button>
+				{/if}
+				{#if chats.length}
+					<button onclick={() => jump('contents-conversations')}>Conversations</button>
+				{/if}
+				<button onclick={() => jump('contents-activity')}>Activity</button>
+			</nav>
+			{#if oncollapse}
+				<button class="collapse" onclick={oncollapse}>Collapse</button>
+			{/if}
+		</div>
+		<section class="part sources-part" id="contents-sources">
 			{#if sources.length || pending.length}<h2>Sources</h2>{/if}
 			<ol>
 				{#each sources as source (source.id)}
@@ -211,7 +265,7 @@
 		</section>
 
 		{#if sources.length}
-			<section class="part">
+			<section class="part" id="contents-study">
 				<h2>Study</h2>
 				{#if studies.length || writing.length}
 					<ul>
@@ -247,7 +301,7 @@
 				</p>
 			</section>
 
-			<section class="part">
+			<section class="part" id="contents-notes">
 				<h2>Notes</h2>
 				{#if notes.length || reports.length}
 					<ul>
@@ -273,7 +327,7 @@
 			</section>
 
 			{#if chats.length}
-				<section class="part">
+				<section class="part" id="contents-conversations">
 					<h2>Conversations</h2>
 					<ul>
 						{#each chats as summary (summary.id)}
@@ -295,6 +349,18 @@
 				</section>
 			{/if}
 		{/if}
+		<section class="part activity-part" id="contents-activity">
+			<h2>Activity</h2>
+			{#if activity.length}
+				<ul class="activity">
+					{#each activity as item, i (i)}
+						<li class="activity-item">{item}</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="meta">Nothing running.</p>
+			{/if}
+		</section>
 		<button class="toggle" bind:this={toggle} aria-expanded={open} onclick={() => (open = !open)}>
 			{open ? 'Close' : 'Contents'}
 		</button>
@@ -311,6 +377,57 @@
 	}
 	.part + .part {
 		margin-top: 2.25rem;
+	}
+	.panel-tools {
+		display: flex;
+		gap: 0.75rem;
+		align-items: baseline;
+		justify-content: space-between;
+		margin: 0 0 1.5rem;
+	}
+	.jump {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.1rem 0.85rem;
+		min-width: 0;
+	}
+	.jump button,
+	.collapse {
+		padding: 0.25rem 0;
+		border: 0;
+		background: none;
+		color: var(--ink-2);
+		font-size: var(--t-xs);
+		font-style: italic;
+		cursor: pointer;
+	}
+	.jump button:hover,
+	.collapse:hover {
+		color: var(--rubric);
+	}
+	.collapse {
+		display: none;
+		flex: none;
+		white-space: nowrap;
+	}
+	@media (min-width: 1240px) {
+		.collapse {
+			display: inline;
+		}
+	}
+	.activity {
+		margin: 0;
+		padding: 0;
+	}
+	.activity-item {
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+	}
+	.activity-item + .activity-item {
+		margin-top: 0.35rem;
+	}
+	.part[id] {
+		scroll-margin-top: 4rem;
 	}
 	h2 {
 		margin: 0 0 0.75rem;
@@ -565,6 +682,7 @@
 			background: var(--page);
 		}
 		.contents:not(.open) .part:not(.sources-part),
+		.contents:not(.open) .panel-tools,
 		.contents:not(.open) h2,
 		.contents:not(.open) .info,
 		.contents:not(.open) .switch,

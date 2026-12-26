@@ -186,6 +186,10 @@ pub struct Answer {
     /// Source IDs excluded from this chat.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded_sources: Vec<String>,
+    /// Web pages this answer cited that the reader hasn't saved. Empty for
+    /// answers from the notebook alone, so old chats read unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub web: Vec<crate::retrieve::WebSource>,
 }
 
 /// Settings shared with the model client, which reads keys at request time,
@@ -254,6 +258,7 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
     }
     let mut out = String::from("Sources (the user's documents and web pages Barrel fetched):\n");
     out.push_str(&retrieve::outline(index, nb, &ids, false, &[])?);
+    out.push_str(&retrieve::web_outline(&ctx.web));
     let off: Vec<String> = nb
         .sources
         .iter()
@@ -266,8 +271,22 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
             off.join("\n")
         ));
     }
+    append_passages(&mut out, &ctx.passages, question);
+    Ok(out)
+}
+
+/// A web-only prompt has no dependency on the notebook/index. In particular
+/// it cannot append titles of excluded local sources or their passages.
+pub fn web_prompt(ctx: &Context, question: &str) -> String {
+    let mut out = String::from("Sources (web pages fetched for this question):\n");
+    out.push_str(&retrieve::web_outline(&ctx.web));
+    append_passages(&mut out, &ctx.passages, question);
+    out
+}
+
+fn append_passages(out: &mut String, passages: &[retrieve::Passage], question: &str) {
     out.push_str("\nPassages:\n");
-    for p in &ctx.passages {
+    for p in passages {
         out.push_str(&format!("\n[{}]", p.label));
         match (p.page_start, p.page_end) {
             (Some(a), Some(b)) if a != b => out.push_str(&format!(" pages {a}-{b}")),
@@ -283,15 +302,13 @@ pub fn prompt(index: &Index, nb: &Notebook, ctx: &Context, question: &str) -> Re
     }
     // `cite::verify` needs 8 characters, more than a short phrase can be in
     // these scripts.
-    if ctx
-        .passages
+    if passages
         .iter()
         .any(|p| p.text.chars().any(cite::writes_syllables))
     {
         out.push_str("\nQuote at least 8 characters from Chinese, Japanese or Korean text.\n");
     }
     out.push_str(&format!("\nQuestion: {question}\n"));
-    Ok(out)
 }
 
 /// Streams the answer. `started` is when the user sent the question, so the
@@ -359,6 +376,7 @@ pub async fn answer(
         follow_ups: Vec::new(),
         thinking: String::new(),
         excluded_sources: Vec::new(),
+        web: Vec::new(),
     })
 }
 
@@ -639,6 +657,7 @@ mod tests {
     fn guide_questions_are_split_from_the_overview() {
         let ctx = Context {
             hits: Vec::new(),
+            web: Vec::new(),
             passages: vec![passage(
                 "A0",
                 "a",
@@ -659,6 +678,7 @@ mod tests {
             follow_ups: Vec::new(),
             thinking: String::new(),
             excluded_sources: Vec::new(),
+            web: Vec::new(),
         };
         let guide = guide_from(answer, vec!["a".into()], &ctx);
         assert_eq!(guide.questions.len(), 3);
@@ -738,6 +758,7 @@ mod tests {
             follow_ups: Vec::new(),
             thinking: String::new(),
             excluded_sources: Vec::new(),
+            web: Vec::new(),
         };
         assert_eq!(
             answer.text_with_found_labels(),

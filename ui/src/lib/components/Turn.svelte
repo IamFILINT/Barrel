@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { Citation, Reading, Source, Turn, WebWarning } from '#lib/api.ts';
+	import type { Citation, Source, Turn, WebSource } from '#lib/api.ts';
 	import { seconds } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
-	import { siteName } from '#lib/webref.ts';
+	import type { ResearchEvidence } from '#lib/research-trace.ts';
+	import ResearchTrace from './ResearchTrace.svelte';
 	import CitedText from './CitedText.svelte';
 	import FigureImage from './FigureImage.svelte';
 	import WebSources from './WebSources.svelte';
@@ -17,18 +18,17 @@
 		fill = false,
 		error = null,
 		stopped = false,
-		reading = null,
 		thinking = '',
-		queries = [],
-		sites = [],
-		warnings = [],
+		webSources = [],
+		trace,
 		since = 0,
 		onopen,
 		onretry,
 		onstop,
 		onsave,
 		onopennote,
-		onsuggest
+		onsuggest,
+		onsaveweb
 	}: {
 		slug: string;
 		turn: Turn;
@@ -44,17 +44,10 @@
 		error?: string | null;
 		/** The reader stopped the answer. */
 		stopped?: boolean;
-		/** Passages the live answer is written from, once the server says. */
-		reading?: Reading | null;
-		/** Reasoning the live answer's model has written so far. */
+		/** Evidence for this request, preserved through its live-to-saved transition. */
+		trace?: ResearchEvidence;
 		thinking?: string;
-		/** Web-search queries the model wrote, once it searched. */
-		queries?: string[];
-		/** Pages the web search read. */
-		sites?: string[];
-		/** What the web search couldn't get, so the answer says what it
-		 * carries on without rather than looking web-grounded. */
-		warnings?: WebWarning[];
+		webSources?: WebSource[];
 		/** When the live question was sent, in milliseconds since the epoch. */
 		since?: number;
 		onopen: (citations: Citation[], el: HTMLElement) => void;
@@ -67,10 +60,9 @@
 		onopennote?: () => void;
 		/** Fill composer with a follow-up prompt. */
 		onsuggest?: (text: string) => void;
+		/** Saves a web page this answer cited. Resolves to an error message, or null. */
+		onsaveweb?: (url: string) => Promise<string | null>;
 	} = $props();
-
-	/** A short label for a page's host, so a source list stays readable. */
-	const host = siteName;
 
 	let saved = $state(false);
 	let saveError = $state<string | null>(null);
@@ -79,6 +71,33 @@
 		saveError = await onsave();
 		saved = saveError === null;
 	}
+
+	/** Pages this answer cited from a web search, saved or not: the saved
+	 * turn carries them, a streaming one is told as they arrive. */
+	const webPages = $derived<WebSource[]>(live ? webSources : (turn.web ?? []));
+	/** Notebook sources plus those pages, so citations to a page not yet
+	 * saved resolve to a card with its title and address. */
+	const allSources = $derived.by(() => {
+		if (!webPages.length) return sources;
+		const merged = new Map(sources);
+		for (const page of webPages) {
+			if (!merged.has(page.id)) {
+				merged.set(page.id, {
+					id: page.id,
+					title: page.title,
+					kind: 'web',
+					letter: page.letter,
+					color: 0,
+					url: page.url,
+					pages: null,
+					chunks: 0,
+					error: null,
+					excluded: false
+				});
+			}
+		}
+		return merged;
+	});
 
 	const missing = $derived(turn.citations.filter((c) => !c.verified).length);
 	const total = $derived(turn.citations.length);
@@ -110,12 +129,12 @@
 		followThinking = thinkingBox.scrollHeight - thinkingBox.scrollTop - thinkingBox.clientHeight < 24;
 	}
 
-	const list = (letters: string[]) =>
-		letters.length < 3 ? letters.join(' and ') : `${letters.slice(0, -1).join(', ')} and ${letters.at(-1)}`;
-
 	let article: HTMLElement;
 	let plates = $state<HTMLElement>();
 	let tail = $state<HTMLElement>();
+	let showFull = $state(false);
+	const LONG = 320;
+	const longEnough = $derived(turn.question.length > LONG && !showFull);
 	// Pictures arrive with the finished answer and can land under the composer,
 	// below text the reader followed to its end. Bring the end up then; a reader
 	// who scrolled back up stays where they are.
@@ -136,9 +155,28 @@
 </script>
 
 <article class="turn" class:fill aria-busy={writing} bind:this={article}>
-	<h2 class="question"><span class="number">§ {number}</span> {turn.question}</h2>
-	<CitedText pieces={turn.pieces} citations={turn.citations} {sources} {active} {onopen} />
-	<WebSources citations={turn.citations} {sources} />
+	<div class="question">
+		<span class="number">§ {number}</span>
+		<div class="bubble" style:white-space="pre-wrap">
+			{#if longEnough}
+				{turn.question.slice(0, LONG)}…
+				<button class="more" onclick={() => (showFull = true)}>Show more</button>
+			{:else if showFull}
+				{turn.question}
+				<button class="more" onclick={() => (showFull = false)}>Show less</button>
+			{:else}
+				{turn.question}
+			{/if}
+		</div>
+	</div>
+	{#if trace}
+		<ResearchTrace evidence={trace} outcome={stopped ? 'cancelled' : error ? 'failed' : live ? 'running' : 'completed'} writing={turn.pieces.some((piece) => 'text' in piece && !!piece.text.trim())} {total} unverified={missing} />
+		{#each trace.warnings as warning (warning.stage + warning.status + warning.message)}
+			<p class="meta problem" role="status">{warning.message}</p>
+		{/each}
+	{/if}
+	<CitedText pieces={turn.pieces} citations={turn.citations} sources={allSources} {active} {onopen} />
+	<WebSources citations={turn.citations} sources={allSources} ephemeral={webPages} {onsaveweb} />
 	{#if turn.figures?.length}
 		<div class="plates" bind:this={plates}>
 			{#each turn.figures as figure (figure.file)}
@@ -174,14 +212,8 @@
 				Writing, {elapsed} s
 			{:else if thinking}
 				Thinking, {elapsed} s
-			{:else if reading}
-				Reading {reading.count === 1 ? '1 passage' : `${reading.count} passages`} from {list(reading.sources)}, {elapsed} s
-			{:else if queries.length}
-				Searching the web ({queries.length}), {elapsed} s
-			{:else if sites.length}
-				Reading {sites.length === 1 ? '1 site' : `${sites.length} sites`}, {elapsed} s
 			{:else}
-				Finding passages, {elapsed} s
+				{t('trace.live', { seconds: elapsed })}
 			{/if}
 			{#if hasThinkingText}
 				<button
@@ -195,27 +227,6 @@
 			{/if}
 			{#if onstop}<button class="action" onclick={onstop}>Stop</button>{/if}
 		</p>
-		{#if queries.length || sites.length}
-			<div class="steps" aria-label={t('web.searching')}>
-				{#if queries.length}
-					<p class="step">
-						<span class="step-label">{t('web.searching')}</span>
-						{#each queries as query, k (k)}<span class="q">{query}</span>{/each}
-					</p>
-				{/if}
-				{#if sites.length}
-					<p class="step">
-						<span class="step-label">{sites.length === 1 ? t('web.site') : t('web.sites', { count: sites.length })}</span>
-						{#each sites as site, k (k)}
-							<a class="site" href={site} target="_blank" rel="noopener noreferrer">{host(site)}</a>
-						{/each}
-					</p>
-				{/if}
-			</div>
-		{/if}
-		{#each warnings as warning (warning.stage + warning.status + warning.message)}
-			<p class="meta problem" role="status">{warning.message}</p>
-		{/each}
 		{#if hasThinkingText && showThinking}
 			<!-- Scrolls, so it takes keyboard focus; no live region, since it changes with every word. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -260,9 +271,6 @@
 			{/if}
 		</p>
 		{#if saveError}<p class="meta problem" role="alert">{saveError}</p>{/if}
-		{#each warnings as warning (warning.stage + warning.status + warning.message)}
-			<p class="meta problem" role="status">{warning.message}</p>
-		{/each}
 		{#if hasThinkingText && showThinking}
 			<div class="thinking" id="thinking-{number}" role="region" aria-label="The model's thinking">
 				{turn.thinking?.trim() ? turn.thinking : thinking}
@@ -359,23 +367,44 @@
 	}
 	.question {
 		position: relative;
-		margin: 0 0 1rem;
-		font-size: var(--t-xl);
-		font-style: italic;
-		font-weight: 400;
-		font-variation-settings: 'opsz' 48;
-		line-height: 1.3;
-		text-wrap: balance;
+		margin: 0 0 0.5rem;
+		font-size: var(--t-m);
+		font-style: normal;
+		font-weight: 500;
+		line-height: 1.5;
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		scroll-margin-top: 4.5rem;
 	}
-	/* Section numbers hang in the gutter, like verse numbers in a margin. */
+	/* Section number as a small marginal label. */
 	.number {
-		position: absolute;
-		top: 0.45em;
-		inset-inline-end: calc(100% + 1rem);
+		display: inline-block;
+		min-width: 3.2rem;
 		color: var(--rubric);
 		font-size: var(--t-xs);
 		font-style: normal;
+		font-weight: 600;
 		white-space: nowrap;
+		text-align: end;
+	}
+	.bubble {
+		display: inline;
+	}
+	.more {
+		margin-inline-start: 0.4rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--rubric);
+		font-size: var(--t-xs);
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.more:hover {
+		color: var(--ink);
 	}
 	.meta {
 		margin: 0.75rem 0 0;
@@ -407,9 +436,6 @@
 			padding: 0.55rem 0;
 		}
 	}
-	.question {
-		scroll-margin-top: 4.5rem;
-	}
 	/* Clears the composer docked at the bottom of the screen. */
 	.tail {
 		scroll-margin-bottom: 7.5rem;
@@ -425,33 +451,6 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
-	}
-	/* Tool calls: what the model searched and the pages it read, kept small
-	   and above the answer, like the steps row in other chat tools. */
-	.steps {
-		margin: 0.35rem 0 0;
-		font-size: var(--t-xs);
-		color: var(--ink-2);
-	}
-	.step {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
-		align-items: baseline;
-		margin: 0.2rem 0 0;
-	}
-	.step-label {
-		font-style: italic;
-	}
-	.q {
-		padding: 0.05rem 0.45rem;
-		border-radius: 999px;
-		background: var(--sunken);
-		color: var(--ink-2);
-		white-space: normal;
-	}
-	.site {
-		color: var(--rubric);
 	}
 	.thinking {
 		max-height: 12rem;
@@ -481,7 +480,6 @@
 
 	@media (max-width: 719px) {
 		.number {
-			position: static;
 			margin-inline-end: 0.35em;
 		}
 		.tail {

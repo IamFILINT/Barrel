@@ -7,6 +7,7 @@
 		notebook,
 		error,
 		covered,
+		showContents = false,
 		onretry,
 		oncontents,
 		onsearch,
@@ -20,6 +21,8 @@
 		error: string | null;
 		/** Something covers the page, so the heading can't be used. */
 		covered: boolean;
+		/** Shown on wide screens when the contents column is collapsed. */
+		showContents?: boolean;
 		onretry: () => void;
 		oncontents: () => void;
 		onsearch: () => void;
@@ -107,7 +110,7 @@
 <header class="head" inert={covered}>
 	<a class="back" href="/">Notebooks</a>
 	{#if notebook}
-		<button class="action quiet contents-toggle" onclick={oncontents}>Contents</button>
+		<button class="action quiet contents-toggle" class:shown={showContents} onclick={oncontents}>Contents</button>
 		<span class="head-title" class:shown={!titleVisible} aria-hidden="true">{notebook.title}</span>
 		{#if !renaming && !deleting}
 			<span class="tools">
@@ -347,11 +350,17 @@
 			display: inline;
 		}
 	}
+	/* The column collapsed on a wide screen: the heading brings it back. */
+	@media (min-width: 1240px) {
+		.contents-toggle.shown {
+			display: inline;
+		}
+	}
 
 	@media (max-width: 719px) {
 		.head {
-			margin-inline: -1rem;
-			padding-inline: 1rem;
+			margin-inline: -0.75rem;
+			padding-inline: 0.75rem;
 		}
 		.title-block {
 			padding-top: 2rem;
@@ -361,6 +370,7 @@
 			margin-bottom: 1.5rem;
 		}
 		.contents-toggle,
+		.contents-toggle.shown,
 		.long {
 			display: none;
 		}

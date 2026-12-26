@@ -81,6 +81,16 @@ export type Turn = {
 	thinking?: string;
 	/** Source IDs excluded in this chat session. */
 	excluded_sources?: string[];
+	/** Web pages this answer cited that aren't saved in the notebook yet. */
+	web?: WebSource[];
+};
+
+/** A web page cited from a search, before it joins the notebook. */
+export type WebSource = {
+	id: string;
+	letter: string;
+	title: string;
+	url: string;
 };
 
 /** A picture from a web source. */
@@ -134,6 +144,15 @@ export type Table = { columns: string[]; rows: { cells: string[]; citation: Cita
 export type MapNode = { title: string; children?: MapNode[] };
 export type ReportKind = 'study-guide' | 'briefing' | 'timeline' | 'faq' | 'custom';
 export type Difficulty = 'easy' | 'medium' | 'hard';
+export type ToolSummary = { name: string; schema: unknown };
+export type ToolResult = {
+	ok: boolean;
+	summary: string;
+	output: unknown;
+	sources: { source_id: string; letter: string; title: string; label: string | null }[];
+	needs_confirmation: boolean;
+	error: string | null;
+};
 export type StudySummary = {
 	id: string;
 	kind: StudyKind;
@@ -371,7 +390,7 @@ const source = (slug: string, id: string) => `${nb(slug)}/sources/${encodeURICom
 export const api = {
 	/** Sets the cookie that keeps this browser signed in. */
 	signIn: (password: string) => post<void>('/login', { password }),
-	notebooks: () => request<NotebookSummary[]>('/notebooks'),
+	notebooks: (signal?: AbortSignal) => request<NotebookSummary[]>('/notebooks', { signal }),
 	notebook: (slug: string) => request<Notebook>(nb(slug)),
 	chats: (slug: string) => request<ChatSummary[]>(`${nb(slug)}/chats`),
 	turns: (slug: string, chat: string) => request<Turn[]>(`${nb(slug)}/chats/${encodeURIComponent(chat)}`),
@@ -379,7 +398,8 @@ export const api = {
 		(await fetchApi(`${nb(slug)}/chats/${encodeURIComponent(chat)}/export`)).blob(),
 	deleteChat: (slug: string, chat: string) =>
 		request<void>(`${nb(slug)}/chats/${encodeURIComponent(chat)}`, { method: 'DELETE' }),
-	searchLibrary: (q: string) => request<LibrarySearch>(`/search?q=${encodeURIComponent(q)}`),
+	searchLibrary: (q: string, signal?: AbortSignal) =>
+		request<LibrarySearch>(`/search?q=${encodeURIComponent(q)}`, { signal }),
 	searchNotebook: (slug: string, q: string, includeExcluded = false) =>
 		request<NotebookSearch>(
 			`${nb(slug)}/search?q=${encodeURIComponent(q)}${includeExcluded ? '&include_excluded=true' : ''}`
@@ -399,6 +419,9 @@ export const api = {
 	mergeNotes: (slug: string, id: string, from: string[]) =>
 		post<Note>(`${nb(slug)}/notes/${encodeURIComponent(id)}/merge`, { from }),
 	noteToSource: (slug: string, id: string) => post<Notebook>(`${nb(slug)}/notes/${encodeURIComponent(id)}/source`, {}),
+	tools: (slug: string) => request<ToolSummary[]>(`${nb(slug)}/tools`),
+	runTool: (slug: string, name: string, args: unknown, confirmed = false) =>
+		post<ToolResult>(`${nb(slug)}/tools/${encodeURIComponent(name)}`, { args, confirmed }),
 	studio: (slug: string) => request<StudySummary[]>(`${nb(slug)}/studio`),
 	study: (slug: string, id: string) => request<StudySet>(`${nb(slug)}/studio/${encodeURIComponent(id)}`),
 	createStudy: (
@@ -471,8 +494,12 @@ export type AskHandlers = {
 	/** The web-search queries the model wrote, and how much of the question
 	 * the user's own documents already answered. */
 	web_search?: (payload: { queries: string[]; coverage?: string }) => void;
-	/** The pages the search read and added as sources. */
-	web_sources?: (payload: { sites: string[] }) => void;
+	/** The pages the search read, with the titles and letters they're cited by. */
+	web_sources?: (payload: { sites: string[]; sources: WebSource[] }) => void;
+	/** Notes, past conversations, and study sets the notebook added as context. */
+	context?: (payload: { items: string[] }) => void;
+	/** A notebook tool the assistant proposed or ran. */
+	tool?: (payload: { name: string; args: unknown; result: ToolResult }) => void;
 	/** A web search or a page fetch that failed, in whole or in part. */
 	web_error?: (payload: WebWarning) => void;
 	error: (message: string) => void;
@@ -528,20 +555,24 @@ async function stream(path: string, body: unknown, on: (event: string, payload: 
 	}
 }
 
+export type SearchScope = 'web' | 'notebook' | 'hybrid';
+export type ResearchDepth = 'quick' | 'deep' | 'comprehensive';
+
 /** Asks a question and streams the answer. Aborting `signal` closes the
  * stream, which stops the answer on the server. */
 export function ask(
 	slug: string,
 	chat: string | null,
 	question: string,
-	deep: boolean,
+	scope: SearchScope,
+	depth: ResearchDepth,
 	on: AskHandlers,
 	signal?: AbortSignal,
 	excludedSources: string[] = []
 ): Promise<void> {
 	return stream(
 		`${nb(slug)}/ask`,
-		{ question, deep, chat, excluded_sources: excludedSources },
+		{ question, scope, depth, chat, excluded_sources: excludedSources },
 		(event, payload) => {
 			if (event === 'passages') on.passages(payload);
 			else if (event === 'thinking') on.thinking(payload);
@@ -551,6 +582,8 @@ export function ask(
 			else if (event === 'followups') on.followups?.(payload);
 			else if (event === 'web_search') on.web_search?.(payload);
 			else if (event === 'web_sources') on.web_sources?.(payload);
+			else if (event === 'context') on.context?.(payload);
+			else if (event === 'tool') on.tool?.(payload);
 			else if (event === 'web_error') on.web_error?.(payload);
 			else if (event === 'error') on.error(payload.error);
 		},
