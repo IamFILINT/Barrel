@@ -483,6 +483,9 @@
 					onsaveweb={(url) => talk.saveWebSource(url)}
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
+				{#each talk.toolCards.get(turn.ts) ?? [] as tool (tool.name + JSON.stringify(tool.args))}
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} />
+				{/each}
 			{/each}
 			{#if talk.turns.length && !talk.busy}
 				<p class="chat-tools">

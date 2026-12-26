@@ -49,6 +49,14 @@ async function ask(page: Page, question: string) {
 	await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
 }
 
+test('a read tool proposal shows its result in the chat', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Tool card'));
+	await ask(page, 'list my study sets');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('list_study_sets');
+	await expect(card.locator('.result')).toBeVisible();
+});
+
 test('search in a notebook finds a word, opens its passage with the word marked, and comes back', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Search'));
 	await page.keyboard.press('Control+k');

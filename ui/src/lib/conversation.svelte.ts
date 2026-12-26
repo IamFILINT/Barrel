@@ -86,6 +86,8 @@ export class Conversation {
 
 	/** Evidence observed this session, by saved turn time. Never inferred on reload. */
 	traces = $state(new Map<number, ResearchEvidence>());
+	/** Tool calls observed this session, by saved turn time. */
+	toolCards = $state(new Map<number, { name: string; args: unknown; result: unknown }[]>());
 
 	#slug: () => string;
 	#notices: Notices;
@@ -202,6 +204,11 @@ export class Conversation {
 							if (oldest !== undefined) traces.delete(oldest);
 						}
 						this.traces = traces;
+						if (live.tools.length) {
+							const cards = new Map(this.toolCards);
+							cards.set(saved.ts, live.tools.map((t) => ({ ...t })));
+							this.toolCards = cards;
+						}
 						this.live = this.live.filter((r) => r.id !== live.id);
 						this.turns.push(saved);
 						if (page.url.searchParams.get('c') !== this.chat) {

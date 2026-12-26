@@ -37,7 +37,14 @@ async function chat(request, response) {
 	const prompt = messages.at(-1).content;
 	const text = typeof prompt === 'string' ? prompt : JSON.stringify(prompt);
 	asked.push({ model, effort: effort ?? null, messages, question: /Question: (.*)/.exec(text)?.[1] ?? text.slice(0, 80) });
-	const reply = answer(text);
+	let reply = answer(text);
+	const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
+	// Tool planning asks for a JSON tool choice, not an answer.
+	if (system.includes('asks to perform a notebook action')) {
+		reply = text.toLowerCase().includes('study sets')
+			? JSON.stringify({ tool: 'list_study_sets', args: {} })
+			: JSON.stringify({ tool: null });
+	}
 	if (!stream) {
 		response.writeHead(200, { 'Content-Type': 'application/json' });
 		response.end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: reply }, finish_reason: 'stop' }] }));
