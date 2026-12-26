@@ -393,6 +393,42 @@ export const dict: Dict = {
 		fa: 'برای جست‌وجوی فوری در این دفتر، یک واژه، عبارت یا مفهوم بنویسید.'
 	},
 	'source.pane.title': { en: 'Sources', fa: 'منابع' },
+	'source.where_pages': { en: 'Pages {from}–{to}', fa: 'صفحه‌های {from}–{to}' },
+	'source.where_page': { en: 'Page {page}', fa: 'صفحه {page}' },
+	'source.cited_label': { en: 'Cited passages from {title}', fa: 'بخش‌های ارجاع‌شده از {title}' },
+	'source.close_passage': { en: 'Close passage', fa: 'بستن بخش' },
+	'source.close_source': { en: 'Close source', fa: 'بستن منبع' },
+	'source.name_label': { en: 'Source name', fa: 'نام منبع' },
+	'source.passages_count': { en: '{count} passages', fa: '{count} بخش' },
+	'source.open_site': { en: 'Open {site} ↗', fa: 'باز کردن {site} ↗' },
+	'source.open_site_lower': { en: 'open {site}', fa: 'باز کردن {site}' },
+	'source.re_reading': { en: 'Re-reading…', fa: 'در حال خواندن دوباره…' },
+	'source.re_read': { en: 'Re-read scan', fa: 'خواندن دوباره اسکن' },
+	'source.remove_confirm': {
+		en: 'Remove {title} from this notebook? Answers that cite it keep their text.',
+		fa: 'منبع {title} از این دفتر حذف شود؟ پاسخ‌هایی که به آن ارجاع می‌دهند متن خود را نگه می‌دارند.'
+	},
+	'source.remove_source': { en: 'Remove source', fa: 'حذف منبع' },
+	'source.unverified': {
+		en: "The answer quoted words that aren't in this passage: “{quote}”. Treat that sentence as unsupported.",
+		fa: 'پاسخ واژه‌هایی نقل کرده که در این بخش نیستند: «{quote}». آن جمله را بی‌پشتوانه بدانید.'
+	},
+	'source.loading': { en: 'Loading the passage…', fa: 'در حال بارگذاری بخش…' },
+	'source.hide_page': { en: 'Hide the page', fa: 'پنهان کردن صفحه' },
+	'source.see_page': { en: 'See page {page} as printed', fa: 'دیدن صفحه {page} به شکل چاپی' },
+	'source.transcribing_done': {
+		en: "{note}. The transcript appears here when it's done.",
+		fa: '{note}. متن پیاده‌شده وقتی آماده شد اینجا می‌آید.'
+	},
+	'source.reading_done': {
+		en: "{note}. The text appears here when it's done.",
+		fa: '{note}. متن وقتی آماده شد اینجا می‌آید.'
+	},
+	'source.couldnt_read': { en: "Barrel couldn't read this source. {error}", fa: 'بَرِل نتوانست این منبع را بخواند. {error}' },
+	'source.no_text': { en: 'This source has no text Barrel can read.', fa: 'این منبع متنی ندارد که بَرِل بتواند بخواند.' },
+	'source.previous': { en: 'Previous', fa: 'پیشین' },
+	'source.next': { en: 'Next', fa: 'پسین' },
+	'source.passage_of': { en: 'Passage {ord} of {total}', fa: 'بخش {ord} از {total}' },
 	'source.pane.exclude': { en: 'Exclude', fa: 'استثنا' },
 	'source.pane.include': { en: 'Include', fa: 'شمول' },
 	'source.pane.remove': { en: 'Remove', fa: 'حذف' },
