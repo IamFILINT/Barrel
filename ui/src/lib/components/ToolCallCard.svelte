@@ -6,16 +6,19 @@
 		slug,
 		name,
 		args,
+		initial,
 		onresult
 	}: {
 		slug: string;
 		name: string;
 		args: unknown;
+		/** Result already known from the chat stream, if any. */
+		initial?: ToolResult;
 		onresult?: (result: ToolResult) => void;
 	} = $props();
 
 	let running = $state(false);
-	let result = $state<ToolResult | null>(null);
+	let result = $state<ToolResult | null>(initial ?? null);
 	let error = $state<string | null>(null);
 
 	async function confirm() {
@@ -35,11 +38,14 @@
 <div class="tool-card">
 	<p class="title">{name}</p>
 	<pre class="args">{JSON.stringify(args, null, 2)}</pre>
-	{#if result}
+	{#if result && !result.needs_confirmation}
 		<p class="result" class:ok={result.ok} class:bad={!result.ok}>
 			{result.ok ? result.summary : (result.error ?? 'Tool failed.')}
 		</p>
 	{:else}
+		{#if result?.needs_confirmation}
+			<p class="result">{result.summary}</p>
+		{/if}
 		<button class="confirm" disabled={running} onclick={confirm}>
 			{running ? 'Running…' : 'Confirm'}
 		</button>

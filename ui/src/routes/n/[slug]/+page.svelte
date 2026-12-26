@@ -13,7 +13,8 @@
 		type Source,
 		type Thinking,
 		type SearchScope,
-		type ResearchDepth
+		type ResearchDepth,
+		type ToolResult
 		} from '#lib/api.ts';
 	import { Additions } from '#lib/additions.svelte.ts';
 	import { Conversation, scroller } from '#lib/conversation.svelte.ts';
@@ -507,7 +508,7 @@
 					onstop={() => talk.stop(request)}
 				/>
 				{#each request.tools ?? [] as tool (tool.name + JSON.stringify(tool.args))}
-					<ToolCallCard slug={slug} name={tool.name} args={tool.args} />
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} />
 				{/each}
 			{/each}
 			{#if notebook.sources.length > 0}
