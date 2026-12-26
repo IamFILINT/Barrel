@@ -309,6 +309,28 @@ export const dict: Dict = {
 	'add_sources.research': { en: 'Research & write report', fa: 'تحقیق و نوشتن گزارش' },
 	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
 
+	// OCR scripts
+	'ocr.script.latin': { en: 'Latin (English & European)', fa: 'لاتین (انگلیسی و اروپایی)' },
+	'ocr.script.cyrillic': {
+		en: 'Cyrillic (Russian, Ukrainian, Serbian, Bulgarian)',
+		fa: 'سیریلیک (روسی، اوکراینی، صربی، بلغاری)'
+	},
+	'ocr.script.multilingual': {
+		en: 'Chinese, Japanese & English (Multilingual)',
+		fa: 'چینی، ژاپنی و انگلیسی (چندزبانه)'
+	},
+	'ocr.script.korean': { en: 'Korean (Hangul & English)', fa: 'کره‌ای (هانگول و انگلیسی)' },
+	'ocr.script.arabic': { en: 'Arabic', fa: 'عربی' },
+	'ocr.script.persian': { en: 'Persian (Farsi)', fa: 'فارسی' },
+	'ocr.script.devanagari': {
+		en: 'Devanagari (Hindi, Marathi, Nepali)',
+		fa: 'دواناگری (هندی، مراتی، نپالی)'
+	},
+	'ocr.script.greek': { en: 'Greek', fa: 'یونانی' },
+	'ocr.script.thai': { en: 'Thai', fa: 'تایلندی' },
+	'ocr.script.tamil': { en: 'Tamil', fa: 'تامیلی' },
+	'ocr.script.telugu': { en: 'Telugu', fa: 'تلوگو' },
+
 	// Format helpers
 	'format.just_now': { en: 'just now', fa: 'همین حالا' },
 	'format.kind.pdf': { en: 'PDF', fa: 'PDF' },

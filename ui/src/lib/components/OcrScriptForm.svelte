@@ -5,18 +5,18 @@
 
 	let { settings, onsaved }: { settings: Settings; onsaved: (settings: Settings) => void } = $props();
 
-	const SCRIPTS: { value: OcrScript; label: string }[] = [
-		{ value: 'latin', label: 'Latin (English & European)' },
-		{ value: 'cyrillic', label: 'Cyrillic (Russian, Ukrainian, Serbian, Bulgarian)' },
-		{ value: 'multilingual', label: 'Chinese, Japanese & English (Multilingual)' },
-		{ value: 'korean', label: 'Korean (Hangul & English)' },
-		{ value: 'arabic', label: 'Arabic' },
-		{ value: 'persian', label: 'Persian (Farsi)' },
-		{ value: 'devanagari', label: 'Devanagari (Hindi, Marathi, Nepali)' },
-		{ value: 'greek', label: 'Greek' },
-		{ value: 'thai', label: 'Thai' },
-		{ value: 'tamil', label: 'Tamil' },
-		{ value: 'telugu', label: 'Telugu' }
+	const SCRIPTS: OcrScript[] = [
+		'latin',
+		'cyrillic',
+		'multilingual',
+		'korean',
+		'arabic',
+		'persian',
+		'devanagari',
+		'greek',
+		'thai',
+		'tamil',
+		'telugu'
 	];
 
 	// The choice starts from what is saved and is the user's from then on.
@@ -47,8 +47,8 @@
 			bind:value={script}
 			onchange={() => (saved = false)}
 		>
-			{#each SCRIPTS as opt (opt.value)}
-				<option value={opt.value}>{opt.label}</option>
+			{#each SCRIPTS as opt (opt)}
+				<option value={opt}>{t(`ocr.script.${opt}`)}</option>
 			{/each}
 		</select>
 		<button class="primary" disabled={script === settings.ocr_script}>{t('save')}</button>
