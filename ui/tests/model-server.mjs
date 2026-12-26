@@ -28,6 +28,42 @@ function answer(prompt) {
 	return `The sources say this: ${quote} [[${passage[1]}|${quote}]].`;
 }
 
+/** The label and quote of the first passage in a prompt, if there is one. */
+function firstPassage(text) {
+	const passage = /\n\[([A-Z]+\d+)\][^\n]*\n([^\n]+)/.exec(text);
+	if (!passage) return null;
+	const quote = passage[2].split(/\s+/).slice(0, 6).join(' ').replace(/[.,;:]+$/, '');
+	return { label: passage[1], quote };
+}
+
+/** A stand-in JSON reply for study-set generation prompts. */
+function studyReply(system, text) {
+	const passage = firstPassage(text);
+	const cite = passage ? `${passage.label}|${passage.quote}` : '';
+	if (system.includes('multiple-choice quiz')) {
+		return JSON.stringify({
+			title: 'Bowerbird quiz',
+			questions: [0, 1, 2].map((n) => ({
+				question: 
+          `Bowerbird question ${n + 1}?`,
+				choices: ['Bottle caps', 'Pebbles', 'Leaves', 'Shells'],
+				answer: 0,
+				hint: 'It is blue.',
+				explanation: 'The passage says so.',
+				cite
+			}))
+		});
+	}
+	return JSON.stringify({
+		title: 'Bowerbird flashcards',
+		cards: [0, 1, 2].map((n) => ({
+			front: `Bowerbird card ${n + 1}?`,
+			back: 'Bottle caps.',
+			cite
+		}))
+	});
+}
+
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function chat(request, response) {
@@ -41,9 +77,24 @@ async function chat(request, response) {
 	const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
 	// Tool planning asks for a JSON tool choice, not an answer.
 	if (system.includes('asks to perform a notebook action')) {
-		reply = text.toLowerCase().includes('study sets')
-			? JSON.stringify({ tool: 'list_study_sets', args: {} })
-			: JSON.stringify({ tool: null });
+		const question = text.toLowerCase();
+		if (question.includes('study sets')) reply = JSON.stringify({ tool: 'list_study_sets', args: {} });
+		else if (question.includes('make a quiz'))
+			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'quiz', count: 3 } });
+		else if (question.includes('make flashcards'))
+			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'flashcards', count: 3 } });
+		else if (question.includes('write a report'))
+			reply = JSON.stringify({ tool: 'create_report', args: { kind: 'briefing' } });
+		else reply = JSON.stringify({ tool: null });
+	}
+	// Study-set generation asks for JSON over the passages.
+	if (system.includes('You write a multiple-choice quiz') || system.includes('You write flashcards')) {
+		reply = studyReply(system, text);
+	}
+	// Report generation asks for Markdown that cites the passages.
+	if (system.includes('You write reports using only the passages below')) {
+		const passage = firstPassage(text);
+		reply = `## Summary\nBowerbirds collect bottle caps${passage ? ` [[${passage.label}|${passage.quote}]]` : ''}.`;
 	}
 	if (!stream) {
 		response.writeHead(200, { 'Content-Type': 'application/json' });

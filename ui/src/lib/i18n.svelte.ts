@@ -309,6 +309,11 @@ export const dict: Dict = {
 	'add_sources.research': { en: 'Research & write report', fa: 'تحقیق و نوشتن گزارش' },
 	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
 
+	// Tool cards
+	'tool.confirm': { en: 'Confirm', fa: 'تأیید' },
+	'tool.running': { en: 'Running…', fa: 'در حال اجرا…' },
+	'tool.failed': { en: 'The tool failed.', fa: 'ابزار ناموفق بود.' },
+
 	// OCR scripts
 	'ocr.script.latin': { en: 'Latin (English & European)', fa: 'لاتین (انگلیسی و اروپایی)' },
 	'ocr.script.cyrillic': {
