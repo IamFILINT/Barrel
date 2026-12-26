@@ -92,7 +92,7 @@ test('Persian mobile trace shows failure without inventing web work', async ({ p
 		await route.fulfill({ status: 200, headers: sseHeaders, body: event('error', { error: 'سرویس آزمایشی پاسخ نداد.' }) });
 	});
 	await page.goto('/n/medical?quick=1#token=fixture-only');
-	const field = page.getByLabel('پرسش');
+	const field = page.getByLabel('پرسش', { exact: true });
 	await field.fill('پرسش نمونه');
 	await field.press('Enter');
 	const turn = page.locator('article').filter({ hasText: 'پرسش نمونه' });
