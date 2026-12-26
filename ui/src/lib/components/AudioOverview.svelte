@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
 	import { api, describe, type Citation, type StudySet } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		slug,
@@ -84,22 +85,24 @@
 		for (const c of citations) groups.set(c.letter, [...(groups.get(c.letter) ?? []), c]);
 		return [...groups.values()];
 	};
-	const HOSTS = ['First host', 'Second host'];
+	const hostName = (host: number) => t(`audio.host.${host}`);
 </script>
 
 <div class="audio">
 	{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 	{#if audio.problem}
-		<p class="problem" role="alert">The recording failed. {audio.problem}</p>
+		<p class="problem" role="alert">{t('audio.failed', { error: audio.problem })}</p>
 	{:else if !recorded}
 		{@const r = set.recording}
 		<p class="status" role="status">
 			{#if r?.stage === 'downloading'}
-				Downloading the voices, once{#if r.total}: {mb(r.done)} of {mb(r.total)} MB{/if}.
+				{t('audio.downloading', {
+					detail: r.total ? t('audio.mb', { done: mb(r.done), total: mb(r.total) }) : ''
+				})}
 			{:else if r?.stage === 'speaking'}
-				Recording line {r.done} of {r.total}.
+				{t('audio.line', { done: r.done, total: r.total })}
 			{:else}
-				Waiting for another recording to finish.
+				{t('audio.waiting')}
 			{/if}
 		</p>
 		{#if r?.stage === 'speaking' || r?.stage === 'downloading'}
@@ -115,15 +118,18 @@
 			onplay={() => (playing = true)}
 			onpause={() => (playing = false)}
 		></audio>
-		<p class="actions"><button class="action" onclick={download}>Download audio</button></p>
+		<p class="actions"><button class="action" onclick={download}>{t('audio.download')}</button></p>
 	{/if}
 
-	<ol class="script" aria-label="Transcript">
+	<ol class="script" aria-label={t('audio.transcript')}>
 		{#each audio.lines as line, i (i)}
 			<li id="line-{i}" class:current={i === current}>
-				{#if i === 0 || audio.lines[i - 1].host !== line.host}<p class="host">{HOSTS[line.host]}</p>{/if}
+				{#if i === 0 || audio.lines[i - 1].host !== line.host}<p class="host">{hostName(line.host)}</p>{/if}
 				<p class="said">
-					{#if recorded}<button class="time" onclick={() => play(line.start)} aria-label="Play from {clock(line.start)}"
+					{#if recorded}<button
+							class="time"
+							onclick={() => play(line.start)}
+							aria-label={t('audio.play_from', { time: clock(line.start) })}
 							>{clock(line.start)}</button
 						>{/if}{line.text}
 					{#each bySource(line.citations ?? []) as group (group[0].letter)}
@@ -131,9 +137,10 @@
 						<button
 							class="siglum-button"
 							class:unverified={doubtful}
-							aria-label="Source {group[0].letter}{doubtful ? ', a quote not found' : ''}: {group
-								.map((c) => c.quote)
-								.join('; ')}"
+							aria-label={t('audio.source_label', {
+								letter: group[0].letter,
+								quotes: group.map((c) => c.quote).join('; ')
+							})}{doubtful ? t('audio.source_unverified') : ''}
 							title={group.map((c) => c.quote).join('\n')}
 							onclick={(e) => onopen(group, e.currentTarget)}>{group[0].letter}{#if doubtful}†{/if}</button
 						>

@@ -403,6 +403,11 @@ export const dict: Dict = {
 	'signin.password': { en: 'Password', fa: 'رمز عبور' },
 	'signin.submit': { en: 'Sign in', fa: 'ورود' },
 	'signin.incorrect': { en: 'Incorrect password', fa: 'رمز عبور نادرست' },
+	'signin.hint_before': { en: 'The password is the ', fa: 'رمز عبور همان ' },
+	'signin.hint_after': {
+		en: ' this server was started with. This browser stays signed in for 30 days.',
+		fa: ' است که این سرور با آن آغاز شده. این مرورگر ۳۰ روز وارد مانده می‌ماند.'
+	},
 
 	// Settings page
 	'trace.title': { en: 'Research activity', fa: 'فعالیت پژوهش' },
@@ -534,6 +539,95 @@ export const dict: Dict = {
 	'note.new': { en: 'New note', fa: 'یادداشت جدید' },
 	'note.title': { en: 'Title', fa: 'عنوان' },
 	'note.content': { en: 'Content', fa: 'محتوا' },
+	'note.close': { en: 'Close note', fa: 'بستن یادداشت' },
+	'note.title_label': { en: 'Note title', fa: 'عنوان یادداشت' },
+	'note.opening': { en: 'Opening…', fa: 'در حال باز کردن…' },
+	'note.saved': { en: 'Saved', fa: 'ذخیره شد' },
+	'note.edited': { en: 'Edited', fa: 'ویرایش شد' },
+	'note.add_as_source': { en: 'Add as source', fa: 'افزودن به عنوان منبع' },
+	'note.merge': { en: 'Merge notes', fa: 'ادغام یادداشت‌ها' },
+	'note.delete_confirm': { en: "Delete this note? This can't be undone.", fa: 'این یادداشت حذف شود؟ این کار برگشت‌پذیر نیست.' },
+	'note.delete_note': { en: 'Delete note', fa: 'حذف یادداشت' },
+	'note.formatting': { en: 'Formatting', fa: 'قالب‌بندی' },
+	'note.hint': {
+		en: 'Write here. Start a line with # for a heading, - for a list, or > for a quote. Saved answers keep their citations.',
+		fa: 'اینجا بنویسید. خط را با # برای عنوان، - برای فهرست، یا > برای نقل‌قول آغاز کنید. پاسخ‌های ذخیره‌شده ارجاعات خود را نگه می‌دارند.'
+	},
+	'guide.label': { en: 'Overview of the sources', fa: 'مرور منابع' },
+	'guide.questions': { en: 'Questions to start with', fa: 'پرسش‌هایی برای شروع' },
+	'guide.updating': {
+		en: 'Updating the overview for the sources that are switched on…',
+		fa: 'به‌روزرسانی مرور برای منابع روشن…'
+	},
+	'guide.by': { en: 'Overview by {model}. Ask anything else below.', fa: 'مرور از {model}. هر پرسش دیگری را در پایین بپرسید.' },
+	'guide.reading': {
+		en: 'Reading the sources to write an overview…',
+		fa: 'خواندن منابع برای نوشتن مرور…'
+	},
+	'guide.lede': {
+		en: 'Ask anything about these sources. Answers cite the passages they come from, and every quote is checked against the source.',
+		fa: 'هر چیزی درباره این منابع بپرسید. پاسخ‌ها به بخش‌های منبع ارجاع می‌دهند و هر نقل‌قول با منبع سنجیده می‌شود.'
+	},
+	'guide.failed': { en: "Couldn't write an overview. {error}", fa: 'نوشتن مرور ممکن نشد. {error}' },
+	'report.title': { en: 'New report', fa: 'گزارش جدید' },
+	'report.kind': { en: 'Kind', fa: 'نوع' },
+	'report.study_guide': { en: 'Study guide', fa: 'راهنمای مطالعه' },
+	'report.briefing': { en: 'Briefing', fa: 'خلاصه خبری' },
+	'report.timeline': { en: 'Timeline', fa: 'خط زمانی' },
+	'report.faq': { en: 'FAQ', fa: 'پرسش‌های پرتکرار' },
+	'report.custom': { en: 'Your own', fa: 'دلخواه' },
+	'report.about.study-guide': {
+		en: 'Summary, key terms with definitions, review questions with answers, and essay questions.',
+		fa: 'خلاصه، اصطلاحات کلیدی با تعریف، پرسش‌های مرور با پاسخ و پرسش‌های مقاله‌ای.'
+	},
+	'report.about.briefing': {
+		en: 'The main points by theme, with key facts and quotations, and what the sources leave open.',
+		fa: 'نکات اصلی بر پایه موضوع، با واقعیت‌ها و نقل‌قول‌های کلیدی، و آنچه منابع بی‌پاسخ می‌گذارند.'
+	},
+	'report.about.timeline': {
+		en: 'Events in date order, then the people involved and their roles.',
+		fa: 'رویدادها به ترتیب تاریخ، سپس افراد درگیر و نقش‌هایشان.'
+	},
+	'report.about.faq': {
+		en: 'Common questions about the sources with short answers, from basic to advanced.',
+		fa: 'پرسش‌های رایج درباره منابع با پاسخ‌های کوتاه، از ساده تا پیشرفته.'
+	},
+	'report.about.custom': { en: 'Any format you describe.', fa: 'هر قالبی که شرح دهید.' },
+	'report.about_suffix': {
+		en: 'Every statement links to the passage it comes from.',
+		fa: 'هر جمله به بخشی از منبع که از آن آمده پیوند دارد.'
+	},
+	'report.describe': { en: 'Describe the report', fa: 'گزارش را شرح دهید' },
+	'report.describe_placeholder': {
+		en: 'For example: a one-page summary for a museum visitor, with the five most important dates.',
+		fa: 'مثلاً: خلاصه یک‌صفحه‌ای برای بازدیدکننده موزه، با پنج تاریخ مهم.'
+	},
+	'report.topic': { en: 'Topic, if you want to focus on one', fa: 'موضوع، اگر می‌خواهید روی یکی تمرکز کنید' },
+	'report.topic_placeholder': { en: 'Leave empty to cover every source', fa: 'خالی بگذارید تا همه منابع پوشش داده شوند' },
+	'report.submit': { en: 'Write the report', fa: 'نوشتن گزارش' },
+	'table.title': { en: 'New table', fa: 'جدول جدید' },
+	'table.describe_label': { en: 'What should the table collect?', fa: 'جدول چه چیزی را گرد آورد؟' },
+	'table.describe_placeholder': {
+		en: 'For example: battles, with date, place, commanders, and outcome',
+		fa: 'مثلاً: نبردها، با تاریخ، مکان، فرماندهان و نتیجه'
+	},
+	'table.hint': {
+		en: "Each row links to the passage it comes from. Cells stay empty where the sources don't say.",
+		fa: 'هر ردیف به بخشی از منبع که از آن آمده پیوند دارد. خانه‌هایی که منبع درباره‌شان چیزی نمی‌گوید خالی می‌مانند.'
+	},
+	'table.submit': { en: 'Build the table', fa: 'ساختن جدول' },
+	'audio.failed': { en: 'The recording failed. {error}', fa: 'ضبط انجام نشد. {error}' },
+	'audio.downloading': { en: 'Downloading the voices, once{detail}.', fa: 'بارگیری صداها، یک‌بار{detail}.' },
+	'audio.mb': { en: ': {done} of {total} MB', fa: ': {done} از {total} مگابایت' },
+	'audio.line': { en: 'Recording line {done} of {total}.', fa: 'ضبط خط {done} از {total}.' },
+	'audio.waiting': { en: 'Waiting for another recording to finish.', fa: 'در انتظار پایان ضبط دیگر.' },
+	'audio.download': { en: 'Download audio', fa: 'بارگیری صوت' },
+	'audio.transcript': { en: 'Transcript', fa: 'متن پیاده‌شده' },
+	'audio.host.0': { en: 'First host', fa: 'میزبان نخست' },
+	'audio.host.1': { en: 'Second host', fa: 'میزبان دوم' },
+	'audio.play_from': { en: 'Play from {time}', fa: 'پخش از {time}' },
+	'audio.source_label': { en: 'Source {letter}: {quotes}', fa: 'منبع {letter}: {quotes}' },
+	'audio.source_unverified': { en: ', a quote not found', fa: '، نقل‌قولی یافت نشد' },
 	'study.generate': { en: 'Generate study guide', fa: 'ساختن راهنمای مطالعه' },
 	'study.questions': { en: 'Generate questions', fa: 'تولید سوالات' },
 	'study.flashcards': { en: 'Generate flashcards', fa: 'تولید کارت‌های فیش' },

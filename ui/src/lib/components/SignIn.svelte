@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ApiError, api, describe } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let password = $state('');
 	let error = $state<string | null>(null);
@@ -24,12 +25,12 @@
 	}
 </script>
 
-<svelte:head><title>Sign in · Barrel</title></svelte:head>
+<svelte:head><title>{t('signin.submit')} · Barrel</title></svelte:head>
 
 <div class="page">
 	<h1>Barrel</h1>
 	<form onsubmit={signIn}>
-		<label for="password">Password</label>
+		<label for="password">{t('signin.password')}</label>
 		<div class="inline">
 			<input
 				id="password"
@@ -40,11 +41,10 @@
 				bind:value={password}
 				required
 			/>
-			<button class="primary" disabled={busy || !password}>Sign in</button>
+			<button class="primary" disabled={busy || !password}>{t('signin.submit')}</button>
 		</div>
 		<p class="hint" id="password-hint">
-			The password is the <code>BOWERBIRD_TOKEN</code> this server was started with. This browser stays signed in for
-			30 days.
+			{t('signin.hint_before')}<code>BOWERBIRD_TOKEN</code>{t('signin.hint_after')}
 		</p>
 		{#if error}<p class="problem" role="alert">{error}</p>{/if}
 	</form>
