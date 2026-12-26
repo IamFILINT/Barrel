@@ -659,3 +659,96 @@ async fn tools_run_write_tools_only_after_confirmation() {
     let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
     assert_eq!(list.as_array().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn study_set_tools_run_over_the_tools_api() {
+    let (addr, _) = history_notebook("study-tools").await;
+    let t = Some("right-token");
+    let studio = std::env::temp_dir()
+        .join(format!("bowerbird-study-tools-{}", std::process::id()))
+        .join("library/history/studio");
+    std::fs::create_dir_all(&studio).unwrap();
+    let set = r#"{"kind":"flashcards","title":"Deck","created":1,"model":"m","difficulty":"medium"}"#;
+    std::fs::write(studio.join("s1.json"), set).unwrap();
+
+    let tools = json_body(&call(addr, "GET", "/api/notebooks/history/tools", t, "").await);
+    let names: Vec<&str> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["name"].as_str())
+        .collect();
+    for name in [
+        "list_study_sets",
+        "get_study_set",
+        "delete_study_set",
+        "create_study_set",
+        "create_report",
+    ] {
+        assert!(names.contains(&name), "missing {name}: {names:?}");
+    }
+
+    let listed = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/list_study_sets",
+            t,
+            r#"{"args":{}}"#,
+        )
+        .await,
+    );
+    assert_eq!(listed["ok"], true);
+    assert_eq!(listed["output"]["study_sets"][0]["id"], "s1");
+
+    let got = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/get_study_set",
+            t,
+            r#"{"args":{"id":"s1"}}"#,
+        )
+        .await,
+    );
+    assert_eq!(got["ok"], true);
+    assert_eq!(got["output"]["title"], "Deck");
+
+    let asked = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/delete_study_set",
+            t,
+            r#"{"args":{"id":"s1"},"confirmed":false}"#,
+        )
+        .await,
+    );
+    assert_eq!(asked["needs_confirmation"], true);
+    assert!(studio.join("s1.json").exists());
+
+    let deleted = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/delete_study_set",
+            t,
+            r#"{"args":{"id":"s1"},"confirmed":true}"#,
+        )
+        .await,
+    );
+    assert_eq!(deleted["ok"], true);
+    assert!(!studio.join("s1.json").exists());
+
+    let empty = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/list_study_sets",
+            t,
+            r#"{"args":{}}"#,
+        )
+        .await,
+    );
+    assert!(empty["output"]["study_sets"].as_array().unwrap().is_empty());
+}
