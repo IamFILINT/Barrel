@@ -571,6 +571,140 @@ export const dict: Dict = {
 	'style.thinking_hint': { en: 'Higher levels make the model reason before answering. Off = instant answers. Model default can loop.', fa: 'سطوح بالاتر باعث می‌شود مدل قبل از پاسخ استدلال کند. خاموش = پاسخ فوری. پیش‌فرض مدل می‌تواند گیر کند.' },
 	'saving': { en: 'Saving…', fa: 'در حال ذخیره…' },
 
+	// Artifact pages
+	'page.notebook': { en: 'Notebook', fa: 'دفترچه' },
+	'page.skip': { en: 'Skip to the question', fa: 'رفتن به پرسش' },
+	'page.start_hint': {
+		en: 'Add a PDF, a link, or pasted text to start. You can also drop files anywhere on this page.',
+		fa: 'برای شروع یک پی‌دی‌اف، لینک یا متن چسبانده‌شده بیفزایید. می‌توانید فایل‌ها را در هر جای این صفحه رها کنید.'
+	},
+	'page.export_markdown': { en: 'Export Markdown', fa: 'خروجی مارک‌داون' },
+	'page.delete_conversation': { en: 'Delete this conversation', fa: 'حذف این گفت‌وگو' },
+	'page.opening_map': { en: 'Opening the mind map…', fa: 'در حال باز کردن نقشه ذهنی…' },
+	'page.select_topic': {
+		en: 'Select a topic to open it, then ask the sources about it.',
+		fa: 'یک موضوع را برای باز کردن انتخاب کنید، سپس درباره آن از منابع بپرسید.'
+	},
+	'page.ask_about': { en: 'Ask about this', fa: 'درباره این بپرس' },
+	'page.what_to_remember': { en: 'What to remember', fa: 'آنچه باید به خاطر سپرد' },
+	'page.open_all_topics': { en: 'Open every topic', fa: 'باز کردن همه موضوع‌ها' },
+	'page.export_svg': { en: 'Export as SVG', fa: 'خروجی به صورت SVG' },
+	'page.ask_node': {
+		en: 'What do the sources say about {title}?',
+		fa: 'منابع درباره {title} چه می‌گویند؟'
+	},
+	'page.ask_node_context': {
+		en: 'What do the sources say about {title}, in the context of {where}?',
+		fa: 'منابع درباره {title} در زمینه {where} چه می‌گویند؟'
+	},
+	'page.opening_slides': { en: 'Opening the slides…', fa: 'در حال باز کردن اسلایدها…' },
+	'page.slide_of': { en: 'Slide {at} of {total}', fa: 'اسلاید {at} از {total}' },
+	'page.present': { en: 'Present', fa: 'ارائه' },
+	'page.print_pdf': { en: 'Print or save as PDF', fa: 'چاپ یا ذخیره به صورت PDF' },
+	'page.download_pptx': { en: 'Download PowerPoint', fa: 'بارگیری پاورپوینت' },
+	'page.speaker_notes': { en: 'Speaker notes', fa: 'یادداشت‌های سخنران' },
+	'page.hide_notes': { en: 'Hide notes', fa: 'پنهان کردن یادداشت‌ها' },
+	'page.arrow_keys': { en: 'Arrow keys move between slides.', fa: 'کلیدهای جهت‌نما بین اسلایدها جابه‌جا می‌کنند.' },
+	'page.opening_infographic': { en: 'Opening the infographic…', fa: 'در حال باز کردن اینفوگرافیک…' },
+	'page.download_png': { en: 'Download PNG', fa: 'بارگیری PNG' },
+	'page.download_svg': { en: 'Download SVG', fa: 'بارگیری SVG' },
+	'page.infographic_hint': {
+		en: "Letters after a fact name the source it comes from; † marks a quote that wasn't found there.",
+		fa: 'حروف پس از هر واقعیت نام منبع آن را می‌گویند؛ † نشانه نقل‌قولی است که در آن منبع یافت نشد.'
+	},
+	'page.printed_label': { en: 'Page {page} as printed', fa: 'صفحه {page} به شکل چاپی' },
+	'page.drawing': { en: 'Drawing page {page}…', fa: 'در حال رسم صفحه {page}…' },
+	'page.missed': {
+		en: "Page {page}. The quoted words couldn't be placed on the printed page; the passage above shows them.",
+		fa: 'صفحه {page}. واژه‌های نقل‌شده روی صفحه چاپی جای نگرفتند؛ بخش بالا آن‌ها را نشان می‌دهد.'
+	},
+	'page.caption_one': { en: 'Page {page}.', fa: 'صفحه {page}.' },
+	'page.caption_marked': {
+		en: 'Page {page}, with the quoted words marked.',
+		fa: 'صفحه {page}، با نشانه‌گذاری واژه‌های نقل‌شده.'
+	},
+	'page.draw_error': { en: "Couldn't draw page {page}: {message}", fa: 'رسم صفحه {page} ممکن نشد: {message}' },
+	'study.new_flashcards': { en: 'New flashcards', fa: 'کارت‌های فیش جدید' },
+	'study.new_quiz': { en: 'New quiz', fa: 'آزمون جدید' },
+	'study.new_slides': { en: 'New slides', fa: 'اسلایدهای جدید' },
+	'study.new_audio': { en: 'New audio overview', fa: 'مرور صوتی جدید' },
+	'study.items_cards': { en: 'Cards', fa: 'کارت‌ها' },
+	'study.items_questions': { en: 'Questions', fa: 'پرسش‌ها' },
+	'study.items_slides': { en: 'Slides', fa: 'اسلایدها' },
+	'study.items_length': { en: 'Length', fa: 'طول' },
+	'study.item_card': { en: 'card', fa: 'کارت' },
+	'study.item_question': { en: 'question', fa: 'پرسش' },
+	'study.item_slide': { en: 'slide', fa: 'اسلاید' },
+	'study.item_line': { en: 'line', fa: 'خط' },
+	'study.action_flashcards': { en: 'Write the flashcards', fa: 'نوشتن کارت‌های فیش' },
+	'study.action_quiz': { en: 'Write the quiz', fa: 'نوشتن آزمون' },
+	'study.action_slides': { en: 'Make the slides', fa: 'ساختن اسلایدها' },
+	'study.action_audio': { en: 'Write and record it', fa: 'نوشتن و ضبط آن' },
+	'study.format_label': { en: 'Format', fa: 'قالب' },
+	'study.format.deep-dive': { en: 'Deep dive', fa: 'کاوش عمیق' },
+	'study.format.brief': { en: 'Brief', fa: 'کوتاه' },
+	'study.format.critique': { en: 'Critique', fa: 'نقد' },
+	'study.format.debate': { en: 'Debate', fa: 'مناظره' },
+	'study.format_desc.deep-dive': {
+		en: 'Two hosts unpack the sources: one explains, the other asks what a curious listener would.',
+		fa: 'دو میزبان منابع را می‌شکافند: یکی توضیح می‌دهد، دیگری آن را می‌پرسد که شنونده کنجکاو می‌پرسد.'
+	},
+	'study.format_desc.brief': { en: 'A couple of minutes on the essentials.', fa: 'چند دقیقه درباره نکات اصلی.' },
+	'study.format_desc.critique': {
+		en: 'An expert review of the sources: their strengths, their gaps, and what to question.',
+		fa: 'بازبینی کارشناسانه منابع: نقاط قوت، شکاف‌ها و آنچه باید زیر پرسش رود.'
+	},
+	'study.format_desc.debate': {
+		en: 'The hosts argue opposing sides the sources support, then say where they agree.',
+		fa: 'میزبان‌ها دو سوی مخالف را که منابع پشتیبانی می‌کنند بحث می‌کنند، سپس می‌گویند کجا هم‌نظرند.'
+	},
+	'study.short': { en: 'Shorter (about 3 minutes)', fa: 'کوتاه‌تر (حدود ۳ دقیقه)' },
+	'study.standard_min': { en: 'Standard (about 6 minutes)', fa: 'معمولی (حدود ۶ دقیقه)' },
+	'study.long': { en: 'Longer (about 10 minutes)', fa: 'بلندتر (حدود ۱۰ دقیقه)' },
+	'study.fewer': { en: 'Fewer ({count})', fa: 'کمتر ({count})' },
+	'study.standard': { en: 'Standard ({count})', fa: 'معمولی ({count})' },
+	'study.more': { en: 'More ({count})', fa: 'بیشتر ({count})' },
+	'study.difficulty': { en: 'Difficulty', fa: 'دشواری' },
+	'study.easy': { en: 'Easy', fa: 'آسان' },
+	'study.medium': { en: 'Medium', fa: 'متوسط' },
+	'study.hard': { en: 'Hard', fa: 'سخت' },
+	'study.audio_hint': {
+		en: '{format} Spoken in English and recorded on this computer; the first recording downloads the voices (163 MB) once.',
+		fa: '{format} به انگلیسی گفته و روی این رایانه ضبط می‌شود؛ نخستین ضبط صداها را (۱۶۳ مگابایت) یک‌بار بارگیری می‌کند.'
+	},
+	'study.slides_hint': {
+		en: 'Titles, points, and speaker notes, from an opening slide to a summary.',
+		fa: 'عنوان‌ها، نکات و یادداشت‌های سخنران، از اسلاید آغازین تا خلاصه.'
+	},
+	'study.difficulty_hint.easy': { en: 'Key terms, people, places, and dates.', fa: 'اصطلاحات کلیدی، افراد، مکان‌ها و تاریخ‌ها.' },
+	'study.difficulty_hint.medium': {
+		en: 'Facts plus how and why: causes, effects, connections.',
+		fa: 'واقعیت‌ها به‌همراه چگونه و چرا: علت‌ها، اثرها و پیوندها.'
+	},
+	'study.difficulty_hint.hard': {
+		en: 'Reasoning: comparisons, consequences, applying ideas to new cases.',
+		fa: 'استدلال: مقایسه‌ها، پیامدها و به‌کارگیری ایده‌ها در موارد تازه.'
+	},
+	'study.links_note': { en: 'Each {item} links to the passages it comes from.', fa: 'هر {item} به بخش‌هایی که از آن آمده پیوند دارد.' },
+	'ocr.label': { en: 'Script for scanned pages', fa: 'خط برای صفحه‌های اسکن‌شده' },
+	'ocr.hint_before': {
+		en: "Each script's recognizer downloads once (8 to 16 MB) when it first reads a scanned PDF. After switching scripts, open any scanned PDF and choose ",
+		fa: 'شناساگر هر خط یک‌بار (۸ تا ۱۶ مگابایت) هنگام نخستین خواندن پی‌دی‌اف اسکن‌شده بارگیری می‌شود. پس از تغییر خط، هر پی‌دی‌اف اسکن‌شده را باز کنید و '
+	},
+	'ocr.hint_after': { en: '.', fa: ' را برگزینید.' },
+	'ocr.saved': { en: 'Saved OCR script.', fa: 'خط OCR ذخیره شد.' },
+	'merge.title': { en: 'Merge notes', fa: 'ادغام یادداشت‌ها' },
+	'merge.only_note': {
+		en: 'This is the only note here. Save another answer or start a second note first.',
+		fa: 'این تنها یادداشت اینجا است. نخست پاسخ دیگری را ذخیره کنید یا یادداشت دومی بسازید.'
+	},
+	'merge.legend': { en: 'Notes to merge into {title}', fa: 'یادداشت‌هایی برای ادغام در {title}' },
+	'merge.hint': {
+		en: 'Each note you pick is added to the end of “{title}”, under its own title, and then removed. This can\'t be undone.',
+		fa: 'هر یادداشتی که برمی‌گزینید با عنوان خودش به پایان «{title}» افزوده و سپس حذف می‌شود. این کار برگشت‌پذیر نیست.'
+	},
+	'merge.merging': { en: 'Merging…', fa: 'در حال ادغام…' },
+
 	// Notes / Study
 	'note.new': { en: 'New note', fa: 'یادداشت جدید' },
 	'note.title': { en: 'Title', fa: 'عنوان' },

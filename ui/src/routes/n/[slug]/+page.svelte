@@ -400,7 +400,7 @@
 
 <svelte:window onkeydown={shortcut} />
 
-{#if notebook && notebook.sources.length > 0}<a class="skip" href="#question">Skip to the question</a>{/if}
+{#if notebook && notebook.sources.length > 0}<a class="skip" href="#question">{t('page.skip')}</a>{/if}
 
 <div class="notebook-page" class:collapsed={contentsCollapsed}>
 	<NotebookHeading
@@ -456,8 +456,10 @@
 			{#if notices.notice && notebook.sources.length === 0}{@render noticeLine(notices.notice)}{/if}
 			{#if notebook.sources.length === 0 && additions.pending.length === 0}
 				<div class="start">
-					<p>Add a PDF, a link, or pasted text to start. You can also drop files anywhere on this page.</p>
-					<button class="primary" bind:this={startButton} onclick={() => addDialog.show()}>Add sources</button>
+					<p>{t('page.start_hint')}</p>
+					<button class="primary" bind:this={startButton} onclick={() => addDialog.show()}>
+						{t('add_sources')}
+					</button>
 				</div>
 			{:else if talk.turns.length === 0 && talk.live.length === 0}
 				<Guide
@@ -490,14 +492,14 @@
 			{/each}
 			{#if talk.turns.length && !talk.busy}
 				<p class="chat-tools">
-					<button class="action quiet" onclick={talk.startNew}>New conversation</button>
+					<button class="action quiet" onclick={talk.startNew}>{t('content.new_conversation')}</button>
 					<button
 						class="action quiet"
 						onclick={() => talk.chat && download(api.exportChat(slug, talk.chat), `${slug}-${talk.chat}.md`)}
 					>
-						Export Markdown
+						{t('page.export_markdown')}
 					</button>
-					<button class="action quiet" onclick={talk.remove}>Delete this conversation</button>
+					<button class="action quiet" onclick={talk.remove}>{t('page.delete_conversation')}</button>
 				</p>
 			{/if}
 			{#each talk.live as request, i (request.id)}

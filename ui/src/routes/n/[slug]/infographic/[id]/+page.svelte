@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, describe, type Citation, type Fact, type Source, type StudySet } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import italicFont from '@fontsource-variable/literata/files/literata-latin-opsz-italic.woff2?url';
 	import normalFont from '@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2?url';
 
@@ -121,7 +122,7 @@
 		};
 
 		if (info.timeline.length) {
-			heading('Timeline');
+			heading(t('report.timeline'));
 			const lineX = PAD + 8;
 			const start = y;
 			for (const event of info.timeline) {
@@ -138,7 +139,7 @@
 		}
 
 		if (info.points.length) {
-			heading('What to remember');
+			heading(t('page.what_to_remember'));
 			const col = (W - 2 * PAD - 40) / 2;
 			for (let i = 0; i < info.points.length; i += 2) {
 				const top = y;
@@ -165,7 +166,7 @@
 		y += 12;
 		if (list.length) {
 			const font = `400 17px ${FAMILY}`;
-			add(wrap(`Sources: ${list.join('; ')}`, font, W - 2 * PAD), PAD, 17, font, INK2, 6);
+			add(wrap(`${t('content.sources')}: ${list.join('; ')}`, font, W - 2 * PAD), PAD, 17, font, INK2, 6);
 		}
 		return { texts, shapes, height: y + PAD };
 	});
@@ -222,18 +223,18 @@
 
 <div class="page">
 	<nav class="head">
-		<a class="back" href="/n/{encodeURIComponent(slug)}">{notebookTitle || 'Notebook'}</a>
+		<a class="back" href="/n/{encodeURIComponent(slug)}">{notebookTitle || t('page.notebook')}</a>
 		{#if set}
 			<span class="tools">
-				<button class="action" onclick={exportPng}>Download PNG</button>
-				<button class="action" onclick={exportSvg}>Download SVG</button>
+				<button class="action" onclick={exportPng}>{t('page.download_png')}</button>
+				<button class="action" onclick={exportSvg}>{t('page.download_svg')}</button>
 			</span>
 		{/if}
 	</nav>
 	{#if error}
 		<p class="problem">{error}</p>
 	{:else if !set}
-		<p class="lede">Opening the infographic…</p>
+		<p class="lede">{t('page.opening_infographic')}</p>
 	{:else}
 		<div class="poster">
 			<svg
@@ -259,7 +260,7 @@
 				{/each}
 			</svg>
 		</div>
-		<p class="hint">Letters after a fact name the source it comes from; † marks a quote that wasn't found there.</p>
+		<p class="hint">{t('page.infographic_hint')}</p>
 	{/if}
 </div>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { api, describe, type OcrScript, type Settings } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let { settings, onsaved }: { settings: Settings; onsaved: (settings: Settings) => void } = $props();
 
@@ -39,7 +40,7 @@
 </script>
 
 <form class="model" onsubmit={save}>
-	<label for="ocr-script">Script for scanned pages</label>
+	<label for="ocr-script">{t('ocr.label')}</label>
 	<div class="inline">
 		<select
 			id="ocr-script"
@@ -50,13 +51,12 @@
 				<option value={opt.value}>{opt.label}</option>
 			{/each}
 		</select>
-		<button class="primary" disabled={script === settings.ocr_script}>Save</button>
+		<button class="primary" disabled={script === settings.ocr_script}>{t('save')}</button>
 	</div>
 	<p class="hint">
-		Each script's recognizer downloads once (8 to 16 MB) when it first reads a scanned PDF. After switching scripts,
-		open any scanned PDF and choose <strong>Re-read scan</strong>.
+		{t('ocr.hint_before')}<strong>{t('source.re_read')}</strong>{t('ocr.hint_after')}
 	</p>
-	{#if saved}<p class="hint">Saved OCR script.</p>{/if}
+	{#if saved}<p class="hint">{t('ocr.saved')}</p>{/if}
 	{#if error}<p class="problem" role="alert">{error}</p>{/if}
 </form>
 

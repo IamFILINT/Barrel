@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, describe, type MapNode, type StudySet } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	const slug = $derived(page.params.slug ?? '');
 	const id = $derived(page.params.id ?? '');
@@ -98,8 +99,8 @@
 	function askAbout(p: Placed) {
 		const where = trail(p.parent).slice(1);
 		const question = where.length
-			? `What do the sources say about ${p.node.title}, in the context of ${where.join(' and ')}?`
-			: `What do the sources say about ${p.node.title}?`;
+			? t('page.ask_node_context', { title: p.node.title, where: where.join(' and ') })
+			: t('page.ask_node', { title: p.node.title });
 		goto(`/n/${encodeURIComponent(slug)}?ask=${encodeURIComponent(question)}`);
 	}
 
@@ -142,11 +143,11 @@
 
 <div class="page">
 	<nav class="head">
-		<a class="back" href="/n/{encodeURIComponent(slug)}">{notebookTitle || 'Notebook'}</a>
+		<a class="back" href="/n/{encodeURIComponent(slug)}">{notebookTitle || t('page.notebook')}</a>
 		{#if set}
 			<span class="tools">
-				<button class="action" onclick={openAll}>Open every topic</button>
-				<button class="action" onclick={exportSvg}>Export as SVG</button>
+				<button class="action" onclick={openAll}>{t('page.open_all_topics')}</button>
+				<button class="action" onclick={exportSvg}>{t('page.export_svg')}</button>
 			</span>
 		{/if}
 	</nav>
@@ -154,10 +155,10 @@
 	{#if error}
 		<p class="problem">{error}</p>
 	{:else if !set}
-		<p class="lede">Opening the mind map…</p>
+		<p class="lede">{t('page.opening_map')}</p>
 	{:else}
 		<h1>{set.title}</h1>
-		<p class="lede">Select a topic to open it, then ask the sources about it.</p>
+		<p class="lede">{t('page.select_topic')}</p>
 		<!-- Phones get the same map as an outline, read top to bottom. -->
 		<ul class="outline" role="tree" aria-label={set.title}>
 			{@render branch(set.map!, '')}
@@ -200,7 +201,7 @@
 					<span class="long">{trail(selectedNode).slice(1).slice(-2).join(' › ') || selectedNode.node.title}</span>
 					<span class="short">{selectedNode.node.title}</span>
 				</span>
-				<button class="primary" onclick={() => askAbout(selectedNode)}>Ask about this</button>
+				<button class="primary" onclick={() => askAbout(selectedNode)}>{t('page.ask_about')}</button>
 			</div>
 		{/if}
 	{/if}
