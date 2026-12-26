@@ -309,6 +309,50 @@ export const dict: Dict = {
 	'add_sources.research': { en: 'Research & write report', fa: 'تحقیق و نوشتن گزارش' },
 	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
 
+	// Format helpers
+	'format.just_now': { en: 'just now', fa: 'همین حالا' },
+	'format.kind.pdf': { en: 'PDF', fa: 'PDF' },
+	'format.kind.markdown': { en: 'Text', fa: 'متن' },
+	'format.kind.text': { en: 'Text', fa: 'متن' },
+	'format.kind.web': { en: 'Web page', fa: 'صفحه وب' },
+	'format.kind.docx': { en: 'Word document', fa: 'سند Word' },
+	'format.kind.epub': { en: 'EPUB', fa: 'EPUB' },
+	'format.kind.youtube': { en: 'YouTube video', fa: 'ویدیو یوتیوب' },
+	'format.kind.audio': { en: 'Recording', fa: 'ضبط' },
+	'format.pages_one': { en: '1 page', fa: '۱ صفحه' },
+	'format.pages': { en: '{count} pages', fa: '{count} صفحه' },
+	'format.tries_again': { en: 'Barrel tries again the next time it starts.', fa: 'بَرِل دفعه بعد که آغاز شود دوباره تلاش می‌کند.' },
+	'format.transcribing_waiting': { en: 'Waiting to be transcribed', fa: 'در انتظار پیاده‌سازی متن' },
+	'format.transcribing': { en: 'Transcribing', fa: 'در حال پیاده‌سازی متن' },
+	'format.transcribing_time': { en: 'Transcribing, {time}', fa: 'پیاده‌سازی متن، {time}' },
+	'format.time_of': { en: 'of {total}', fa: 'از {total}' },
+	'format.dl_transcriber': { en: 'Downloading the transcriber', fa: 'بارگیری رونویس‌کننده' },
+	'format.dl_transcriber_mb': {
+		en: 'Downloading the transcriber, {done} of {total} MB',
+		fa: 'بارگیری رونویس‌کننده، {done} از {total} مگابایت'
+	},
+	'format.reading_waiting': { en: 'Waiting to read the scanned pages', fa: 'در انتظار خواندن صفحه‌های اسکن‌شده' },
+	'format.reading': { en: 'Reading scanned pages, {done} of {total}', fa: 'خواندن صفحه‌های اسکن‌شده، {done} از {total}' },
+	'format.dl_reader': { en: 'Downloading the text reader', fa: 'بارگیری متن‌خوان' },
+	'format.dl_reader_mb': {
+		en: 'Downloading the text reader, {done} of {total} MB',
+		fa: 'بارگیری متن‌خوان، {done} از {total} مگابایت'
+	},
+	'format.embedding_waiting': { en: 'Waiting to index by meaning', fa: 'در انتظار نمایه‌سازی معنایی' },
+	'format.embedding_dl': { en: 'Downloading the search model', fa: 'بارگیری مدل جست‌وجو' },
+	'format.embedding_dl_mb': {
+		en: 'Downloading the search model, {done} of {total} MB',
+		fa: 'بارگیری مدل جست‌وجو، {done} از {total} مگابایت'
+	},
+	'format.embedding_off': {
+		en: 'Search by meaning is off: {problem} Keyword search still works.',
+		fa: 'جست‌وجوی معنایی خاموش است: {problem} جست‌وجوی واژه‌ای همچنان کار می‌کند.'
+	},
+	'format.embedding': {
+		en: 'Indexing by meaning, {percent}%. Keyword search works meanwhile.',
+		fa: 'نمایه‌سازی معنایی، {percent}٪. جست‌وجوی واژه‌ای در این میان کار می‌کند.'
+	},
+
 	// Shared labels
 	'app.primary_nav': { en: 'Primary navigation', fa: 'ناوبری اصلی' },
 	'app.secondary_nav': { en: 'Secondary navigation', fa: 'ناوبری دوم' },
