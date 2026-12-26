@@ -668,7 +668,10 @@ async fn study_set_tools_run_over_the_tools_api() {
         .join(format!("bowerbird-study-tools-{}", std::process::id()))
         .join("library/history/studio");
     std::fs::create_dir_all(&studio).unwrap();
-    let set = r#"{"kind":"flashcards","title":"Deck","created":1,"model":"m","difficulty":"medium"}"#;
+    let set = concat!(
+        r#"{"kind":"flashcards","title":"Deck","created":1,"model":"m","#,
+        r#""difficulty":"medium"}"#,
+    );
     std::fs::write(studio.join("s1.json"), set).unwrap();
 
     let tools = json_body(&call(addr, "GET", "/api/notebooks/history/tools", t, "").await);
