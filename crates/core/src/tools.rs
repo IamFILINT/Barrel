@@ -746,9 +746,13 @@ impl Tool for CreateStudySet {
         serde_json::json!({
             "type": "object",
             "properties": {
-                "kind": { "type": "string", "enum": ["flashcards", "quiz"] },
+                "kind": {
+                    "type": "string",
+                    "enum": ["flashcards", "quiz", "mindmap", "table", "slides", "infographic"]
+                },
                 "topic": { "type": "string" },
-                "count": { "type": "integer" }
+                "count": { "type": "integer" },
+                "describe": { "type": "string" }
             },
             "required": ["kind"],
             "additionalProperties": false
@@ -777,10 +781,12 @@ impl Tool for CreateStudySet {
             let kind = match args.get("kind").and_then(|v| v.as_str()) {
                 Some("flashcards") => crate::study::Kind::Flashcards,
                 Some("quiz") => crate::study::Kind::Quiz,
+                Some("mindmap") => crate::study::Kind::MindMap,
+                Some("table") => crate::study::Kind::Table,
+                Some("slides") => crate::study::Kind::Slides,
+                Some("infographic") => crate::study::Kind::Infographic,
                 _ => {
-                    return Err(ToolError::Validation(
-                        "kind must be flashcards or quiz".into(),
-                    ));
+                    return Err(ToolError::Validation("unknown study-set kind".into()));
                 }
             };
             let topic = args
@@ -789,8 +795,24 @@ impl Tool for CreateStudySet {
                 .unwrap_or("")
                 .trim()
                 .to_string();
+            let describe = args
+                .get("describe")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if kind == crate::study::Kind::Table && describe.is_empty() && topic.is_empty() {
+                return Err(ToolError::Validation(
+                    "a table needs a describe field, such as \"battles: date, place, outcome\""
+                        .into(),
+                ));
+            }
             let (usual, most) = match kind {
                 crate::study::Kind::Quiz => (10, 25),
+                crate::study::Kind::Slides => (10, 20),
+                crate::study::Kind::MindMap
+                | crate::study::Kind::Table
+                | crate::study::Kind::Infographic => (3, 3),
                 _ => (20, 40),
             };
             let count = args
@@ -814,7 +836,11 @@ impl Tool for CreateStudySet {
                 count,
                 difficulty: crate::study::Difficulty::Medium,
                 topic: topic.clone(),
-                describe: String::new(),
+                describe: if describe.is_empty() {
+                    topic.clone()
+                } else {
+                    describe
+                },
                 format: crate::study::AudioFormat::Brief,
             };
             let (index, _) = crate::index::Index::open_synced(&ctx.notebook)
