@@ -1579,4 +1579,29 @@ mod tests {
         assert!(nb.items("studio", "json").unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[tokio::test]
+    async fn generator_tools_require_confirmation() {
+        let dir = std::env::temp_dir().join(format!("bowerbird-tools-gen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb_dir = dir.join("nb");
+        Notebook::open_or_create(&nb_dir, "Test").unwrap();
+        let library = dir.clone();
+        let slug = "nb".to_string();
+        let nb = Notebook::open(&nb_dir).unwrap();
+        let ctx = ToolContext::new(slug, std::sync::Arc::new(nb), library);
+        let registry = ToolRegistry::new();
+
+        for (name, args) in [
+            ("create_study_set", serde_json::json!({"kind": "quiz"})),
+            ("create_report", serde_json::json!({"kind": "briefing"})),
+        ] {
+            let r = execute_tool(&registry, name, args, &ctx, false).await;
+            assert!(r.needs_confirmation, "{name} must require confirmation");
+        }
+        let nb = Notebook::open(&nb_dir).unwrap();
+        assert!(nb.items("studio", "json").unwrap().is_empty());
+        assert!(nb.items("notes", "md").unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
