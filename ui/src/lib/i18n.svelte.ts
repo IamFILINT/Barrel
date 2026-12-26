@@ -310,6 +310,44 @@ export const dict: Dict = {
 	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
 
 	// Notebook page / Source pane
+	'notebook.back': { en: 'Notebooks', fa: 'دفترها' },
+	'notebook.contents': { en: 'Contents', fa: 'فهرست' },
+	'notebook.search_title': { en: 'Search this notebook (Ctrl+K)', fa: 'جست‌وجو در این دفتر (Ctrl+K)' },
+	'notebook.answer_style': { en: 'Answer style', fa: 'سبک پاسخ' },
+	'notebook.style': { en: 'Style', fa: 'سبک' },
+	'notebook.style_custom': { en: 'your own', fa: 'دلخواه' },
+	'notebook.export': { en: 'Export', fa: 'خروجی' },
+	'notebook.rename': { en: 'Rename', fa: 'تغییر نام' },
+	'notebook.try_again': { en: 'Try again', fa: 'دوباره امتحان کن' },
+	'notebook.opening': { en: 'Opening the notebook…', fa: 'در حال باز کردن دفتر…' },
+	'notebook.name_label': { en: 'Notebook name', fa: 'نام دفتر' },
+	'notebook.delete_confirm': {
+		en: 'Delete {title}? Its folder moves to .trash in your Barrel library, so you can still get it back from there.',
+		fa: 'دفتر {title} حذف شود؟ پوشه آن در کتابخانه بَرِل به .trash منتقل می‌شود، پس می‌توانید آن را از آن‌جا بازگردانید.'
+	},
+	'notebook.delete_note': { en: 'Delete notebook', fa: 'حذف دفتر' },
+	'search.sheet_label': { en: 'Search this notebook', fa: 'جست‌وجو در این دفتر' },
+	'search.close': { en: 'Close search', fa: 'بستن جست‌وجو' },
+	'search.title': { en: 'Search notebook', fa: 'جست‌وجوی دفتر' },
+	'search.sub': {
+		en: 'Finds matching passages (keyword & meaning), notes, and conversations without calling a model.',
+		fa: 'بخش‌های مرتبط (بر پایه واژه و معنا)، یادداشت‌ها و گفت‌وگوها را بدون فراخوانی مدل پیدا می‌کند.'
+	},
+	'search.query_label': { en: 'Search query', fa: 'عبارت جست‌وجو' },
+	'search.placeholder': { en: 'Search passages, notes, and chats…', fa: 'جست‌وجو در بخش‌ها، یادداشت‌ها و گفت‌وگوها…' },
+	'search.include_excluded': { en: 'Include switched-off sources', fa: 'شامل منابع خاموش‌شده' },
+	'search.filter': { en: 'Filter results', fa: 'پالایش نتایج' },
+	'search.all': { en: 'All ({count})', fa: 'همه ({count})' },
+	'search.passages_count': { en: 'Passages ({count})', fa: 'بخش‌ها ({count})' },
+	'search.notes_count': { en: 'Notes ({count})', fa: 'یادداشت‌ها ({count})' },
+	'search.chats_count': { en: 'Chats ({count})', fa: 'گفت‌وگوها ({count})' },
+	'search.no_matches': { en: 'No matches for “{query}”.', fa: 'هیچ نتیجه‌ای برای «{query}» یافت نشد.' },
+	'search.untitled_note': { en: 'Untitled note', fa: 'یادداشت بی‌عنوان' },
+	'search.turn': { en: 'Turn {turn}', fa: 'نوبت {turn}' },
+	'search.hint': {
+		en: 'Type a word, phrase, or concept to search this notebook instantly.',
+		fa: 'برای جست‌وجوی فوری در این دفتر، یک واژه، عبارت یا مفهوم بنویسید.'
+	},
 	'source.pane.title': { en: 'Sources', fa: 'منابع' },
 	'source.pane.exclude': { en: 'Exclude', fa: 'استثنا' },
 	'source.pane.include': { en: 'Include', fa: 'شمول' },

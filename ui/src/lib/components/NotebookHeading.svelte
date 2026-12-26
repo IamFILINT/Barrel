@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, describe, type Notebook } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		notebook,
@@ -32,7 +33,8 @@
 		onrenamed: (next: Notebook) => void;
 	} = $props();
 
-	const STYLE_NAMES = { default: '', tutor: 'Tutor', custom: 'your own' } as const;
+	const styleName = (goal: Notebook['chat']['goal']) =>
+		goal === 'default' ? '' : goal === 'tutor' ? t('style.tutor') : t('notebook.style_custom');
 
 	let renaming = $state(false);
 	let newTitle = $state('');
@@ -108,21 +110,28 @@
 </script>
 
 <header class="head" inert={covered}>
-	<a class="back" href="/">Notebooks</a>
+	<a class="back" href="/">{t('notebook.back')}</a>
 	{#if notebook}
-		<button class="action quiet contents-toggle" class:shown={showContents} onclick={oncontents}>Contents</button>
+		<button class="action quiet contents-toggle" class:shown={showContents} onclick={oncontents}>
+			{t('notebook.contents')}
+		</button>
 		<span class="head-title" class:shown={!titleVisible} aria-hidden="true">{notebook.title}</span>
 		{#if !renaming && !deleting}
 			<span class="tools">
 				{#if notebook.sources.length > 0}
-					<button class="action quiet" title="Search this notebook (Ctrl+K)" onclick={onsearch}>Search</button>
+					<button class="action quiet" title={t('notebook.search_title')} onclick={onsearch}>
+						{t('search')}
+					</button>
 				{/if}
 				<button
 					class="action quiet"
-					aria-label="Answer style{notebook.chat.goal !== 'default' ? `: ${STYLE_NAMES[notebook.chat.goal]}` : ''}"
+					aria-label="{t('notebook.answer_style')}{styleName(notebook.chat.goal)
+						? `: ${styleName(notebook.chat.goal)}`
+						: ''}"
 					onclick={onstyle}
 				>
-					<span class="long">Answer style</span><span class="short">Style</span>{#if notebook.chat.goal !== 'default'}: {STYLE_NAMES[notebook.chat.goal]}{/if}
+					<span class="long">{t('notebook.answer_style')}</span><span class="short">{t('notebook.style')}</span
+					>{#if styleName(notebook.chat.goal)}: {styleName(notebook.chat.goal)}{/if}
 				</button>
 				{#if exporting}
 					<span class="export-group">
@@ -146,13 +155,17 @@
 								BibTeX
 							</button>
 						{/if}
-						<button class="action quiet" onclick={() => (exporting = false)}>Cancel</button>
+						<button class="action quiet" onclick={() => (exporting = false)}>{t('cancel')}</button>
 					</span>
 				{:else}
-					<button class="action quiet" onclick={() => (exporting = true)}>Export</button>
+					<button class="action quiet" onclick={() => (exporting = true)}>{t('notebook.export')}</button>
 				{/if}
-				<button class="action quiet" bind:this={renameButton} onclick={startRename}>Rename</button>
-				<button class="action quiet" bind:this={deleteButton} onclick={startDelete}>Delete</button>
+				<button class="action quiet" bind:this={renameButton} onclick={startRename}>
+					{t('notebook.rename')}
+				</button>
+				<button class="action quiet" bind:this={deleteButton} onclick={startDelete}>
+					{t('delete')}
+				</button>
 			</span>
 		{/if}
 	{/if}
@@ -162,35 +175,34 @@
 	{#if error}
 		<p class="problem">
 			{error}
-			<button class="action" onclick={onretry}>Try again</button>
+			<button class="action" onclick={onretry}>{t('notebook.try_again')}</button>
 		</p>
 	{:else if !notebook}
-		<p class="lede">Opening the notebook…</p>
+		<p class="lede">{t('notebook.opening')}</p>
 	{:else}
 		{#if renaming}
 			<form class="rename" onsubmit={saveTitle}>
-				<label class="visually-hidden" for="notebook-title">Notebook name</label>
+				<label class="visually-hidden" for="notebook-title">{t('notebook.name_label')}</label>
 				<input
 					id="notebook-title"
 					bind:value={newTitle}
 					required
 					onkeydown={(e) => e.key === 'Escape' && stopRenaming()}
 				/>
-				<button class="action" disabled={!newTitle.trim()}>Save</button>
-				<button type="button" class="action quiet" onclick={stopRenaming}>Cancel</button>
+				<button class="action" disabled={!newTitle.trim()}>{t('save')}</button>
+				<button type="button" class="action quiet" onclick={stopRenaming}>{t('cancel')}</button>
 			</form>
 		{:else}
 			<h1 bind:this={heading}>{notebook.title}</h1>
 		{/if}
 		{#if deleting}
 			<div class="confirm" role="alert">
+				<p>{t('notebook.delete_confirm', { title: notebook.title })}</p>
 				<p>
-					Delete {notebook.title}? Its folder moves to .trash in your Barrel library, so you can still get it back
-					from there.
-				</p>
-				<p>
-					<button class="action danger" onclick={deleteNotebook}>Delete notebook</button>
-					<button class="action quiet" bind:this={cancelDelete} onclick={stopDeleting}>Cancel</button>
+					<button class="action danger" onclick={deleteNotebook}>{t('notebook.delete_note')}</button>
+					<button class="action quiet" bind:this={cancelDelete} onclick={stopDeleting}>
+						{t('cancel')}
+					</button>
 				</p>
 			</div>
 		{/if}
