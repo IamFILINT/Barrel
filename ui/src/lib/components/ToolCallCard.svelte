@@ -40,14 +40,14 @@
 	<p class="title">{name}</p>
 	<pre class="args">{JSON.stringify(args, null, 2)}</pre>
 	{#if result && !result.needs_confirmation}
-		<p class="result" class:ok={result.ok} class:bad={!result.ok}>
+		<p class="result" aria-live="polite" class:ok={result.ok} class:bad={!result.ok}>
 			{result.ok ? result.summary : (result.error ?? t('tool.failed'))}
 		</p>
 	{:else}
 		{#if result?.needs_confirmation}
 			<p class="result">{result.summary}</p>
 		{/if}
-		<button class="confirm" disabled={running} onclick={confirm}>
+		<button type="button" class="confirm" disabled={running} onclick={confirm}>
 			{running ? t('tool.running') : t('tool.confirm')}
 		</button>
 	{/if}
