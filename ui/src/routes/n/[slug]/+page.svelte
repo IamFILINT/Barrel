@@ -19,6 +19,7 @@
 	import { Additions } from '#lib/additions.svelte.ts';
 	import { Conversation, scroller } from '#lib/conversation.svelte.ts';
 	import { downloadBlob } from '#lib/drop.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import { Notices, type Notice } from '#lib/notices.svelte.ts';
 	import { ReportDrafts } from '#lib/reports.svelte.ts';
 	import { SheetState } from '#lib/sheet.svelte.ts';
@@ -384,13 +385,13 @@
 		{note.text}
 		{#if thought?.text.trim()}
 			<button class="action" onclick={() => (thought.shown = !thought.shown)}>
-				{thought.shown ? 'Hide thinking' : 'Show thinking'}
+				{thought.shown ? t('turn.hide_thinking') : t('turn.show_thinking')}
 			</button>
 		{/if}
-		<button class="action" onclick={() => (notices.notice = null)}>Dismiss</button>
+		<button class="action" onclick={() => (notices.notice = null)}>{t('turn.dismiss')}</button>
 	</p>
 	{#if thought?.shown && thought.text.trim()}
-		<div class="studio-thinking" role="region" aria-label="Studio model thinking">{thought.text}</div>
+		<div class="studio-thinking" role="region" aria-label={t('studio.thinking_label')}>{thought.text}</div>
 	{/if}
 {/snippet}
 

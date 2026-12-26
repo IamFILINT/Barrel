@@ -160,10 +160,10 @@
 		<div class="bubble" style:white-space="pre-wrap">
 			{#if longEnough}
 				{turn.question.slice(0, LONG)}…
-				<button class="more" onclick={() => (showFull = true)}>Show more</button>
+				<button class="more" onclick={() => (showFull = true)}>{t('turn.show_more')}</button>
 			{:else if showFull}
 				{turn.question}
-				<button class="more" onclick={() => (showFull = false)}>Show less</button>
+				<button class="more" onclick={() => (showFull = false)}>{t('turn.show_less')}</button>
 			{:else}
 				{turn.question}
 			{/if}
@@ -197,13 +197,13 @@
 	{#if error}
 		<p class="meta problem" role="alert">
 			{error}
-			{#if error.includes('Settings')}<a class="action" href="/settings">Open Settings</a>{/if}
-			{#if onretry}<button class="action" onclick={onretry}>Try again</button>{/if}
+			{#if error.includes('Settings')}<a class="action" href="/settings">{t('turn.open_settings')}</a>{/if}
+			{#if onretry}<button class="action" onclick={onretry}>{t('turn.try_again')}</button>{/if}
 		</p>
 	{:else if stopped}
 		<p class="meta">
-			Stopped.
-			{#if onretry}<button class="action" onclick={onretry}>Try again</button>{/if}
+			{t('turn.stopped')}
+			{#if onretry}<button class="action" onclick={onretry}>{t('turn.try_again')}</button>{/if}
 		</p>
 	{:else if live}
 		<p class="meta live">
@@ -222,10 +222,10 @@
 					aria-controls="thinking-{number}"
 					onclick={() => (showThinking = !showThinking)}
 				>
-					{showThinking ? 'Hide thinking' : 'Show thinking'}
+					{showThinking ? t('turn.hide_thinking') : t('turn.show_thinking')}
 				</button>
 			{/if}
-			{#if onstop}<button class="action" onclick={onstop}>Stop</button>{/if}
+			{#if onstop}<button class="action" onclick={onstop}>{t('turn.stop')}</button>{/if}
 		</p>
 		{#if hasThinkingText && showThinking}
 			<!-- Scrolls, so it takes keyboard focus; no live region, since it changes with every word. -->
@@ -235,7 +235,7 @@
 				id="thinking-{number}"
 				tabindex="0"
 				role="region"
-				aria-label="The model's thinking"
+				aria-label={t('turn.thinking_label')}
 				bind:this={thinkingBox}
 				onscroll={scrolledThinking}
 			>
@@ -250,7 +250,7 @@
 				aria-controls="thinking-{number}"
 				onclick={() => (showThinking = !showThinking)}
 			>
-				{showThinking ? 'Hide thinking' : 'Show thinking'}
+				{showThinking ? t('turn.hide_thinking') : t('turn.show_thinking')}
 			</button>
 		{/if}
 		<p class="meta tail" bind:this={tail}>
@@ -265,14 +265,14 @@
 				</button>
 			{/if}
 			{#if onsave && saved && onopennote}
-				<button class="action" onclick={onopennote}>Saved; open the note</button>
+				<button class="action" onclick={onopennote}>{t('turn.saved_open')}</button>
 			{:else if onsave}
-				<button class="action" onclick={save}>Save to note</button>
+				<button class="action" onclick={save}>{t('turn.save_note')}</button>
 			{/if}
 		</p>
 		{#if saveError}<p class="meta problem" role="alert">{saveError}</p>{/if}
 		{#if hasThinkingText && showThinking}
-			<div class="thinking" id="thinking-{number}" role="region" aria-label="The model's thinking">
+			<div class="thinking" id="thinking-{number}" role="region" aria-label={t('turn.thinking_label')}>
 				{turn.thinking?.trim() ? turn.thinking : thinking}
 			</div>
 		{/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Citation, Piece, Source } from '#lib/api.ts';
 	import CitedText from './CitedText.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 	import Sheet from './Sheet.svelte';
 
 	let {
@@ -72,7 +73,7 @@
 					aria-expanded={showThinking}
 					onclick={() => (showThinking = !showThinking)}
 				>
-					{showThinking ? 'Hide thinking' : 'Show thinking'}
+					{showThinking ? t('turn.hide_thinking') : t('turn.show_thinking')}
 				</button>
 			{/if}
 		</p>
@@ -82,7 +83,7 @@
 				class="thinking"
 				tabindex="0"
 				role="region"
-				aria-label="The model's thinking"
+				aria-label={t('turn.thinking_label')}
 				bind:this={thinkingBox}
 				onscroll={scrolledThinking}
 			>

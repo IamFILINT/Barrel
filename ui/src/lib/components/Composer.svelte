@@ -89,7 +89,7 @@
 </script>
 
 <form class="composer" onsubmit={submit}>
-	<label class="visually-hidden" for="question">Question</label>
+	<label class="visually-hidden" for="question">{t('composer.question')}</label>
 	<textarea
 		id="question"
 		rows="1"
