@@ -9,6 +9,7 @@
 
 <script lang="ts">
 	import type { Citation } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		citations,
@@ -80,8 +81,8 @@
 		aria-hidden="true"
 		onclick={() => onopen(button)}
 		><span class="siglum">{web ? site : citations[0].letter}{#if !verified}†{/if}</span
-		>{#if !verified}<span class="doubt">Not found in the source.</span>{' '}{/if}“{clip(citations[0].quote)}”{#if citations.length > 1}{' '}<span
-				class="more">and {citations.length - 1} more</span
+		>{#if !verified}<span class="doubt">{t('mark.not_found')}</span>{' '}{/if}“{clip(citations[0].quote)}”{#if citations.length > 1}{' '}<span
+				class="more">{t('mark.more', { count: citations.length - 1 })}</span
 			>{/if}{#if where}{' '}<span class="loc">{where}</span>{/if}</button
 	>{/if}
 

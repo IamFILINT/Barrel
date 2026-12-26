@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { closeOnBack, popLayer, pushLayer } from '#lib/layers.svelte.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		title,
@@ -37,7 +38,7 @@
 >
 	<header>
 		<h2 {id}>{title}</h2>
-		<button class="close" onclick={() => dialog.close()} aria-label="Close">
+		<button class="close" onclick={() => dialog.close()} aria-label={t('close')}>
 			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
 		</button>
 	</header>

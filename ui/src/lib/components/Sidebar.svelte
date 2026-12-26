@@ -117,7 +117,7 @@
 		</div>
 
 		<!-- Primary Navigation -->
-		<nav class="nav-section" aria-label="Primary navigation">
+		<nav class="nav-section" aria-label={t('app.primary_nav')}>
 			<ul class="nav-list" role="list">
 				{#each primaryNav as item}
 					<li>
@@ -141,7 +141,7 @@
 		<hr class="nav-divider" aria-hidden="true" />
 
 		<!-- Secondary Navigation -->
-		<nav class="nav-section" aria-label="Secondary navigation">
+		<nav class="nav-section" aria-label={t('app.secondary_nav')}>
 			<ul class="nav-list" role="list">
 				{#each secondaryNav as item}
 					<li>

@@ -96,18 +96,20 @@
 {/if}
 
 {#if refs.length}
-	<nav class="web-sources" aria-label="Web sources">
+	<nav class="web-sources" aria-label={t('web.sources_label')}>
 		<div class="wide">
 			<p class="heading">
 				{@render stack()}
-				<span class="count">{refs.length === 1 ? '1 source' : `${refs.length} sources`}</span>
+				<span class="count">
+					{refs.length === 1 ? t('web.source_one') : t('sources_count', { count: refs.length })}
+				</span>
 			</p>
 			{@render cards(refs)}
 		</div>
 		<details class="narrow">
 			<summary>
 				{@render stack()}
-				<span class="count">Sources ({refs.length})</span>
+				<span class="count">{t('web.sources_count', { count: refs.length })}</span>
 			</summary>
 			{@render cards(refs)}
 		</details>

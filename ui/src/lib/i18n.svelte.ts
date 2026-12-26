@@ -309,6 +309,17 @@ export const dict: Dict = {
 	'add_sources.research': { en: 'Research & write report', fa: 'تحقیق و نوشتن گزارش' },
 	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
 
+	// Shared labels
+	'app.primary_nav': { en: 'Primary navigation', fa: 'ناوبری اصلی' },
+	'app.secondary_nav': { en: 'Secondary navigation', fa: 'ناوبری دوم' },
+	'web.sources_label': { en: 'Web sources', fa: 'منابع وب' },
+	'web.source_one': { en: '1 source', fa: '۱ منبع' },
+	'web.sources_count': { en: 'Sources ({count})', fa: 'منابع ({count})' },
+	'cited.quotes_label': { en: 'Quotes in this text', fa: 'نقل‌قول‌های این متن' },
+	'mark.not_found': { en: 'Not found in the source.', fa: 'در منبع یافت نشد.' },
+	'mark.more': { en: 'and {count} more', fa: 'و {count} مورد دیگر' },
+	'drop.add_to': { en: 'Drop to add to {title}', fa: 'رها کنید تا به {title} افزوده شود' },
+
 	// Notebook page / Source pane
 	'content.close_scrim': { en: 'Close contents', fa: 'بستن فهرست' },
 	'content.title': { en: 'Contents', fa: 'فهرست' },

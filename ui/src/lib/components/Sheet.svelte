@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		label,
 		mark = '',
 		modal = false,
 		wide = false,
-		closeLabel = 'Close',
+		closeLabel = t('close'),
 		onclose,
 		onback,
 		backLabel = '',
@@ -43,7 +44,7 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && !e.defaultPrevented && onclose()} />
 
-<button class="scrim" aria-label="Close" tabindex="-1" onclick={onclose}></button>
+<button class="scrim" aria-label={t('close')} tabindex="-1" onclick={onclose}></button>
 <aside class="pane" class:wide role={modal ? 'dialog' : undefined} aria-modal={modal ? 'true' : undefined} aria-label={label}>
 	{#if onback}
 		<button class="back" onclick={onback}>{backLabel}</button>

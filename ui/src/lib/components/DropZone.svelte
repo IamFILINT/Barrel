@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { droppedFiles } from '#lib/drop.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		title,
@@ -36,7 +37,7 @@
 />
 
 {#if dropping}
-	<div class="dropzone" aria-hidden="true"><p>Drop to add to {title}</p></div>
+	<div class="dropzone" aria-hidden="true"><p>{t('drop.add_to', { title })}</p></div>
 {/if}
 
 <style>
