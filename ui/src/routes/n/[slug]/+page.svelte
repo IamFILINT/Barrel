@@ -234,6 +234,14 @@
 		notes = await api.notes(slug);
 	}
 
+	/** After a confirmed tool changes the notebook, refresh what the page shows. */
+	function afterTool(result: ToolResult) {
+		if (!result.ok || result.needs_confirmation) return;
+		refreshNotes();
+		studio.refresh();
+		api.notebook(slug).then(updateNotebook, () => {});
+	}
+
 	async function newNote() {
 		try {
 			const note = await api.createNote(slug, '', '');
@@ -508,7 +516,7 @@
 					onstop={() => talk.stop(request)}
 				/>
 				{#each request.tools ?? [] as tool (tool.name + JSON.stringify(tool.args))}
-					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} />
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} />
 				{/each}
 			{/each}
 			{#if notebook.sources.length > 0}
