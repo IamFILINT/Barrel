@@ -878,6 +878,139 @@ impl Tool for CreateStudySet {
     }
 }
 
+/// ---------- Write tool: create a report (saved as a note) ----------
+struct CreateReport;
+
+impl Tool for CreateReport {
+    fn name(&self) -> &'static str {
+        "create_report"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": ["study-guide", "briefing", "timeline", "faq", "custom"]
+                },
+                "topic": { "type": "string" },
+                "instructions": { "type": "string" }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        120
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let kind = match args.get("kind").and_then(|v| v.as_str()) {
+                Some("study-guide") => crate::report::Kind::StudyGuide,
+                Some("briefing") => crate::report::Kind::Briefing,
+                Some("timeline") => crate::report::Kind::Timeline,
+                Some("faq") => crate::report::Kind::Faq,
+                Some("custom") => crate::report::Kind::Custom,
+                _ => return Err(ToolError::Validation("unknown report kind".into())),
+            };
+            let topic = args
+                .get("topic")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let instructions = args
+                .get("instructions")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if instructions.chars().count() > crate::report::INSTRUCTIONS_MAX {
+                return Err(ToolError::Validation(format!(
+                    "instructions must be under {} characters",
+                    crate::report::INSTRUCTIONS_MAX
+                )));
+            }
+            let system = crate::report::system(kind, &instructions)
+                .map_err(|e| ToolError::Validation(e.to_string()))?;
+            let Some(client) = &ctx.client else {
+                return Err(ToolError::Internal(
+                    "no model is configured for report generation".into(),
+                ));
+            };
+            if ctx.model.trim().is_empty() {
+                return Err(ToolError::Internal(
+                    "no model is configured for report generation".into(),
+                ));
+            }
+            let (index, _) = crate::index::Index::open_synced(&ctx.notebook)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let mut context = if topic.is_empty() {
+                None
+            } else {
+                Some(
+                    crate::retrieve::gather(&index, &ctx.notebook, &topic, &[])
+                        .map_err(|e| ToolError::Internal(e.to_string()))?,
+                )
+            };
+            if context.as_ref().is_none_or(|c| c.passages.is_empty()) {
+                context = Some(
+                    crate::retrieve::gather_overview(&index, &ctx.notebook, &[])
+                        .map_err(|e| ToolError::Internal(e.to_string()))?,
+                );
+            }
+            let context = context.expect("set above");
+            if context.passages.is_empty() {
+                return Err(ToolError::NotFound(
+                    "this notebook has no readable text yet".into(),
+                ));
+            }
+            let prompt =
+                crate::ask::prompt(&index, &ctx.notebook, &context, crate::report::REQUEST)
+                    .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let written = crate::ask::answer(
+                client,
+                &ctx.model,
+                &system,
+                std::time::Instant::now(),
+                "",
+                prompt,
+                &context,
+                &[],
+                crate::settings::Thinking::Off,
+                |_| {},
+            )
+            .await
+            .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let title = crate::report::title(kind, &topic, &ctx.notebook.title);
+            let id = ctx.notebook.new_item_id("notes", "md");
+            ctx.notebook
+                .write_note(&id, &title, &written.text_with_found_labels())
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("created report note `{title}`"),
+                serde_json::json!({ "id": id, "title": title }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
 /// ---------- Write tool: create a note ----------
 struct CreateNote;
 
@@ -1231,6 +1364,7 @@ impl ToolRegistry {
             Box::new(GetStudySet) as Box<dyn Tool>,
             Box::new(DeleteStudySet) as Box<dyn Tool>,
             Box::new(CreateStudySet) as Box<dyn Tool>,
+            Box::new(CreateReport) as Box<dyn Tool>,
             Box::new(CreateNote) as Box<dyn Tool>,
             Box::new(UpdateNote) as Box<dyn Tool>,
             Box::new(DeleteNote) as Box<dyn Tool>,
