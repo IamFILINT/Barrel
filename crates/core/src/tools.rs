@@ -1326,14 +1326,19 @@ pub async fn plan_tool_call(
             system.push_str(&format!("- {}: {}\n", name, tool.schema()));
         }
     }
-    let reply = crate::ask::complete(
-        client,
-        model,
-        &system,
-        question.to_string(),
-        crate::settings::Thinking::Off,
+    // Bound the planning step so a slow model never delays the answer for long.
+    let reply = tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        crate::ask::complete(
+            client,
+            model,
+            &system,
+            question.to_string(),
+            crate::settings::Thinking::Off,
+        ),
     )
     .await
+    .ok()?
     .ok()?;
     #[derive(serde::Deserialize)]
     struct Proposed {
