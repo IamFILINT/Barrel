@@ -906,11 +906,16 @@ async fn run_ask(
             let dir = notebook_dir(&state.library, &slug)?;
             let nb_for_tool =
                 bowerbird_core::notebook::Notebook::open(&dir).map_err(ApiError::from)?;
-            let tool_ctx = ToolContext::new(
+            let mut tool_ctx = ToolContext::new(
                 slug.clone(),
                 Arc::new(nb_for_tool),
                 (*state.library).clone(),
             );
+            // Tools that generate artifacts need a model client.
+            if let Ok(client) = ask::client_with_thinking(state.settings.clone(), thinking) {
+                tool_ctx.client = Some(Arc::new(client));
+                tool_ctx.model = helper_model.clone();
+            }
             let result = execute_tool(&registry, &name, args.clone(), &tool_ctx, false).await;
             // Read tools ran for real; feed their output into the answer prompt.
             if result.ok && !result.needs_confirmation {

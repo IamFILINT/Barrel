@@ -128,6 +128,11 @@ pub struct ToolContext {
     pub max_iterations: usize,
     /// Per-tool-call timeout in seconds.
     pub call_timeout_secs: u64,
+    /// Model client for tools that generate artifacts. `None` when the tool
+    /// does not need a model.
+    pub client: Option<Arc<genai::Client>>,
+    /// Model name to use with `client`.
+    pub model: String,
 }
 
 impl ToolContext {
@@ -139,6 +144,8 @@ impl ToolContext {
             cancel: CancelToken::default(),
             max_iterations: 8,
             call_timeout_secs: 60,
+            client: None,
+            model: String::new(),
         }
     }
 }
@@ -728,6 +735,149 @@ impl Tool for DeleteStudySet {
     }
 }
 
+/// ---------- Write tool: create a study set (flashcards or quiz) ----------
+struct CreateStudySet;
+
+impl Tool for CreateStudySet {
+    fn name(&self) -> &'static str {
+        "create_study_set"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "kind": { "type": "string", "enum": ["flashcards", "quiz"] },
+                "topic": { "type": "string" },
+                "count": { "type": "integer" }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        120
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        let args = args;
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let kind = match args.get("kind").and_then(|v| v.as_str()) {
+                Some("flashcards") => crate::study::Kind::Flashcards,
+                Some("quiz") => crate::study::Kind::Quiz,
+                _ => {
+                    return Err(ToolError::Validation(
+                        "kind must be flashcards or quiz".into(),
+                    ));
+                }
+            };
+            let topic = args
+                .get("topic")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let (usual, most) = match kind {
+                crate::study::Kind::Quiz => (10, 25),
+                _ => (20, 40),
+            };
+            let count = args
+                .get("count")
+                .and_then(|v| v.as_u64())
+                .map(|n| n as usize)
+                .unwrap_or(usual)
+                .clamp(3, most);
+            let Some(client) = &ctx.client else {
+                return Err(ToolError::Internal(
+                    "no model is configured for study-set generation".into(),
+                ));
+            };
+            if ctx.model.trim().is_empty() {
+                return Err(ToolError::Internal(
+                    "no model is configured for study-set generation".into(),
+                ));
+            }
+            let request = crate::study::Request {
+                kind,
+                count,
+                difficulty: crate::study::Difficulty::Medium,
+                topic: topic.clone(),
+                describe: String::new(),
+                format: crate::study::AudioFormat::Brief,
+            };
+            let (index, _) = crate::index::Index::open_synced(&ctx.notebook)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let mut context = if topic.is_empty() {
+                None
+            } else {
+                Some(
+                    crate::retrieve::gather(&index, &ctx.notebook, &topic, &[])
+                        .map_err(|e| ToolError::Internal(e.to_string()))?,
+                )
+            };
+            if context.as_ref().is_none_or(|c| c.passages.is_empty()) {
+                context = Some(
+                    crate::retrieve::gather_overview(&index, &ctx.notebook, &[])
+                        .map_err(|e| ToolError::Internal(e.to_string()))?,
+                );
+            }
+            let context = context.expect("set above");
+            if context.passages.is_empty() {
+                return Err(ToolError::NotFound(
+                    "this notebook has no readable text yet".into(),
+                ));
+            }
+            let prompt = crate::ask::prompt(
+                &index,
+                &ctx.notebook,
+                &context,
+                &crate::study::instruction(&request),
+            )
+            .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let set = crate::study::write(client, &ctx.model, &request, prompt, &context, now)
+                .await
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            std::fs::create_dir_all(ctx.notebook.dir.join("studio"))
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let id = ctx.notebook.new_item_id("studio", "json");
+            let path = ctx
+                .notebook
+                .item_path("studio", &id, "json")
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let raw = serde_json::to_string_pretty(&set)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            std::fs::write(path, raw).map_err(|e| ToolError::Internal(e.to_string()))?;
+            let count = set.cards.len() + set.questions.len();
+            Ok(ToolResult::ok(
+                format!("created study set `{}` ({} items)", set.title, count),
+                serde_json::json!({
+                    "id": id,
+                    "kind": serde_json::to_string(&set.kind).unwrap_or_default().trim_matches('"'),
+                    "title": set.title,
+                    "count": count,
+                }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
 /// ---------- Write tool: create a note ----------
 struct CreateNote;
 
@@ -1080,6 +1230,7 @@ impl ToolRegistry {
             Box::new(ListStudySets) as Box<dyn Tool>,
             Box::new(GetStudySet) as Box<dyn Tool>,
             Box::new(DeleteStudySet) as Box<dyn Tool>,
+            Box::new(CreateStudySet) as Box<dyn Tool>,
             Box::new(CreateNote) as Box<dyn Tool>,
             Box::new(UpdateNote) as Box<dyn Tool>,
             Box::new(DeleteNote) as Box<dyn Tool>,

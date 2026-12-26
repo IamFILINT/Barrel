@@ -54,9 +54,15 @@ pub(crate) async fn run_tool(
     let library = (*state.library).clone();
     let slug_for_nb = slug.clone();
     let state_for_nb = state.clone();
-    let notebook =
-        blocking(move || Ok(Arc::new(open_notebook(&state_for_nb, &slug_for_nb)?))).await?;
-    let ctx = ToolContext::new(slug, notebook, library);
+    let notebook = blocking(move || open_notebook(&state_for_nb, &slug_for_nb)).await?;
+    let (model, thinking) = state.settings().for_notebook(&notebook.chat);
+    let mut ctx = ToolContext::new(slug, Arc::new(notebook), library);
+    // Tools that generate artifacts need a model client.
+    if let Ok(client) = bowerbird_core::ask::client_with_thinking(state.settings.clone(), thinking)
+    {
+        ctx.client = Some(Arc::new(client));
+        ctx.model = model;
+    }
     let registry = ToolRegistry::new();
     let result = execute_tool(&registry, &name, body.args, &ctx, body.confirmed).await;
     Ok(Json(result))
