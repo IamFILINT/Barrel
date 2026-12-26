@@ -1218,4 +1218,80 @@ mod tests {
         assert_eq!(nb.items("notes", "md").unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[tokio::test]
+    async fn study_set_tools_read_and_delete() {
+        let dir =
+            std::env::temp_dir().join(format!("bowerbird-tools-study-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb_dir = dir.join("nb");
+        Notebook::open_or_create(&nb_dir, "Test").unwrap();
+        let library = dir.clone();
+        let slug = "nb".to_string();
+        let nb = Notebook::open(&nb_dir).unwrap();
+        std::fs::create_dir_all(nb.dir.join("studio")).unwrap();
+        let set = crate::study::StudySet {
+            kind: crate::study::Kind::Flashcards,
+            title: "Deck".into(),
+            created: 1,
+            model: "m".into(),
+            difficulty: crate::study::Difficulty::Medium,
+            topic: "t".into(),
+            cards: Vec::new(),
+            questions: Vec::new(),
+            attempts: Vec::new(),
+            map: None,
+            table: None,
+            slides: Vec::new(),
+            infographic: None,
+            audio: None,
+        };
+        std::fs::write(
+            nb.dir.join("studio").join("s1.json"),
+            serde_json::to_string(&set).unwrap(),
+        )
+        .unwrap();
+        let ctx = ToolContext::new(slug.clone(), std::sync::Arc::new(nb), library);
+        let registry = ToolRegistry::new();
+
+        let r = execute_tool(
+            &registry,
+            "list_study_sets",
+            serde_json::json!({}),
+            &ctx,
+            false,
+        )
+        .await;
+        assert!(r.ok);
+        let r = execute_tool(
+            &registry,
+            "get_study_set",
+            serde_json::json!({"id": "s1"}),
+            &ctx,
+            false,
+        )
+        .await;
+        assert!(r.ok);
+        let r = execute_tool(
+            &registry,
+            "delete_study_set",
+            serde_json::json!({"id": "s1"}),
+            &ctx,
+            false,
+        )
+        .await;
+        assert!(r.needs_confirmation);
+        let r = execute_tool(
+            &registry,
+            "delete_study_set",
+            serde_json::json!({"id": "s1"}),
+            &ctx,
+            true,
+        )
+        .await;
+        assert!(r.ok);
+        let nb = Notebook::open(&nb_dir).unwrap();
+        assert!(nb.items("studio", "json").unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
