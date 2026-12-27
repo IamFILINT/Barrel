@@ -112,9 +112,7 @@ impl Notebook {
         let to = self.item_path(folder, id, ext)?;
         let from = self.trash_path(folder, id, ext);
         if !from.exists() {
-            return Err(not_found(format!(
-                "Nothing in the trash is called “{id}”."
-            )));
+            return Err(not_found(format!("Nothing in the trash is called “{id}”.")));
         }
         if to.exists() {
             return Err(Error::Invalid(format!("“{id}” is already in {folder}.")));

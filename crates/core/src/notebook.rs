@@ -681,8 +681,7 @@ mod tests {
 
     #[test]
     fn removed_sources_and_items_can_be_restored() {
-        let dir =
-            std::env::temp_dir().join(format!("bowerbird-restore-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bowerbird-restore-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut nb = Notebook::open_or_create(&dir, "Birds").unwrap();
         let a = nb.add_text("One", "Satin bowers.").unwrap();
