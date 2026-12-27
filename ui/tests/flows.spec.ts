@@ -57,6 +57,15 @@ test('a read tool proposal shows its result in the chat', async ({ page, request
 	await expect(card.locator('.result')).toBeVisible();
 });
 
+test('a read list sources tool shows the notebook sources', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool list sources');
+	await open(page, slug);
+	await ask(page, 'list my sources');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('list_notebook_sources');
+	await expect(card.locator('.result')).toContainText('source(s) found');
+});
+
 test('a read source search tool shows its result in the chat', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Tool source search'));
 	await ask(page, 'find passages about ultramarine');

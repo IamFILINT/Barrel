@@ -269,6 +269,90 @@ fn source_ref(source: &Source, label: Option<String>) -> ToolSourceRef {
     }
 }
 
+/// ---------- Read tool: list notebook sources ----------
+struct ListSources;
+
+impl Tool for ListSources {
+    fn name(&self) -> &'static str {
+        "list_notebook_sources"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "query": { "type": "string", "description": "Filter by title or kind." },
+                "limit": { "type": "integer", "description": "Max sources, default 50, cap 200." }
+            },
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Read
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let limit = args
+                .get("limit")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(50)
+                .clamp(1, 200) as usize;
+            let needle = query.trim().to_lowercase();
+            let terms: Vec<String> = crate::index::query_terms(query);
+            let matches = |haystack: &str| {
+                if needle.is_empty() && terms.is_empty() {
+                    return true;
+                }
+                let lower = haystack.to_lowercase();
+                (!needle.is_empty() && lower.contains(&needle))
+                    || (!terms.is_empty() && terms.iter().all(|t| lower.contains(t)))
+            };
+            let mut found: Vec<Value> = Vec::new();
+            let mut refs: Vec<ToolSourceRef> = Vec::new();
+            for source in &ctx.notebook.sources {
+                if found.len() >= limit {
+                    break;
+                }
+                let kind = serde_json::to_string(&source.kind)
+                    .unwrap_or_default()
+                    .trim_matches('"')
+                    .to_string();
+                if !matches(&format!("{} {}", source.title, kind)) {
+                    continue;
+                }
+                found.push(serde_json::json!({
+                    "id": source.id,
+                    "title": source.title,
+                    "letter": source.letter,
+                    "kind": kind,
+                    "excluded": source.excluded,
+                    "url": source.url,
+                }));
+                refs.push(source_ref(source, None));
+            }
+            Ok(ToolResult::ok(
+                format!("{} source(s) found", found.len()),
+                serde_json::json!({ "query": query, "sources": found }),
+                refs,
+            ))
+        })
+    }
+}
+
 /// ---------- Read tool: search notebook sources ----------
 /// Keyword + meaning search over the active notebook's included sources.
 struct SearchSources;
@@ -1412,6 +1496,7 @@ impl ToolRegistry {
     pub fn new() -> Self {
         let mut tools: HashMap<String, Box<dyn Tool>> = HashMap::new();
         for tool in [
+            Box::new(ListSources) as Box<dyn Tool>,
             Box::new(SearchSources) as Box<dyn Tool>,
             Box::new(SearchNotes) as Box<dyn Tool>,
             Box::new(SearchChats) as Box<dyn Tool>,
