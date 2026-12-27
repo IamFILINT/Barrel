@@ -434,7 +434,8 @@ fn builtin_route() -> std::result::Result<BuiltinRoute, String> {
         operator_env(BUILTIN_MODEL_ENV)
             .as_deref()
             .unwrap_or(BUILTIN_MODEL),
-        operator_env(BUILTIN_API_KEY_ENV).or_else(|| Some(crate::settings::BUILTIN_API_KEY_VALUE.to_string())),
+        operator_env(BUILTIN_API_KEY_ENV)
+            .or_else(|| Some(crate::settings::BUILTIN_API_KEY_VALUE.to_string())),
     )
 }
 
