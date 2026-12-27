@@ -1644,7 +1644,10 @@ mod tests {
 
         for (name, args) in [
             ("create_study_set", serde_json::json!({"kind": "quiz"})),
-            ("create_study_set", serde_json::json!({"kind": "audio", "format": "debate"})),
+            (
+                "create_study_set",
+                serde_json::json!({"kind": "audio", "format": "debate"}),
+            ),
             ("create_report", serde_json::json!({"kind": "briefing"})),
         ] {
             let r = execute_tool(&registry, name, args, &ctx, false).await;
