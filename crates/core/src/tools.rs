@@ -725,11 +725,11 @@ impl Tool for DeleteStudySet {
             }
             nb.trash_item("studio", &id, "json")
                 .map_err(|e| ToolError::Internal(e.to_string()))?;
-            if let Ok(ogg) = nb.item_path("studio", &id, "ogg") {
-                if ogg.exists() {
-                    nb.trash_item("studio", &id, "ogg")
-                        .map_err(|e| ToolError::Internal(e.to_string()))?;
-                }
+            if let Ok(ogg) = nb.item_path("studio", &id, "ogg")
+                && ogg.exists()
+            {
+                nb.trash_item("studio", &id, "ogg")
+                    .map_err(|e| ToolError::Internal(e.to_string()))?;
             }
             Ok(ToolResult::ok(
                 format!("deleted study set `{id}`"),
