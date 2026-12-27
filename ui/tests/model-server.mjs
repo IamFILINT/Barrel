@@ -88,6 +88,7 @@ async function chat(request, response) {
 	// Tool planning asks for a JSON tool choice, not an answer.
 	if (system.includes('asks to perform a notebook action')) {
 		const question = text.toLowerCase();
+		const id = (word) => new RegExp(`${word} (\\S+)`, 'i').exec(text)?.[1] ?? '';
 		if (question.includes('study sets')) reply = JSON.stringify({ tool: 'list_study_sets', args: {} });
 		else if (question.includes('make a quiz'))
 			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'quiz', count: 3 } });
@@ -97,6 +98,28 @@ async function chat(request, response) {
 			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'audio', format: 'brief', count: 3 } });
 		else if (question.includes('write a report'))
 			reply = JSON.stringify({ tool: 'create_report', args: { kind: 'briefing' } });
+		else if (question.includes('write a note'))
+			reply = JSON.stringify({
+				tool: 'create_note',
+				args: { title: 'Bowerbird note', body: 'Bowerbirds collect bottle caps.' }
+			});
+		else if (question.includes('update note '))
+			reply = JSON.stringify({
+				tool: 'update_note',
+				args: { id: id('update note'), title: 'Updated note', body: 'Updated body.' }
+			});
+		else if (question.includes('delete note '))
+			reply = JSON.stringify({ tool: 'delete_note', args: { id: id('delete note') } });
+		else if (question.includes('delete study set '))
+			reply = JSON.stringify({ tool: 'delete_study_set', args: { id: id('delete study set') } });
+		else if (question.includes('rename source ')) {
+			const match = /rename source (\S+) to (.+)$/i.exec(text.trim());
+			reply = JSON.stringify({
+				tool: 'rename_source',
+				args: { id: match?.[1] ?? '', title: match?.[2] ?? 'Renamed source' }
+			});
+		} else if (question.includes('delete source '))
+			reply = JSON.stringify({ tool: 'delete_source', args: { id: id('delete source') } });
 		else reply = JSON.stringify({ tool: null });
 	}
 	// Study-set generation asks for JSON over the passages.

@@ -83,6 +83,106 @@ test('a confirmed audio tool saves an audio overview in the notebook', async ({ 
 	expect(sets.some((set: { kind: string; count: number }) => set.kind === 'audio' && set.count === 3)).toBeTruthy();
 });
 
+test('a confirmed note tool creates a note in the notebook', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool note');
+	await open(page, slug);
+	await ask(page, 'write a note about bowerbirds');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('create_note');
+	await expect(card.locator('.result')).toContainText('requires confirmation');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('created', { timeout: 30_000 });
+	const notes = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(notes.some((note: { title: string }) => note.title === 'Bowerbird note')).toBeTruthy();
+});
+
+test('a confirmed update note tool changes the note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool update note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body.' }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `update note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('update_note');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('updated', { timeout: 30_000 });
+	const note = await (
+		await request.get(`/api/notebooks/${slug}/notes/${seeded.id}`, { headers: auth })
+	).json();
+	expect(note.title).toBe('Updated note');
+});
+
+test('a confirmed delete note tool removes the note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool delete note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body.' }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `delete note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('delete_note');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('deleted', { timeout: 30_000 });
+	const notes = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(notes.some((note: { id: string }) => note.id === seeded.id)).toBeFalsy();
+});
+
+test('a confirmed delete study set tool removes the study set', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool delete set');
+	const made = await (
+		await request.post(`/api/notebooks/${slug}/studio`, {
+			headers: auth,
+			data: { kind: 'quiz', count: 3 }
+		})
+	).json();
+	expect(made.id).toBeTruthy();
+	await open(page, slug);
+	await ask(page, `delete study set ${made.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('delete_study_set');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('deleted study set', { timeout: 30_000 });
+	const sets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(sets.some((set: { id: string }) => set.id === made.id)).toBeFalsy();
+});
+
+test('a confirmed rename source tool renames the source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool rename');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `rename source ${source.id} to Renamed source`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('rename_source');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('renamed to Renamed source', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(
+		after.sources.some((s: { id: string; title: string }) => s.id === source.id && s.title === 'Renamed source')
+	).toBeTruthy();
+});
+
+test('a confirmed delete source tool removes the source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool delete source');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `delete source ${source.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('delete_source');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('deleted', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(after.sources.some((s: { id: string }) => s.id === source.id)).toBeFalsy();
+});
+
 test('a confirmed report tool saves a briefing note in the notebook', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool report');
 	await open(page, slug);
