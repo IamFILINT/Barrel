@@ -57,6 +57,51 @@ test('a read tool proposal shows its result in the chat', async ({ page, request
 	await expect(card.locator('.result')).toBeVisible();
 });
 
+test('a read source search tool shows its result in the chat', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Tool source search'));
+	await ask(page, 'find passages about ultramarine');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('search_notebook_sources');
+	await expect(card.locator('.result')).toContainText('passage(s) found');
+});
+
+test('a read notes search tool finds a saved note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool notes search');
+	await request.post(`/api/notebooks/${slug}/notes`, {
+		headers: auth,
+		data: { title: 'Westphalia note', body: 'The Peace of Westphalia was signed in 1648.' }
+	});
+	await open(page, slug);
+	await ask(page, 'search notes for Westphalia');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('search_notes');
+	await expect(card.locator('.result')).toContainText('note(s) matched');
+});
+
+test('a read conversation search tool finds an earlier turn', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Tool chats search'));
+	await ask(page, 'what do bowerbirds collect?');
+	await ask(page, 'search conversations for bowerbirds');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('search_conversations');
+	await expect(card.locator('.result')).toContainText('conversation(s) matched');
+});
+
+test('a read get study set tool loads a saved set', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool get set');
+	const made = await (
+		await request.post(`/api/notebooks/${slug}/studio`, {
+			headers: auth,
+			data: { kind: 'quiz', count: 3 }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `get study set ${made.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('get_study_set');
+	await expect(card.locator('.result')).toContainText('loaded study set');
+});
+
 test('a confirmed study-set tool creates a quiz in the notebook', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool quiz');
 	await open(page, slug);

@@ -120,6 +120,23 @@ async function chat(request, response) {
 			});
 		} else if (question.includes('delete source '))
 			reply = JSON.stringify({ tool: 'delete_source', args: { id: id('delete source') } });
+		else if (question.includes('find passages about '))
+			reply = JSON.stringify({
+				tool: 'search_notebook_sources',
+				args: { query: /find passages about (.+)$/i.exec(text.trim())?.[1] ?? 'bowerbirds' }
+			});
+		else if (question.includes('search notes for '))
+			reply = JSON.stringify({
+				tool: 'search_notes',
+				args: { query: /search notes for (.+)$/i.exec(text.trim())?.[1] ?? 'bowerbirds' }
+			});
+		else if (question.includes('search conversations for '))
+			reply = JSON.stringify({
+				tool: 'search_conversations',
+				args: { query: /search conversations for (.+)$/i.exec(text.trim())?.[1] ?? 'bowerbirds' }
+			});
+		else if (question.includes('get study set '))
+			reply = JSON.stringify({ tool: 'get_study_set', args: { id: id('get study set') } });
 		else reply = JSON.stringify({ tool: null });
 	}
 	// Study-set generation asks for JSON over the passages.
