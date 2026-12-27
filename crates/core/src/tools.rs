@@ -1680,7 +1680,14 @@ mod tests {
         let mut ctx = ToolContext::new("nb".to_string(), std::sync::Arc::new(nb), dir.clone());
         ctx.cancel.cancel();
         let registry = ToolRegistry::new();
-        let r = execute_tool(&registry, "list_study_sets", serde_json::json!({}), &ctx, true).await;
+        let r = execute_tool(
+            &registry,
+            "list_study_sets",
+            serde_json::json!({}),
+            &ctx,
+            true,
+        )
+        .await;
         assert!(!r.ok);
         assert!(r.error.unwrap_or_default().contains("cancelled"));
         let _ = std::fs::remove_dir_all(&dir);
