@@ -72,8 +72,8 @@
 	<p class="title">{name}</p>
 	<pre class="args">{JSON.stringify(args, null, 2)}</pre>
 	{#if result && !result.needs_confirmation}
-		<p class="result" aria-live="polite" class:ok={result.ok} class:bad={!result.ok}>
-			{result.ok ? result.summary : (result.error ?? t('tool.failed'))}
+		<p class="result" aria-live="polite" class:ok={result.ok || undone} class:bad={!result.ok && !undone}>
+			{undone ? t('tool.undone') : (result.ok ? result.summary : (result.error ?? t('tool.failed')))}
 		</p>
 	{:else}
 		{#if result?.needs_confirmation}
@@ -83,14 +83,10 @@
 			{running ? t('tool.running') : t('tool.confirm')}
 		</button>
 	{/if}
-	{#if undoable}
-		{#if undone}
-			<p class="result ok" aria-live="polite">{t('tool.undone')}</p>
-		{:else}
-			<button type="button" class="confirm undo" disabled={undoing} onclick={undo}>
-				{undoing ? t('tool.undoing') : t('tool.undo')}
-			</button>
-		{/if}
+	{#if undoable && !undone}
+		<button type="button" class="confirm undo" disabled={undoing} onclick={undo}>
+			{undoing ? t('tool.undoing') : t('tool.undo')}
+		</button>
 	{/if}
 	{#if error}<p class="error">{error}</p>{/if}
 	{#if undoError}<p class="error">{undoError}</p>{/if}
