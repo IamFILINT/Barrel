@@ -96,6 +96,17 @@ test('a read conversation search tool finds an earlier turn', async ({ page, req
 	await expect(card.locator('.result')).toContainText('conversation(s) matched');
 });
 
+test('a read get source tool loads a saved source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool get source');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `get source ${source.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('get_notebook_source');
+	await expect(card.locator('.result')).toContainText('loaded source');
+});
+
 test('a read get study set tool loads a saved set', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool get set');
 	const made = await (

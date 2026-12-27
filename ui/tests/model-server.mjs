@@ -139,6 +139,8 @@ async function chat(request, response) {
 				tool: 'search_conversations',
 				args: { query: /search conversations for (.+)$/i.exec(text.trim())?.[1] ?? 'bowerbirds' }
 			});
+		else if (question.includes('get source '))
+			reply = JSON.stringify({ tool: 'get_notebook_source', args: { id: id('get source') } });
 		else if (question.includes('get study set '))
 			reply = JSON.stringify({ tool: 'get_study_set', args: { id: id('get study set') } });
 		else reply = JSON.stringify({ tool: null });

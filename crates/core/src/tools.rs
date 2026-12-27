@@ -353,6 +353,89 @@ impl Tool for ListSources {
     }
 }
 
+/// ---------- Read tool: get one notebook source ----------
+struct GetSource;
+
+impl Tool for GetSource {
+    fn name(&self) -> &'static str {
+        "get_notebook_source"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Read
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?
+                .trim()
+                .to_string();
+            if id.is_empty() {
+                return Err(ToolError::Validation("id is required".into()));
+            }
+            let source = ctx
+                .notebook
+                .source(&id)
+                .ok_or_else(|| ToolError::NotFound(format!("source `{id}` not found")))?
+                .clone();
+            let (index, _) = crate::index::Index::open_synced(&ctx.notebook)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let pages = index.pages(&id).ok().flatten();
+            let sections: Vec<String> = index
+                .sections(&id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|s| s.title)
+                .collect();
+            let kind = serde_json::to_string(&source.kind)
+                .unwrap_or_default()
+                .trim_matches('"')
+                .to_string();
+            Ok(ToolResult::ok(
+                format!(
+                    "loaded source `{}` ({} section(s))",
+                    source.title,
+                    sections.len()
+                ),
+                serde_json::json!({
+                    "id": source.id,
+                    "title": source.title,
+                    "letter": source.letter,
+                    "kind": kind,
+                    "excluded": source.excluded,
+                    "url": source.url,
+                    "pages": pages,
+                    "sections": sections,
+                }),
+                vec![source_ref(&source, None)],
+            ))
+        })
+    }
+}
+
 /// ---------- Read tool: search notebook sources ----------
 /// Keyword + meaning search over the active notebook's included sources.
 struct SearchSources;
@@ -1558,6 +1641,7 @@ impl ToolRegistry {
         let mut tools: HashMap<String, Box<dyn Tool>> = HashMap::new();
         for tool in [
             Box::new(ListSources) as Box<dyn Tool>,
+            Box::new(GetSource) as Box<dyn Tool>,
             Box::new(SearchSources) as Box<dyn Tool>,
             Box::new(SearchNotes) as Box<dyn Tool>,
             Box::new(SearchChats) as Box<dyn Tool>,
