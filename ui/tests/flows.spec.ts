@@ -177,6 +177,10 @@ test('a confirmed delete note tool removes the note', async ({ page, request }) 
 	await expect(card.locator('.result')).toContainText('deleted', { timeout: 30_000 });
 	const notes = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
 	expect(notes.some((note: { id: string }) => note.id === seeded.id)).toBeFalsy();
+	await card.getByRole('button', { name: 'Undo' }).click();
+	await expect(card.locator('.result')).toContainText('Restored', { timeout: 30_000 });
+	const restored = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(restored.some((note: { id: string }) => note.id === seeded.id)).toBeTruthy();
 });
 
 test('a confirmed delete study set tool removes the study set', async ({ page, request }) => {
@@ -196,6 +200,10 @@ test('a confirmed delete study set tool removes the study set', async ({ page, r
 	await expect(card.locator('.result')).toContainText('deleted study set', { timeout: 30_000 });
 	const sets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
 	expect(sets.some((set: { id: string }) => set.id === made.id)).toBeFalsy();
+	await card.getByRole('button', { name: 'Undo' }).click();
+	await expect(card.locator('.result')).toContainText('Restored', { timeout: 30_000 });
+	const restoredSets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(restoredSets.some((set: { id: string }) => set.id === made.id)).toBeTruthy();
 });
 
 test('a confirmed rename source tool renames the source', async ({ page, request }) => {
@@ -226,6 +234,10 @@ test('a confirmed delete source tool removes the source', async ({ page, request
 	await expect(card.locator('.result')).toContainText('deleted', { timeout: 30_000 });
 	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
 	expect(after.sources.some((s: { id: string }) => s.id === source.id)).toBeFalsy();
+	await card.getByRole('button', { name: 'Undo' }).click();
+	await expect(card.locator('.result')).toContainText('Restored', { timeout: 30_000 });
+	const restored = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(restored.sources.some((s: { id: string }) => s.id === source.id)).toBeTruthy();
 });
 
 test('a confirmed report tool saves a briefing note in the notebook', async ({ page, request }) => {

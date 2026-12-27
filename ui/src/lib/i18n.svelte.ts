@@ -315,6 +315,9 @@ export const dict: Dict = {
 	'tool.confirm': { en: 'Confirm', fa: 'تأیید' },
 	'tool.running': { en: 'Running…', fa: 'در حال اجرا…' },
 	'tool.failed': { en: 'The tool failed.', fa: 'ابزار ناموفق بود.' },
+	'tool.undo': { en: 'Undo', fa: 'بازگردانی' },
+	'tool.undoing': { en: 'Undoing…', fa: 'در حال بازگردانی…' },
+	'tool.undone': { en: 'Restored', fa: 'بازگردانی شد' },
 
 	// OCR scripts
 	'ocr.script.latin': { en: 'Latin (English & European)', fa: 'لاتین (انگلیسی و اروپایی)' },

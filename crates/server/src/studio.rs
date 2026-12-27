@@ -344,14 +344,29 @@ pub(crate) async fn delete_study(
         let lock = state.lock_for(&slug);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let nb = open_notebook(&state, &slug)?;
-        nb.delete_item("studio", &id, "json")?;
-        match std::fs::remove_file(nb.item_path("studio", &id, "ogg")?) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                return Err(bowerbird_core::Error::from(e).into());
-            }
-            _ => {}
+        nb.trash_item("studio", &id, "json")?;
+        if nb.item_path("studio", &id, "ogg")?.exists() {
+            nb.trash_item("studio", &id, "ogg")?;
         }
         Ok(StatusCode::NO_CONTENT)
+    })
+    .await
+}
+
+pub(crate) async fn restore_study(
+    State(state): State<AppState>,
+    UrlPath((slug, id)): UrlPath<(String, String)>,
+) -> ApiResult<Json<StudyView>> {
+    blocking(move || {
+        let lock = state.lock_for(&slug);
+        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let nb = open_notebook(&state, &slug)?;
+        nb.restore_item("studio", &id, "json")?;
+        if nb.trashed("studio", &id, "ogg") {
+            nb.restore_item("studio", &id, "ogg")?;
+        }
+        let set = read_study(&nb, &id)?;
+        Ok(Json(study_view(id, set)))
     })
     .await
 }

@@ -723,9 +723,14 @@ impl Tool for DeleteStudySet {
             if !path.exists() {
                 return Err(ToolError::NotFound(format!("study set `{id}` not found")));
             }
-            nb.delete_item("studio", &id, "json")
+            nb.trash_item("studio", &id, "json")
                 .map_err(|e| ToolError::Internal(e.to_string()))?;
-            let _ = std::fs::remove_file(nb.item_path("studio", &id, "ogg").unwrap_or_default());
+            if let Ok(ogg) = nb.item_path("studio", &id, "ogg") {
+                if ogg.exists() {
+                    nb.trash_item("studio", &id, "ogg")
+                        .map_err(|e| ToolError::Internal(e.to_string()))?;
+                }
+            }
             Ok(ToolResult::ok(
                 format!("deleted study set `{id}`"),
                 serde_json::json!({ "id": id }),
@@ -1218,7 +1223,7 @@ impl Tool for DeleteNote {
                 .ok_or_else(|| ToolError::Validation("id is required".into()))?;
             let nb = bowerbird_core_notebook_open(&ctx.library, &ctx.slug)
                 .map_err(|e| ToolError::Internal(e.to_string()))?;
-            nb.delete_item("notes", id, "md")
+            nb.trash_item("notes", id, "md")
                 .map_err(|e| ToolError::NotFound(e.to_string()))?;
             Ok(ToolResult::ok(
                 format!("note {id} deleted"),

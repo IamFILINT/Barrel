@@ -235,12 +235,17 @@
 		notes = await api.notes(slug);
 	}
 
-	/** After a confirmed tool changes the notebook, refresh what the page shows. */
-	function afterTool(result: ToolResult) {
-		if (!result.ok || result.needs_confirmation) return;
+	/** Reloads the lists that a confirmed or undone tool can change. */
+	function refreshAfterTool() {
 		refreshNotes();
 		studio.refresh();
 		api.notebook(slug).then(updateNotebook, () => {});
+	}
+
+	/** After a confirmed tool changes the notebook, refresh what the page shows. */
+	function afterTool(result: ToolResult) {
+		if (!result.ok || result.needs_confirmation) return;
+		refreshAfterTool();
 	}
 
 	async function newNote() {
@@ -487,7 +492,7 @@
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
 				{#each talk.toolCards.get(turn.ts) ?? [] as tool (tool.name + JSON.stringify(tool.args))}
-					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} />
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} onundo={refreshAfterTool} />
 				{/each}
 			{/each}
 			{#if talk.turns.length && !talk.busy}
@@ -522,7 +527,7 @@
 					onstop={() => talk.stop(request)}
 				/>
 				{#each request.tools ?? [] as tool (tool.name + JSON.stringify(tool.args))}
-					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} />
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} onundo={refreshAfterTool} />
 				{/each}
 			{/each}
 			{#if notebook.sources.length > 0}

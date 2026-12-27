@@ -120,6 +120,15 @@ struct NotebookFile {
     sources: Vec<Source>,
 }
 
+/// What a removed source keeps in the trash, and where it sat in the list.
+#[derive(Serialize, Deserialize)]
+struct SourceTrash {
+    source: Source,
+    at: usize,
+}
+
+const SOURCE_TRASH_FILE: &str = "source.json";
+
 #[derive(Debug)]
 pub struct Notebook {
     pub dir: PathBuf,
@@ -459,32 +468,124 @@ impl Notebook {
         Ok(source)
     }
 
-    /// Removes a source and its stored file. The index drops it on the next sync.
+    /// Removes a source and moves its stored files to the trash. The index
+    /// drops it on the next sync. `restore_source` brings it back.
     pub fn remove_source(&mut self, id: &str) -> Result<()> {
         let at = self
             .sources
             .iter()
             .position(|s| s.id == id)
             .ok_or_else(|| no_source(id))?;
-        let source = self.sources.remove(at);
-        self.save()?;
-        match std::fs::remove_dir_all(self.images_dir(&source)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-            _ => {}
-        }
-        for path in [
-            self.source_path(&source),
-            self.transcript_path(&source),
-            self.transcript_failure_path(&source),
-            self.ocr_path(&source),
-            self.ocr_failure_path(&source),
-        ] {
-            match std::fs::remove_file(path) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-                _ => {}
+        let source = self.sources[at].clone();
+        let trash = self.source_trash_dir(&source.id);
+        std::fs::create_dir_all(&trash)?;
+        let recorded = SourceTrash {
+            source: source.clone(),
+            at,
+        };
+        let raw = serde_json::to_string(&recorded).map_err(|e| Error::Invalid(e.to_string()))?;
+        std::fs::write(trash.join(SOURCE_TRASH_FILE), raw)?;
+        let files = [
+            (self.source_path(&source), source.file.clone()),
+            (
+                self.transcript_path(&source),
+                format!("{}.transcript.md", source.id),
+            ),
+            (
+                self.transcript_failure_path(&source),
+                format!("{}.transcript-failed.txt", source.id),
+            ),
+            (self.ocr_path(&source), format!("{}.ocr.txt", source.id)),
+            (
+                self.ocr_failure_path(&source),
+                format!("{}.ocr-failed.txt", source.id),
+            ),
+        ];
+        for (path, name) in files {
+            if path.exists() {
+                items::move_file(&path, &trash.join(name))?;
             }
         }
+        let images = self.images_dir(&source);
+        if images.exists() {
+            items::move_file(&images, &trash.join(format!("{}.images", source.id)))?;
+        }
+        self.sources.remove(at);
+        self.save()?;
         Ok(())
+    }
+
+    /// Brings a removed source back from the trash. The index picks it up on
+    /// the next sync. Its old letter is kept when that letter is still free.
+    pub fn restore_source(&mut self, id: &str) -> Result<Source> {
+        if !valid_id(id) {
+            return Err(no_source(id));
+        }
+        if self.sources.iter().any(|s| s.id == id) {
+            return Err(Error::Invalid(
+                "That source is already in this notebook.".into(),
+            ));
+        }
+        let trash = self.source_trash_dir(id);
+        let raw = match std::fs::read_to_string(trash.join(SOURCE_TRASH_FILE)) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(no_source(id)),
+            Err(e) => return Err(e.into()),
+        };
+        let recorded: SourceTrash =
+            serde_json::from_str(&raw).map_err(|e| Error::Invalid(e.to_string()))?;
+        let mut source = recorded.source;
+        source.id = id.to_string();
+        if !trash.join(&source.file).exists() {
+            return Err(Error::Invalid(
+                "The source file is missing from the trash.".into(),
+            ));
+        }
+        if self.sources.iter().any(|s| s.letter == source.letter) {
+            let n = self
+                .sources
+                .iter()
+                .filter_map(|s| letter_index(&s.letter))
+                .max()
+                .map_or(0, |last| last + 1);
+            source.letter = letter_for(n);
+            source.color = (n % FIND_COLORS as usize) as u8;
+        }
+        let files = [
+            (self.source_path(&source), source.file.clone()),
+            (
+                self.transcript_path(&source),
+                format!("{}.transcript.md", source.id),
+            ),
+            (
+                self.transcript_failure_path(&source),
+                format!("{}.transcript-failed.txt", source.id),
+            ),
+            (self.ocr_path(&source), format!("{}.ocr.txt", source.id)),
+            (
+                self.ocr_failure_path(&source),
+                format!("{}.ocr-failed.txt", source.id),
+            ),
+        ];
+        for (to, name) in files {
+            let from = trash.join(name);
+            if from.exists() {
+                items::move_file(&from, &to)?;
+            }
+        }
+        let trashed_images = trash.join(format!("{}.images", source.id));
+        if trashed_images.exists() {
+            items::move_file(&trashed_images, &self.images_dir(&source))?;
+        }
+        let at = recorded.at.min(self.sources.len());
+        self.sources.insert(at, source.clone());
+        self.save()?;
+        let _ = std::fs::remove_dir_all(&trash);
+        Ok(source)
+    }
+
+    fn source_trash_dir(&self, id: &str) -> PathBuf {
+        self.dir.join(".trash").join("sources").join(id)
     }
 
     /// Reads the stored file and extracts its text and heading tree.
@@ -576,6 +677,45 @@ mod tests {
             .collect();
         assert_eq!(letters, ["A", "C"]);
         assert_eq!(nb.add_text("Four", "Regent bowers.").unwrap().letter, "D");
+    }
+
+    #[test]
+    fn removed_sources_and_items_can_be_restored() {
+        let dir =
+            std::env::temp_dir().join(format!("bowerbird-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut nb = Notebook::open_or_create(&dir, "Birds").unwrap();
+        let a = nb.add_text("One", "Satin bowers.").unwrap();
+        let b = nb.add_text("Two", "Vogelkop huts.").unwrap();
+        nb.remove_source(&a.id).unwrap();
+        assert!(nb.source(&a.id).is_none());
+        assert!(!nb.source_path(&a).exists());
+        let restored = nb.restore_source(&a.id).unwrap();
+        assert_eq!(restored.letter, "A");
+        assert!(nb.source_path(&restored).exists());
+        let reopened = Notebook::open(&dir).unwrap();
+        let found = reopened.source(&a.id).expect("source is back");
+        assert_eq!(found.letter, "A");
+        assert_eq!(reopened.sources.len(), 2);
+        assert!(nb.restore_source(&a.id).is_err());
+
+        let id = nb.new_item_id("notes", "md");
+        nb.write_note(&id, "Note", "Body").unwrap();
+        nb.trash_item("notes", &id, "md").unwrap();
+        assert!(nb.read_note(&id).is_err());
+        nb.restore_item("notes", &id, "md").unwrap();
+        assert_eq!(nb.read_note(&id).unwrap().0, "Note");
+        assert!(!nb.trashed("notes", &id, "md"));
+
+        std::fs::create_dir_all(nb.dir.join("studio")).unwrap();
+        std::fs::write(nb.item_path("studio", "s1", "json").unwrap(), "{}").unwrap();
+        nb.trash_item("studio", "s1", "json").unwrap();
+        assert!(nb.trashed("studio", "s1", "json"));
+        nb.restore_item("studio", "s1", "json").unwrap();
+        assert!(nb.item_path("studio", "s1", "json").unwrap().exists());
+
+        nb.remove_source(&b.id).unwrap();
+        assert_eq!(nb.restore_source(&b.id).unwrap().letter, "B");
     }
 
     #[test]

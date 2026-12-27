@@ -97,6 +97,44 @@ impl Notebook {
         })
     }
 
+    /// Moves one of the notebook's files into the trash, so it can be restored.
+    pub fn trash_item(&self, folder: &str, id: &str, ext: &str) -> Result<()> {
+        let from = self.item_path(folder, id, ext)?;
+        if !from.exists() {
+            return Err(not_found(format!("Nothing in {folder} is called “{id}”.")));
+        }
+        let to = self.trash_path(folder, id, ext);
+        move_file(&from, &to)
+    }
+
+    /// Moves a trashed item back into its folder.
+    pub fn restore_item(&self, folder: &str, id: &str, ext: &str) -> Result<()> {
+        let to = self.item_path(folder, id, ext)?;
+        let from = self.trash_path(folder, id, ext);
+        if !from.exists() {
+            return Err(not_found(format!(
+                "Nothing in the trash is called “{id}”."
+            )));
+        }
+        if to.exists() {
+            return Err(Error::Invalid(format!("“{id}” is already in {folder}.")));
+        }
+        move_file(&from, &to)
+    }
+
+    /// True when an item waits in the trash to be restored.
+    pub fn trashed(&self, folder: &str, id: &str, ext: &str) -> bool {
+        valid_id(id) && self.trash_path(folder, id, ext).exists()
+    }
+
+    /// Where a deleted item waits so the delete can be undone.
+    fn trash_path(&self, folder: &str, id: &str, ext: &str) -> PathBuf {
+        self.dir
+            .join(".trash")
+            .join(folder)
+            .join(format!("{id}.{ext}"))
+    }
+
     pub fn append_chat(&self, chat: &str, record: &impl Serialize) -> Result<()> {
         let line = serde_json::to_string(record).map_err(|e| Error::Invalid(e.to_string()))?;
         let path = self.item_path("chats", chat, "jsonl")?;
@@ -173,6 +211,42 @@ impl Notebook {
         }
         Ok(())
     }
+}
+
+/// Moves a file or folder, making the destination's folders first. Falls back to
+/// a copy and remove when a rename cannot cross drives or file systems.
+pub(super) fn move_file(from: &std::path::Path, to: &std::path::Path) -> Result<()> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::rename(from, to) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(e.into()),
+        Err(_) => {
+            if from.is_dir() {
+                copy_dir(from, to)?;
+                std::fs::remove_dir_all(from)?;
+            } else {
+                std::fs::copy(from, to)?;
+                std::fs::remove_file(from)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -144,6 +144,10 @@ pub fn router(config: Config) -> Router {
             "/notebooks/{slug}/sources/{id}/reread",
             post(sources::reread_source),
         )
+        .route(
+            "/notebooks/{slug}/sources/{id}/restore",
+            post(sources::restore_source),
+        )
         .route("/notebooks/{slug}/chats", get(chats::list_chats))
         .route(
             "/notebooks/{slug}/chats/{id}",
@@ -168,6 +172,10 @@ pub fn router(config: Config) -> Router {
                 .delete(notes::delete_note),
         )
         .route(
+            "/notebooks/{slug}/notes/{id}/restore",
+            post(notes::restore_note),
+        )
+        .route(
             "/notebooks/{slug}/notes/{id}/merge",
             post(notes::merge_note),
         )
@@ -188,6 +196,10 @@ pub fn router(config: Config) -> Router {
         .route(
             "/notebooks/{slug}/studio/{id}",
             get(studio::study_set).delete(studio::delete_study),
+        )
+        .route(
+            "/notebooks/{slug}/studio/{id}/restore",
+            post(studio::restore_study),
         )
         .route(
             "/notebooks/{slug}/studio/{id}/review",

@@ -8,7 +8,8 @@
 		name,
 		args,
 		initial,
-		onresult
+		onresult,
+		onundo
 	}: {
 		slug: string;
 		name: string;
@@ -16,11 +17,23 @@
 		/** Result already known from the chat stream, if any. */
 		initial?: ToolResult;
 		onresult?: (result: ToolResult) => void;
+		/** Called after a delete is undone, so the page can reload its lists. */
+		onundo?: () => void;
 	} = $props();
 
 	let running = $state(false);
 	let result = $state<ToolResult | null>(initial ?? null);
 	let error = $state<string | null>(null);
+	let undoing = $state(false);
+	let undone = $state(false);
+	let undoError = $state<string | null>(null);
+
+	const undoable = $derived(
+		result?.ok === true &&
+			!result.needs_confirmation &&
+			['delete_note', 'delete_study_set', 'delete_source'].includes(name) &&
+			typeof (args as { id?: unknown } | null)?.id === 'string'
+	);
 
 	async function confirm() {
 		running = true;
@@ -32,6 +45,25 @@
 			error = describe(e);
 		} finally {
 			running = false;
+		}
+	}
+
+	async function undo() {
+		const id = (args as { id?: unknown } | null)?.id;
+		if (!result?.ok || typeof id !== 'string') return;
+		undoing = true;
+		undoError = null;
+		try {
+			if (name === 'delete_note') await api.restoreNote(slug, id);
+			else if (name === 'delete_study_set') await api.restoreStudy(slug, id);
+			else if (name === 'delete_source') await api.restoreSource(slug, id);
+			else return;
+			undone = true;
+			onundo?.();
+		} catch (e) {
+			undoError = describe(e);
+		} finally {
+			undoing = false;
 		}
 	}
 </script>
@@ -51,7 +83,17 @@
 			{running ? t('tool.running') : t('tool.confirm')}
 		</button>
 	{/if}
+	{#if undoable}
+		{#if undone}
+			<p class="result ok" aria-live="polite">{t('tool.undone')}</p>
+		{:else}
+			<button type="button" class="confirm undo" disabled={undoing} onclick={undo}>
+				{undoing ? t('tool.undoing') : t('tool.undo')}
+			</button>
+		{/if}
+	{/if}
 	{#if error}<p class="error">{error}</p>{/if}
+	{#if undoError}<p class="error">{undoError}</p>{/if}
 </div>
 
 <style>
@@ -107,5 +149,10 @@
 	.confirm:disabled {
 		opacity: 0.6;
 		cursor: default;
+	}
+	.undo {
+		margin-top: 0.5rem;
+		background: transparent;
+		color: var(--rubric);
 	}
 </style>

@@ -754,4 +754,18 @@ async fn study_set_tools_run_over_the_tools_api() {
         .await,
     );
     assert!(empty["output"]["study_sets"].as_array().unwrap().is_empty());
+
+    let restored = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/studio/s1/restore",
+            t,
+            "",
+        )
+        .await,
+    );
+    assert_eq!(restored["id"], "s1");
+    assert_eq!(restored["title"], "Deck");
+    assert!(studio.join("s1.json").exists());
 }

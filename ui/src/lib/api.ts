@@ -416,6 +416,8 @@ export const api = {
 		send<Note>('PUT', `${nb(slug)}/notes/${encodeURIComponent(id)}`, { title, body }),
 	deleteNote: (slug: string, id: string) =>
 		request<void>(`${nb(slug)}/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+	restoreNote: (slug: string, id: string) =>
+		post<Note>(`${nb(slug)}/notes/${encodeURIComponent(id)}/restore`, {}),
 	mergeNotes: (slug: string, id: string, from: string[]) =>
 		post<Note>(`${nb(slug)}/notes/${encodeURIComponent(id)}/merge`, { from }),
 	noteToSource: (slug: string, id: string) => post<Notebook>(`${nb(slug)}/notes/${encodeURIComponent(id)}/source`, {}),
@@ -437,6 +439,8 @@ export const api = {
 		(await fetchApi(`${nb(slug)}/studio/${encodeURIComponent(id)}/audio`)).blob(),
 	deleteStudy: (slug: string, id: string) =>
 		request<void>(`${nb(slug)}/studio/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+	restoreStudy: (slug: string, id: string) =>
+		post<StudySet>(`${nb(slug)}/studio/${encodeURIComponent(id)}/restore`, {}),
 	review: (slug: string, id: string, card: number, knew: boolean) =>
 		send<StudySet>('PUT', `${nb(slug)}/studio/${encodeURIComponent(id)}/review`, { card, knew }),
 	recordAttempt: (slug: string, id: string, answers: (number | null)[]) =>
@@ -459,6 +463,7 @@ export const api = {
 	deleteNotebook: (slug: string) => request<void>(nb(slug), { method: 'DELETE' }),
 	renameSource: (slug: string, id: string, title: string) => send<Notebook>('PATCH', source(slug, id), { title }),
 	removeSource: (slug: string, id: string) => request<Notebook>(source(slug, id), { method: 'DELETE' }),
+	restoreSource: (slug: string, id: string) => post<Notebook>(`${source(slug, id)}/restore`, {}),
 	settings: () => request<Settings>('/settings'),
 	models: (provider: string) =>
 		request<{ provider: string; models: string[] }>(`/settings/models?provider=${encodeURIComponent(provider)}`),
