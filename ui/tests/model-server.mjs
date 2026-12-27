@@ -89,7 +89,9 @@ async function chat(request, response) {
 	if (system.includes('asks to perform a notebook action')) {
 		const question = text.toLowerCase();
 		const id = (word) => new RegExp(`${word} (\\S+)`, 'i').exec(text)?.[1] ?? '';
-		if (question.includes('list my sources') || question.includes('list sources'))
+		if (question.includes('list my notes') || question.includes('list notes'))
+			reply = JSON.stringify({ tool: 'list_notes', args: {} });
+		else if (question.includes('list my sources') || question.includes('list sources'))
 			reply = JSON.stringify({ tool: 'list_notebook_sources', args: {} });
 		else if (question.includes('study sets')) reply = JSON.stringify({ tool: 'list_study_sets', args: {} });
 		else if (question.includes('make a quiz'))

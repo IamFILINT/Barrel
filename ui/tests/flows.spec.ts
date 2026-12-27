@@ -66,6 +66,19 @@ test('a read list sources tool shows the notebook sources', async ({ page, reque
 	await expect(card.locator('.result')).toContainText('source(s) found');
 });
 
+test('a read list notes tool shows the notebook notes', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool list notes');
+	await request.post(`/api/notebooks/${slug}/notes`, {
+		headers: auth,
+		data: { title: 'Westphalia note', body: 'The Peace of Westphalia was signed in 1648.' }
+	});
+	await open(page, slug);
+	await ask(page, 'list my notes');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('list_notes');
+	await expect(card.locator('.result')).toContainText('note(s) found');
+});
+
 test('a read source search tool shows its result in the chat', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Tool source search'));
 	await ask(page, 'find passages about ultramarine');
