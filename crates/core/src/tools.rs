@@ -1201,6 +1201,67 @@ impl Tool for CreateNote {
     }
 }
 
+/// ---------- Write tool: convert a note to a source ----------
+struct ConvertNoteToSource;
+
+impl Tool for ConvertNoteToSource {
+    fn name(&self) -> &'static str {
+        "convert_note_to_source"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?;
+            let mut nb = bowerbird_core_notebook_open_mut(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let (title, body) = nb
+                .read_note(id)
+                .map_err(|e| ToolError::NotFound(e.to_string()))?;
+            let text = crate::ask::plain_text(&body);
+            if text.trim().is_empty() {
+                return Err(ToolError::Validation(
+                    "this note is empty, so there's nothing to add".into(),
+                ));
+            }
+            let source = nb
+                .add_text(&title, &format!("# {title}\n\n{text}"))
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("note {} added as source {}", id, source.id),
+                serde_json::json!({ "note_id": id, "source_id": source.id, "title": source.title }),
+                vec![source_ref(&source, None)],
+            ))
+        })
+    }
+}
+
 /// ---------- Write tool: update a note ----------
 struct UpdateNote;
 
@@ -1506,6 +1567,7 @@ impl ToolRegistry {
             Box::new(CreateStudySet) as Box<dyn Tool>,
             Box::new(CreateReport) as Box<dyn Tool>,
             Box::new(CreateNote) as Box<dyn Tool>,
+            Box::new(ConvertNoteToSource) as Box<dyn Tool>,
             Box::new(UpdateNote) as Box<dyn Tool>,
             Box::new(DeleteNote) as Box<dyn Tool>,
             Box::new(RenameSource) as Box<dyn Tool>,

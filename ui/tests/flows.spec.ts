@@ -150,6 +150,25 @@ test('a confirmed note tool creates a note in the notebook', async ({ page, requ
 	expect(notes.some((note: { title: string }) => note.title === 'Bowerbird note')).toBeTruthy();
 });
 
+test('a confirmed convert note tool adds the note as a source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool convert note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body for conversion.' }
+		})
+	).json();
+	const before = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	await open(page, slug);
+	await ask(page, `convert note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('convert_note_to_source');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('added as source', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(after.sources.length).toBeGreaterThan(before.sources.length);
+});
+
 test('a confirmed update note tool changes the note', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool update note');
 	const seeded = await (

@@ -105,6 +105,8 @@ async function chat(request, response) {
 				tool: 'create_note',
 				args: { title: 'Bowerbird note', body: 'Bowerbirds collect bottle caps.' }
 			});
+		else if (question.includes('convert note '))
+			reply = JSON.stringify({ tool: 'convert_note_to_source', args: { id: id('convert note') } });
 		else if (question.includes('update note '))
 			reply = JSON.stringify({
 				tool: 'update_note',
