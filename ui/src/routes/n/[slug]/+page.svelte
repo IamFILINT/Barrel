@@ -350,7 +350,14 @@
 		try {
 			updateNotebook(await api.removeSource(slug, id));
 			sheet.close();
-			notices.say(`Removed ${title}.`);
+			notices.sayUndo(`Removed ${title}.`, async () => {
+				try {
+					updateNotebook(await api.restoreSource(slug, id));
+					notices.say(`Restored ${title}.`);
+				} catch (e) {
+					notices.failed(e);
+				}
+			});
 			return null;
 		} catch (e) {
 			return describe(e);
@@ -392,6 +399,9 @@
 			<button class="action" onclick={() => (thought.shown = !thought.shown)}>
 				{thought.shown ? t('turn.hide_thinking') : t('turn.show_thinking')}
 			</button>
+		{/if}
+		{#if note.undo}
+			<button class="action" onclick={() => { note.undo?.(); notices.notice = null; }}>{t('tool.undo')}</button>
 		{/if}
 		<button class="action" onclick={() => (notices.notice = null)}>{t('turn.dismiss')}</button>
 	</p>
@@ -591,8 +601,23 @@
 					if (listed) listed.title = note.title;
 				}}
 				ondelete={() => {
+					const deletedId = sheet.pane && 'noteId' in sheet.pane ? sheet.pane.noteId : null;
+					const deletedTitle = deletedId
+						? (notes.find((n) => n.id === deletedId)?.title ?? 'note')
+						: 'note';
 					sheet.close();
 					refreshNotes();
+					if (deletedId) {
+						notices.sayUndo(`Deleted ${deletedTitle}.`, async () => {
+							try {
+								await api.restoreNote(slug, deletedId);
+								await refreshNotes();
+								notices.say(`Restored ${deletedTitle}.`);
+							} catch (e) {
+								notices.failed(e);
+							}
+						});
+					}
 				}}
 				onsource={(next) => {
 					updateNotebook(next);
@@ -616,8 +641,20 @@
 				}}
 				onchange={studio.refresh}
 				ondelete={() => {
+					const deletedId = sheet.pane && 'studyId' in sheet.pane ? sheet.pane.studyId : null;
 					sheet.close();
 					studio.refresh();
+					if (deletedId) {
+						notices.sayUndo('Deleted study set.', async () => {
+							try {
+								await api.restoreStudy(slug, deletedId);
+								await studio.refresh();
+								notices.say('Restored study set.');
+							} catch (e) {
+								notices.failed(e);
+							}
+						});
+					}
 				}}
 			/>
 		{/key}

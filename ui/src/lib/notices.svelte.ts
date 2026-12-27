@@ -6,7 +6,7 @@ import { describe } from '#lib/api.ts';
 /** A model's reasoning that a notice offers to show, kept by the work that is still adding to it. */
 export type Thought = { text: string; shown: boolean };
 
-export type Notice = { text: string; problem: boolean; thought?: Thought };
+export type Notice = { text: string; problem: boolean; thought?: Thought; undo?: () => void };
 
 export class Notices {
 	notice = $state<Notice | null>(null);
@@ -15,6 +15,10 @@ export class Notices {
 
 	say = (text: string) => {
 		this.notice = { text, problem: false };
+	};
+
+	sayUndo = (text: string, undo: () => void) => {
+		this.notice = { text, problem: false, undo };
 	};
 
 	problem = (text: string) => {
