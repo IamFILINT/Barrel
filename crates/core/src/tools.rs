@@ -1677,7 +1677,7 @@ mod tests {
         let nb_dir = dir.join("nb");
         Notebook::open_or_create(&nb_dir, "Test").unwrap();
         let nb = Notebook::open(&nb_dir).unwrap();
-        let mut ctx = ToolContext::new("nb".to_string(), std::sync::Arc::new(nb), dir.clone());
+        let ctx = ToolContext::new("nb".to_string(), std::sync::Arc::new(nb), dir.clone());
         ctx.cancel.cancel();
         let registry = ToolRegistry::new();
         let r = execute_tool(
