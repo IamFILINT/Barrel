@@ -108,10 +108,15 @@ pub(crate) async fn ask_question(
     tokio::spawn(async move {
         // The channel closes when the reader leaves. Dropping `run_ask` then
         // stops the model stream, so an answer nobody reads isn't billed to
-        // the end or saved.
+        // the end or saved. The cancel token marks the stop for tools checked
+        // after a dropped future.
+        let cancel = bowerbird_core::tools::CancelToken::default();
         let outcome = tokio::select! {
-            outcome = run_ask(state, slug, body, started, tx.clone()) => outcome,
-            () = tx.closed() => return,
+            outcome = run_ask(state, slug, body, started, cancel.clone(), tx.clone()) => outcome,
+            () = tx.closed() => {
+                cancel.cancel();
+                return;
+            }
         };
         if let Err(ApiError(_, message)) = outcome {
             send_event(&tx, "error", &serde_json::json!({ "error": message }));
@@ -577,6 +582,7 @@ async fn run_ask(
     slug: String,
     body: Question,
     started: Instant,
+    cancel: bowerbird_core::tools::CancelToken,
     tx: tokio::sync::mpsc::UnboundedSender<SseEvent>,
 ) -> ApiResult<()> {
     let question = body.question.trim().to_string();
@@ -911,6 +917,7 @@ async fn run_ask(
                 Arc::new(nb_for_tool),
                 (*state.library).clone(),
             );
+            tool_ctx.cancel = cancel.clone();
             // Tools that generate artifacts need a model client.
             if let Ok(client) = ask::client_with_thinking(state.settings.clone(), thinking) {
                 tool_ctx.client = Some(Arc::new(client));
@@ -1309,6 +1316,7 @@ mod tests {
                 excluded_sources: Vec::new(),
             },
             Instant::now(),
+            bowerbird_core::tools::CancelToken::default(),
             tx,
         ));
         std::thread::sleep(Duration::from_millis(200));

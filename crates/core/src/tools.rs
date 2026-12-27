@@ -1668,4 +1668,21 @@ mod tests {
         assert!(nb.items("notes", "md").unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[tokio::test]
+    async fn a_cancelled_request_does_not_run_a_tool() {
+        let dir =
+            std::env::temp_dir().join(format!("bowerbird-tools-cancel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let nb_dir = dir.join("nb");
+        Notebook::open_or_create(&nb_dir, "Test").unwrap();
+        let nb = Notebook::open(&nb_dir).unwrap();
+        let mut ctx = ToolContext::new("nb".to_string(), std::sync::Arc::new(nb), dir.clone());
+        ctx.cancel.cancel();
+        let registry = ToolRegistry::new();
+        let r = execute_tool(&registry, "list_study_sets", serde_json::json!({}), &ctx, true).await;
+        assert!(!r.ok);
+        assert!(r.error.unwrap_or_default().contains("cancelled"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
