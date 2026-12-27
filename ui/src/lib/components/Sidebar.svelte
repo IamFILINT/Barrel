@@ -174,7 +174,7 @@
 						>
 							<span class="recent-icon" aria-hidden="true">{@html icons.folder}</span>
 							<span class="recent-label">{nb.title}</span>
-							<span class="recent-count">{t('library.source_count', { count: nb.sources.length })}</span>
+							<span class="recent-count">{nb.sources.length === 1 ? t('library.source_one', { count: 1 }) : t('library.source_count', { count: nb.sources.length })}</span>
 						</button>
 					</li>
 				{/each}

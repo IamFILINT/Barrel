@@ -229,6 +229,7 @@ export const dict: Dict = {
 	// Composer / Sources
 	'add_sources': { en: 'Add sources', fa: 'افزودن منابع' },
 	'sources_count': { en: '{count} sources', fa: '{count} منبع' },
+	'sources_one': { en: '{count} source', fa: '{count} منبع' },
 	'no_sources': { en: 'No sources', fa: 'بدون منبع' },
 
 	// Composer scope selector
@@ -276,6 +277,7 @@ export const dict: Dict = {
 	'library.results.notes': { en: 'Notes', fa: 'یادداشت‌ها' },
 	'library.results.chats': { en: 'Conversations', fa: 'مکالمات' },
 	'library.source_count': { en: '{count} sources', fa: '{count} منبع' },
+	'library.source_one': { en: '{count} source', fa: '{count} منبع' },
 	'library.updated': { en: 'Updated {time}', fa: 'به‌روزرسانی {time}' },
 
 	// AddSources dialog

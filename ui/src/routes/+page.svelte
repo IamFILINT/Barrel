@@ -244,7 +244,7 @@
 								<a href={`/n/${encodeURIComponent(nb.slug)}`} class="recent-item notebook">
 									<svg class="recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
 									<span class="recent-title">{nb.title}</span>
-									<span class="recent-meta">{t('library.source_count', { count: nb.sources.length })} · {ago(nb.updated)}</span>
+									<span class="recent-meta">{nb.sources.length === 1 ? t('library.source_one', { count: 1 }) : t('library.source_count', { count: nb.sources.length })} · {ago(nb.updated)}</span>
 								</a>
 							{/each}
 							{#each recentChats.slice(0, 3) as chat (chat.id)}
@@ -454,7 +454,7 @@
 	.hero {
 		margin: 0;
 		text-align: center;
-		max-width: 48rem;
+		max-width: 52rem;
 		width: 100%;
 	}
 
@@ -484,6 +484,13 @@
 		padding: 0.25rem 0.25rem 0.5rem;
 		scrollbar-width: thin;
 		justify-content: center;
+	}
+
+	@media (min-width: 720px) {
+		.prompt-chips {
+			flex-wrap: wrap;
+			overflow-x: visible;
+		}
 	}
 
 	.prompt-chip {

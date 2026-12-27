@@ -56,7 +56,8 @@
 			.catch((e) => (error = describe(e)));
 	});
 
-	const count = (n: number) => t('library.source_count', { count: n });
+	const count = (n: number) =>
+		n === 1 ? t('library.source_one', { count: n }) : t('library.source_count', { count: n });
 
 	let naming = $state(false);
 	let name = $state('');
@@ -154,7 +155,7 @@
 											<span class="entry">
 												<span class="title">{nb.title}</span>
 												<span class="leader" aria-hidden="true"></span>
-												<span class="count">{t('library.source_count', { count: nb.sources })}</span>
+												<span class="count">{count(nb.sources)}</span>
 											</span>
 										</a>
 									</li>

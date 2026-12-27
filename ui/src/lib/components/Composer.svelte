@@ -181,7 +181,11 @@
 		{/if}
 		{#if onsource}
 			<button type="button" class="source" onclick={onsource}>
-				{sourceCount === 0 ? t('add_sources') : t('sources_count', { count: sourceCount })}
+				{sourceCount === 0
+					? t('add_sources')
+					: sourceCount === 1
+						? t('sources_one', { count: sourceCount })
+						: t('sources_count', { count: sourceCount })}
 			</button>
 		{/if}
 		<button type="submit" disabled={!question.trim()}>{t('send')}</button>
