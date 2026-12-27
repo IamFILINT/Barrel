@@ -120,6 +120,21 @@ test('a read get source tool loads a saved source', async ({ page, request }) =>
 	await expect(card.locator('.result')).toContainText('loaded source');
 });
 
+test('a read get note tool loads a saved note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool get note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body.' }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `get note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('get_note');
+	await expect(card.locator('.result')).toContainText('loaded note');
+});
+
 test('a read get study set tool loads a saved set', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool get set');
 	const made = await (

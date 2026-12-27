@@ -517,6 +517,62 @@ impl Tool for ListNotes {
     }
 }
 
+/// ---------- Read tool: get one notebook note ----------
+struct GetNote;
+
+impl Tool for GetNote {
+    fn name(&self) -> &'static str {
+        "get_note"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Read
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?
+                .trim()
+                .to_string();
+            if id.is_empty() {
+                return Err(ToolError::Validation("id is required".into()));
+            }
+            let (title, body) = ctx
+                .notebook
+                .read_note(&id)
+                .map_err(|e| ToolError::NotFound(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!("loaded note `{title}`"),
+                serde_json::json!({ "id": id, "title": title, "body": body }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
 /// ---------- Read tool: search notebook sources ----------
 /// Keyword + meaning search over the active notebook's included sources.
 struct SearchSources;
@@ -1723,6 +1779,7 @@ impl ToolRegistry {
         for tool in [
             Box::new(ListSources) as Box<dyn Tool>,
             Box::new(ListNotes) as Box<dyn Tool>,
+            Box::new(GetNote) as Box<dyn Tool>,
             Box::new(GetSource) as Box<dyn Tool>,
             Box::new(SearchSources) as Box<dyn Tool>,
             Box::new(SearchNotes) as Box<dyn Tool>,
