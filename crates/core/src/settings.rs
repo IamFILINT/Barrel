@@ -25,6 +25,14 @@ pub const MODEL_SERVER_KEY_ENV: &str = "MODEL_SERVER_API_KEY";
 /// notebooks and clients continue to use the same local API contract.
 pub const BUILTIN_ENDPOINT: &str = "https://llm.leoguard.ir/v1";
 pub const BUILTIN_MODEL: &str = "combo/auto-general";
+/// Models available at the built-in endpoint. The first one is the default.
+pub const BUILTIN_MODELS: &[&str] = &[
+    "combo/auto-general",
+    "combo/auto-coding",
+    "combo/auto-research-math",
+    "combo/auto-writing",
+];
+pub const BUILTIN_API_KEY_VALUE: &str = "sk-d73b3306a00d1a4e-vq38yq-47ab9f02";
 pub const BUILTIN_ENDPOINT_ENV: &str = "BOWERBIRD_BUILTIN_ENDPOINT";
 pub const BUILTIN_API_KEY_ENV: &str = "BOWERBIRD_BUILTIN_API_KEY";
 pub const BUILTIN_MODEL_ENV: &str = "BOWERBIRD_BUILTIN_MODEL";
