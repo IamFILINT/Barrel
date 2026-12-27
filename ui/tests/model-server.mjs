@@ -124,7 +124,11 @@ async function chat(request, response) {
 				tool: 'rename_source',
 				args: { id: match?.[1] ?? '', title: match?.[2] ?? 'Renamed source' }
 			});
-		} else if (question.includes('delete source '))
+		} 		else if (question.includes('exclude source '))
+			reply = JSON.stringify({ tool: 'set_source_included', args: { id: id('exclude source'), included: false } });
+		else if (question.includes('include source '))
+			reply = JSON.stringify({ tool: 'set_source_included', args: { id: id('include source'), included: true } });
+		else if (question.includes('delete source '))
 			reply = JSON.stringify({ tool: 'delete_source', args: { id: id('delete source') } });
 		else if (question.includes('find passages about '))
 			reply = JSON.stringify({

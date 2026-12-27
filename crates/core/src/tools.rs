@@ -1658,6 +1658,79 @@ impl Tool for RenameSource {
     }
 }
 
+/// ---------- Write tool: set a source's inclusion ----------
+struct SetSourceIncluded;
+
+impl Tool for SetSourceIncluded {
+    fn name(&self) -> &'static str {
+        "set_source_included"
+    }
+    fn schema(&self) -> Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": {
+                "id": { "type": "string" },
+                "included": { "type": "boolean" }
+            },
+            "required": ["id", "included"],
+            "additionalProperties": false
+        })
+    }
+    fn scope(&self) -> ToolScope {
+        ToolScope::Notebook
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::Write
+    }
+    fn call_timeout_secs(&self) -> u64 {
+        30
+    }
+    fn execute<'a>(
+        &'a self,
+        args: Value,
+        ctx: &'a ToolContext,
+    ) -> BoxFuture<'a, Result<ToolResult, ToolError>> {
+        Box::pin(async move {
+            if ctx.cancel.cancelled() {
+                return Err(ToolError::Cancelled("request cancelled".into()));
+            }
+            validate_args(&self.schema(), &args).map_err(ToolError::Validation)?;
+            let id = args
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ToolError::Validation("id is required".into()))?
+                .trim()
+                .to_string();
+            if id.is_empty() {
+                return Err(ToolError::Validation("id is required".into()));
+            }
+            let included = args
+                .get("included")
+                .and_then(|v| v.as_bool())
+                .ok_or_else(|| ToolError::Validation("included must be a boolean".into()))?;
+            let mut nb = bowerbird_core_notebook_open_mut(&ctx.library, &ctx.slug)
+                .map_err(|e| ToolError::Internal(e.to_string()))?;
+            let source = nb
+                .sources
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or_else(|| ToolError::NotFound(format!("source `{id}` not found")))?;
+            source.excluded = !included;
+            let title = source.title.clone();
+            nb.save().map_err(|e| ToolError::Internal(e.to_string()))?;
+            Ok(ToolResult::ok(
+                format!(
+                    "source {} is now {}",
+                    id,
+                    if included { "included" } else { "excluded" }
+                ),
+                serde_json::json!({ "id": id, "title": title, "included": included }),
+                Vec::new(),
+            ))
+        })
+    }
+}
+
 /// ---------- Write tool: delete a source ----------
 struct DeleteSource;
 
@@ -1794,6 +1867,7 @@ impl ToolRegistry {
             Box::new(UpdateNote) as Box<dyn Tool>,
             Box::new(DeleteNote) as Box<dyn Tool>,
             Box::new(RenameSource) as Box<dyn Tool>,
+            Box::new(SetSourceIncluded) as Box<dyn Tool>,
             Box::new(DeleteSource) as Box<dyn Tool>,
         ] {
             tools.insert(tool.name().to_string(), tool);

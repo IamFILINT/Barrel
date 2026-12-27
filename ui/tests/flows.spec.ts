@@ -289,6 +289,20 @@ test('a confirmed rename source tool renames the source', async ({ page, request
 	).toBeTruthy();
 });
 
+test('a confirmed set source included tool excludes a source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool source included');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `exclude source ${source.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('set_source_included');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('excluded', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(after.sources.find((s: { id: string }) => s.id === source.id).excluded).toBeTruthy();
+});
+
 test('a confirmed delete source tool removes the source', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool delete source');
 	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
