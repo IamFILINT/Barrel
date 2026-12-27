@@ -40,6 +40,16 @@ function firstPassage(text) {
 function studyReply(system, text) {
 	const passage = firstPassage(text);
 	const cite = passage ? `${passage.label}|${passage.quote}` : '';
+	if (system.includes('spoken conversation between two hosts')) {
+		return JSON.stringify({
+			title: 'Bowerbird audio overview',
+			lines: [
+				{ host: 1, text: 'Today we look at bowerbirds.', cites: cite ? [cite] : [] },
+				{ host: 2, text: 'They collect bottle caps and berries.', cites: cite ? [cite] : [] },
+				{ host: 1, text: 'That is the key idea.', cites: cite ? [cite] : [] }
+			]
+		});
+	}
 	if (system.includes('multiple-choice quiz')) {
 		return JSON.stringify({
 			title: 'Bowerbird quiz',
@@ -83,12 +93,18 @@ async function chat(request, response) {
 			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'quiz', count: 3 } });
 		else if (question.includes('make flashcards'))
 			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'flashcards', count: 3 } });
+		else if (question.includes('make an audio overview'))
+			reply = JSON.stringify({ tool: 'create_study_set', args: { kind: 'audio', format: 'brief', count: 3 } });
 		else if (question.includes('write a report'))
 			reply = JSON.stringify({ tool: 'create_report', args: { kind: 'briefing' } });
 		else reply = JSON.stringify({ tool: null });
 	}
 	// Study-set generation asks for JSON over the passages.
-	if (system.includes('You write a multiple-choice quiz') || system.includes('You write flashcards')) {
+	if (
+		system.includes('You write a multiple-choice quiz') ||
+		system.includes('You write flashcards') ||
+		system.includes('You write the script of a spoken conversation')
+	) {
 		reply = studyReply(system, text);
 	}
 	// Report generation asks for Markdown that cites the passages.

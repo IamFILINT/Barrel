@@ -748,7 +748,11 @@ impl Tool for CreateStudySet {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["flashcards", "quiz", "mindmap", "table", "slides", "infographic"]
+                    "enum": ["flashcards", "quiz", "mindmap", "table", "slides", "infographic", "audio"]
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["brief", "deep-dive", "critique", "debate"]
                 },
                 "topic": { "type": "string" },
                 "count": { "type": "integer" },
@@ -785,6 +789,7 @@ impl Tool for CreateStudySet {
                 Some("table") => crate::study::Kind::Table,
                 Some("slides") => crate::study::Kind::Slides,
                 Some("infographic") => crate::study::Kind::Infographic,
+                Some("audio") => crate::study::Kind::Audio,
                 _ => {
                     return Err(ToolError::Validation("unknown study-set kind".into()));
                 }
@@ -810,6 +815,7 @@ impl Tool for CreateStudySet {
             let (usual, most) = match kind {
                 crate::study::Kind::Quiz => (10, 25),
                 crate::study::Kind::Slides => (10, 20),
+                crate::study::Kind::Audio => (40, 90),
                 crate::study::Kind::MindMap
                 | crate::study::Kind::Table
                 | crate::study::Kind::Infographic => (3, 3),
@@ -831,6 +837,15 @@ impl Tool for CreateStudySet {
                     "no model is configured for study-set generation".into(),
                 ));
             }
+            let format = match args.get("format").and_then(|v| v.as_str()) {
+                None | Some("brief") => crate::study::AudioFormat::Brief,
+                Some("deep-dive") => crate::study::AudioFormat::DeepDive,
+                Some("critique") => crate::study::AudioFormat::Critique,
+                Some("debate") => crate::study::AudioFormat::Debate,
+                Some(_) => {
+                    return Err(ToolError::Validation("unknown audio format".into()));
+                }
+            };
             let request = crate::study::Request {
                 kind,
                 count,
@@ -841,7 +856,7 @@ impl Tool for CreateStudySet {
                 } else {
                     describe
                 },
-                format: crate::study::AudioFormat::Brief,
+                format,
             };
             let (index, _) = crate::index::Index::open_synced(&ctx.notebook)
                 .map_err(|e| ToolError::Internal(e.to_string()))?;
@@ -889,7 +904,11 @@ impl Tool for CreateStudySet {
             let raw = serde_json::to_string_pretty(&set)
                 .map_err(|e| ToolError::Internal(e.to_string()))?;
             std::fs::write(path, raw).map_err(|e| ToolError::Internal(e.to_string()))?;
-            let count = set.cards.len() + set.questions.len();
+            let count = set.cards.len()
+                + set.questions.len()
+                + set.table.as_ref().map_or(0, |t| t.rows.len())
+                + set.slides.len()
+                + set.audio.as_ref().map_or(0, |a| a.lines.len());
             Ok(ToolResult::ok(
                 format!("created study set `{}` ({} items)", set.title, count),
                 serde_json::json!({
@@ -1625,11 +1644,22 @@ mod tests {
 
         for (name, args) in [
             ("create_study_set", serde_json::json!({"kind": "quiz"})),
+            ("create_study_set", serde_json::json!({"kind": "audio", "format": "debate"})),
             ("create_report", serde_json::json!({"kind": "briefing"})),
         ] {
             let r = execute_tool(&registry, name, args, &ctx, false).await;
             assert!(r.needs_confirmation, "{name} must require confirmation");
         }
+        // Audio format is validated after confirmation, before any model call.
+        let r = execute_tool(
+            &registry,
+            "create_study_set",
+            serde_json::json!({"kind": "audio", "format": "loud"}),
+            &ctx,
+            true,
+        )
+        .await;
+        assert!(!r.ok, "an unknown audio format must fail");
         let nb = Notebook::open(&nb_dir).unwrap();
         assert!(nb.items("studio", "json").unwrap().is_empty());
         assert!(nb.items("notes", "md").unwrap().is_empty());

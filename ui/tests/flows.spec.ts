@@ -70,6 +70,19 @@ test('a confirmed study-set tool creates a quiz in the notebook', async ({ page,
 	expect(sets.some((set: { kind: string; count: number }) => set.kind === 'quiz' && set.count === 3)).toBeTruthy();
 });
 
+test('a confirmed audio tool saves an audio overview in the notebook', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool audio');
+	await open(page, slug);
+	await ask(page, 'make an audio overview');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('create_study_set');
+	await expect(card.locator('.result')).toContainText('requires confirmation');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('created study set', { timeout: 30_000 });
+	const sets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(sets.some((set: { kind: string; count: number }) => set.kind === 'audio' && set.count === 3)).toBeTruthy();
+});
+
 test('a confirmed report tool saves a briefing note in the notebook', async ({ page, request }) => {
 	const slug = await notebook(request, 'Tool report');
 	await open(page, slug);
