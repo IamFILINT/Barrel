@@ -143,8 +143,8 @@ async fn settings_refuse_every_key_and_save_thinking_and_search() {
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&saved);
-    assert_eq!(view["chat_model"], "freeauto");
-    assert_eq!(view["default_model"], "freeauto");
+    assert_eq!(view["chat_model"], "combo/auto-general");
+    assert_eq!(view["default_model"], "combo/auto-general");
     assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert!(view["providers"].as_array().unwrap().is_empty());
     assert!(view["search_keys"].as_array().unwrap().is_empty());
@@ -160,8 +160,8 @@ async fn legacy_model_and_provider_settings_are_ignored() {
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&saved);
-    assert_eq!(view["chat_model"], "freeauto");
-    assert_eq!(view["default_model"], "freeauto");
+    assert_eq!(view["chat_model"], "combo/auto-general");
+    assert_eq!(view["default_model"], "combo/auto-general");
     assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert_eq!(view["model_server"], serde_json::Value::Null);
     assert!(view["providers"].as_array().unwrap().is_empty());
@@ -462,7 +462,7 @@ async fn settings_persist_thinking_and_ocr_script_but_not_byok() {
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&call(addr, "GET", "/api/settings", t, "").await);
-    assert_eq!(view["chat_model"], "freeauto");
+    assert_eq!(view["chat_model"], "combo/auto-general");
     assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert_eq!(view["ocr_script"], "cyrillic");
     assert_eq!(view["thinking"], "low");

@@ -24,7 +24,7 @@ pub const MODEL_SERVER_KEY_ENV: &str = "MODEL_SERVER_API_KEY";
 /// Operator-only inference configuration. The alias is stable so older
 /// notebooks and clients continue to use the same local API contract.
 pub const BUILTIN_ENDPOINT: &str = "https://llm.leoguard.ir/v1";
-pub const BUILTIN_MODEL: &str = "freeauto";
+pub const BUILTIN_MODEL: &str = "combo/auto-general";
 pub const BUILTIN_ENDPOINT_ENV: &str = "BOWERBIRD_BUILTIN_ENDPOINT";
 pub const BUILTIN_API_KEY_ENV: &str = "BOWERBIRD_BUILTIN_API_KEY";
 pub const BUILTIN_MODEL_ENV: &str = "BOWERBIRD_BUILTIN_MODEL";

@@ -514,8 +514,8 @@ test('model, provider and server choices are ignored, and no API keys are accept
 	});
 	expect(saved.ok()).toBeTruthy();
 	const view = await saved.json();
-	expect(view.chat_model).toBe('freeauto');
-	expect(view.default_model).toBe('freeauto');
+	expect(view.chat_model).toBe('combo/auto-general');
+	expect(view.default_model).toBe('combo/auto-general');
 	expect(view.helper_model).toBeNull();
 	expect(view.model_server).toBeNull();
 	expect(view.profiles).toEqual([]);

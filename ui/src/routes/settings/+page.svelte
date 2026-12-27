@@ -62,7 +62,7 @@
 	type Category = 'appearance' | 'model' | 'search' | 'ocr';
 	const CATEGORIES: { id: Category; labelKey: string; terms: string }[] = [
 		{ id: 'appearance', labelKey: 'settings.appearance', terms: 'appearance theme language light dark auto english persian ظاهر تم زبان فارسی انگلیسی' },
-		{ id: 'model', labelKey: 'settings.model', terms: 'model inference answers built-in freeauto مدل پاسخ' },
+		{ id: 'model', labelKey: 'settings.model', terms: 'model inference answers built-in combo auto general مدل پاسخ' },
 		{ id: 'search', labelKey: 'settings.web_search', terms: 'search web duckduckgo searxng find sources جستجو وب داک‌داک‌گو سراینگ' },
 		{ id: 'ocr', labelKey: 'settings.ocr', terms: 'ocr scan pdf scanned document اسکن سند پی‌دی‌اف' }
 	];
