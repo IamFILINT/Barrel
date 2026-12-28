@@ -164,7 +164,7 @@ jobs:
       - name: System libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake clang-19 lld-19 llvm-19 zip
+          sudo apt-get install -y cmake clang-19 lld-19 llvm-19 nasm zip
           # The Windows SDK headers need Clang 19 or newer; make the versioned
           # tools the defaults cargo-xwin and CMake look for.
           for tool in clang clang++ clang-cl; do
@@ -172,7 +172,7 @@ jobs:
             if [ "$tool" = clang-cl ]; then src="/usr/bin/clang-cl-19"; fi
             sudo ln -sf "$src" "/usr/local/bin/${tool}"
           done
-          for tool in lld-link llvm-lib llvm-rc llvm-mt; do
+          for tool in lld-link llvm-ar llvm-lib llvm-mt llvm-nm llvm-objcopy llvm-ranlib llvm-rc llvm-strip; do
             sudo ln -sf "/usr/bin/${tool}-19" "/usr/local/bin/${tool}"
           done
       - run: rustup toolchain install && rustup target add x86_64-pc-windows-msvc
