@@ -164,7 +164,17 @@ jobs:
       - name: System libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake clang lld llvm zip
+          sudo apt-get install -y cmake clang-19 lld-19 llvm-19 zip
+          # The Windows SDK headers need Clang 19 or newer; make the versioned
+          # tools the defaults cargo-xwin and CMake look for.
+          for tool in clang clang++ clang-cl; do
+            src="/usr/bin/${tool}-19"
+            if [ "$tool" = clang-cl ]; then src="/usr/bin/clang-cl-19"; fi
+            sudo ln -sf "$src" "/usr/local/bin/${tool}"
+          done
+          for tool in lld-link llvm-lib llvm-rc llvm-mt; do
+            sudo ln -sf "/usr/bin/${tool}-19" "/usr/local/bin/${tool}"
+          done
       - run: rustup toolchain install && rustup target add x86_64-pc-windows-msvc
       - run: cargo install cargo-xwin --locked
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
