@@ -213,18 +213,27 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Each artifact ships its own SHA256SUMS, so extract them separately and
+      # write one combined checksum file for every released asset.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: barrel-android-release
-          path: artifacts
+          path: downloaded/android
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: barrel-linux-desktop-release
-          path: artifacts
+          path: downloaded/linux
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: barrel-windows-desktop-release
-          path: artifacts
+          path: downloaded/windows
+      - name: Assemble release files
+        run: |
+          mkdir -p artifacts
+          find downloaded/android downloaded/linux downloaded/windows \
+            -maxdepth 1 -type f ! -name SHA256SUMS -exec cp {} artifacts/ \;
+          (cd artifacts && sha256sum -- ./* > ../SHA256SUMS)
+          mv SHA256SUMS artifacts/
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: artifacts/**/*
