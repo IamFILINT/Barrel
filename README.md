@@ -1,5 +1,7 @@
 # Barrel
 
+**Languages:** [English](README.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [فارسی](README.fa.md) · [العربية](README.ar.md)
+
 [![License: PolyForm Strict 1.0.0](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-a3161f)](LICENSE)
 
 **Website:** <https://iamfilint.github.io/Barrel/>
