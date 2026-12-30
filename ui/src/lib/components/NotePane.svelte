@@ -3,6 +3,7 @@
 	import { api, describe, type Citation, type Note, type Notebook } from '#lib/api.ts';
 	import type { Editor, format } from '#lib/editor.ts';
 	import Sheet from './Sheet.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		slug,
@@ -123,18 +124,20 @@
 		if (status === 'saved') onmerge();
 	}
 
-	const statusText = $derived(status === 'saved' ? 'Saved' : status === 'saving' ? 'Saving…' : 'Edited');
+	const statusText = $derived(
+		status === 'saved' ? t('note.saved') : status === 'saving' ? t('saving') : t('note.edited')
+	);
 </script>
 
-<Sheet label={title || 'Note'} mark="¶" {modal} closeLabel="Close note" {onclose}>
+<Sheet label={title || t('quick.note')} mark="¶" {modal} closeLabel={t('note.close')} {onclose}>
 	{#snippet heading()}
-		<label class="visually-hidden" for="note-title">Note title</label>
+		<label class="visually-hidden" for="note-title">{t('note.title_label')}</label>
 		<textarea
 			id="note-title"
 			class="title"
 			rows="1"
 			bind:value={title}
-			placeholder="Untitled note"
+			placeholder={t('search.untitled_note')}
 			oninput={schedule}
 			onkeydown={(e) => {
 				if (e.key === 'Enter') {
@@ -144,29 +147,31 @@
 			}}
 		></textarea>
 		<p class="meta">
-			<span role="status">{note ? statusText : 'Opening…'}</span>
+			<span role="status">{note ? statusText : t('note.opening')}</span>
 		</p>
 		{#if note && !confirming}
 			<p class="actions">
-				<button class="action" onclick={addAsSource} disabled={adding}>{adding ? 'Adding…' : 'Add as source'}</button>
-				<button class="action" onclick={merge}>Merge notes</button>
-			<button class="action" onclick={() => (confirming = true)}>Delete</button>
+				<button class="action" onclick={addAsSource} disabled={adding}
+					>{adding ? t('content.adding') : t('note.add_as_source')}</button
+				>
+				<button class="action" onclick={merge}>{t('note.merge')}</button>
+				<button class="action" onclick={() => (confirming = true)}>{t('delete')}</button>
 			</p>
 		{/if}
 	{/snippet}
 	{#snippet top()}
 		{#if confirming}
 			<div class="confirm" role="alert">
-				<p>Delete this note? This can't be undone.</p>
+				<p>{t('note.delete_confirm')}</p>
 				<p class="actions">
-					<button class="action" onclick={remove}>Delete note</button>
-					<button class="action quiet" onclick={() => (confirming = false)}>Cancel</button>
+					<button class="action" onclick={remove}>{t('note.delete_note')}</button>
+					<button class="action quiet" onclick={() => (confirming = false)}>{t('cancel')}</button>
 				</p>
 			</div>
 		{/if}
 		{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 		{#if note && tools}
-			<div class="toolbar" role="toolbar" aria-label="Formatting">
+			<div class="toolbar" role="toolbar" aria-label={t('note.formatting')}>
 				{#each Object.entries(tools) as [name, item] (name)}
 					<button class="tool tool-{name}" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.run(item.command)}>
 						{item.label}
@@ -177,10 +182,7 @@
 	{/snippet}
 	<div class="editor" bind:this={place}></div>
 	{#if note && !note.body.trim()}
-		<p class="hint">
-			Write here. Start a line with # for a heading, - for a list, or &gt; for a quote. Saved answers keep their
-			citations.
-		</p>
+		<p class="hint">{t('note.hint')}</p>
 	{/if}
 </Sheet>
 

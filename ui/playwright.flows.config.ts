@@ -15,7 +15,12 @@ export default defineConfig({
 	testMatch: 'flows.spec.ts',
 	timeout: 60_000,
 	workers: 1,
-	use: { baseURL: `http://${HOST}:${APP_PORT}` },
+	use: {
+		baseURL: `http://${HOST}:${APP_PORT}`,
+		launchOptions: process.env.BARREL_CHROMIUM_PATH
+			? { executablePath: process.env.BARREL_CHROMIUM_PATH }
+			: undefined
+	},
 	webServer: [
 		{
 			command: 'node tests/model-server.mjs',
@@ -32,7 +37,9 @@ export default defineConfig({
 				BOWERBIRD_CONFIG: join(scratch, 'settings.toml'),
 				// The stand-in takes the built-in endpoint's place, so asking a
 				// question never reaches the operator's real endpoint.
-				BOWERBIRD_BUILTIN_ENDPOINT: MODEL_SERVER
+				BOWERBIRD_BUILTIN_ENDPOINT: MODEL_SERVER,
+				BOWERBIRD_BUILTIN_MODEL: 'stand-in-writer:1b',
+				BOWERBIRD_BUILTIN_API_KEY: ''
 			} as Record<string, string>,
 			reuseExistingServer: false
 		}

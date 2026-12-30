@@ -64,6 +64,18 @@ pub(crate) fn model_error(model: &str, server: Option<&str>, error: genai::Error
     use genai::Error as G;
     let provider = server.unwrap_or(provider_name(model));
     let status = status(&error);
+    if model.rsplit("::").next() == Some(crate::settings::BUILTIN_MODEL) {
+        use genai::resolver::Error as R;
+        let message = match (&error, status) {
+            (G::Resolver { resolver_error: R::Custom(message), .. }, _) => message.clone(),
+            (_, Some(401 | 403)) => "The model server refused authentication. Check the operator API key and its permissions.".into(),
+            (_, Some(404)) => "The model API or model name was not found. Check BOWERBIRD_BUILTIN_ENDPOINT and BOWERBIRD_BUILTIN_MODEL.".into(),
+            (_, Some(429)) => "The model server is busy or rate limited. Try again shortly.".into(),
+            (_, Some(code)) => format!("The model server returned HTTP {code}. Check the server and try again."),
+            _ => "The model server did not return an answer. Check that the configured server is online.".into(),
+        };
+        return Error::Model(message);
+    }
     let reason = refusal_reason(&error);
     let message = match (&error, status) {
         (G::Resolver { .. } | G::RequiresApiKey { .. } | G::NoAuthData { .. }, _) => {

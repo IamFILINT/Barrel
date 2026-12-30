@@ -109,6 +109,10 @@ export const dict: Dict = {
 	'language.en': { en: 'English', fa: 'انگلیسی' },
 	'language.fa': { en: 'Persian', fa: 'فارسی' },
 
+	// Home / search landing
+	'home.example_prompts': { en: 'Try asking', fa: 'این‌ها را بپرسید' },
+	'home.recent_work': { en: 'Recent', fa: 'آخرین کارها' },
+
 	// Chat landing
 	'chat.greeting': { en: 'Hi, what can I do for you?', fa: 'سلام، چطور می‌توانم کمکتان کنم؟' },
 	'chat.subtitle': {
@@ -140,6 +144,67 @@ export const dict: Dict = {
 	'chat.placeholder.one_source': { en: 'Message Barrel, using the source', fa: 'پیام به بَرِل، با این منبع' },
 	'chat.exclude_source': { en: 'Exclude {title} from this chat', fa: 'استثنای {title} از این چت' },
 	'chat.include_source': { en: 'Include {title} in this chat', fa: 'شمول {title} در این چت' },
+	'turn.show_more': { en: 'Show more', fa: 'نمایش بیشتر' },
+	'turn.show_less': { en: 'Show less', fa: 'نمایش کمتر' },
+	'turn.try_again': { en: 'Try again', fa: 'دوباره امتحان کن' },
+	'turn.stopped': { en: 'Stopped.', fa: 'متوقف شد.' },
+	'turn.open_settings': { en: 'Open Settings', fa: 'باز کردن تنظیمات' },
+	'turn.show_thinking': { en: 'Show thinking', fa: 'نمایش استدلال' },
+	'turn.hide_thinking': { en: 'Hide thinking', fa: 'پنهان کردن استدلال' },
+	'turn.thinking_label': { en: "The model's thinking", fa: 'استدلال مدل' },
+	'turn.save_note': { en: 'Save to note', fa: 'ذخیره در یادداشت' },
+	'turn.saved_open': { en: 'Saved; open the note', fa: 'ذخیره شد؛ یادداشت را باز کن' },
+	'turn.stop': { en: 'Stop', fa: 'توقف' },
+	'turn.dismiss': { en: 'Dismiss', fa: 'بستن' },
+	'studio.thinking_label': { en: 'Studio model thinking', fa: 'استدلال مدل کارگاه' },
+	'studio.reading_sources': { en: 'Reading sources, {seconds} s', fa: 'خواندن منابع، {seconds} ثانیه' },
+	'studio.thinking_s': { en: 'Thinking, {seconds} s', fa: 'استدلال، {seconds} ثانیه' },
+	'studio.writing_s': { en: 'Writing, {seconds} s', fa: 'نوشتن، {seconds} ثانیه' },
+	'studio.notice': { en: '{what} ({detail}). It opens when ready.', fa: '{what} ({detail}). وقتی آماده شد باز می‌شود.' },
+	'studio.stopped': { en: '{what} stopped before finishing. Try again.', fa: '{what} پیش از پایان متوقف شد. دوباره امتحان کن.' },
+	'studio.writing.flashcards': { en: 'Writing flashcards', fa: 'نوشتن کارت‌های فیش' },
+	'studio.writing.quiz': { en: 'Writing a quiz', fa: 'نوشتن آزمون' },
+	'studio.writing.mindmap': { en: 'Drawing a mind map', fa: 'کشیدن نقشه ذهنی' },
+	'studio.writing.table': { en: 'Building a table', fa: 'ساختن جدول' },
+	'studio.writing.slides': { en: 'Making slides', fa: 'ساختن اسلاید' },
+	'studio.writing.infographic': { en: 'Laying out an infographic', fa: 'طراحی اینفوگرافیک' },
+	'studio.writing.audio': { en: 'Writing an audio overview', fa: 'نوشتن مرور صوتی' },
+	'studio.ready.flashcards': { en: 'Flashcards ready.', fa: 'کارت‌های فیش آماده است.' },
+	'studio.ready.quiz': { en: 'Quiz ready.', fa: 'آزمون آماده است.' },
+	'studio.ready.mindmap': { en: 'Mind map ready.', fa: 'نقشه ذهنی آماده است.' },
+	'studio.ready.table': { en: 'Table ready.', fa: 'جدول آماده است.' },
+	'studio.ready.slides': { en: 'Slides ready.', fa: 'اسلایدها آماده است.' },
+	'studio.ready.infographic': { en: 'Infographic ready.', fa: 'اینفوگرافیک آماده است.' },
+	'studio.ready.audio': {
+		en: 'Audio overview script ready; recording it now.',
+		fa: 'متن مرور صوتی آماده است؛ اکنون ضبط می‌شود.'
+	},
+	'composer.question': { en: 'Question', fa: 'پرسش' },
+	'turn.picture': { en: 'Picture', fa: 'تصویر' },
+	'turn.picture_label': { en: '{caption}, from source {letter}', fa: '{caption}، از منبع {letter}' },
+	'turn.writing_s': { en: 'Writing, {seconds} s', fa: 'نوشتن، {seconds} ثانیه' },
+	'turn.thinking_s': { en: 'Thinking, {seconds} s', fa: 'استدلال، {seconds} ثانیه' },
+	'turn.no_citations': { en: 'No citations.', fa: 'بدون ارجاع.' },
+	'turn.quote_one': { en: 'Its quote was found in the sources.', fa: 'نقل‌قول آن در منابع یافت شد.' },
+	'turn.quotes_all': { en: 'All {count} quotes were found in the sources.', fa: 'همه {count} نقل‌قول در منابع یافت شد.' },
+	'turn.quotes_missing': {
+		en: "{missing} of {total} quotes weren't found in the sources.",
+		fa: '{missing} از {total} نقل‌قول در منابع یافت نشد.'
+	},
+	'draft.writing_label': { en: 'Writing {title}', fa: 'نوشتن {title}' },
+	'draft.close': { en: 'Close the draft', fa: 'بستن پیش‌نویس' },
+	'draft.thinking_status': {
+		en: "Thinking, {seconds} s. It's saved to your notes even if you close this.",
+		fa: 'استدلال، {seconds} ثانیه. حتی اگر این را ببندید، در یادداشت‌هایتان ذخیره می‌شود.'
+	},
+	'draft.writing_status': {
+		en: "Writing from the sources, {seconds} s. It's saved to your notes even if you close this.",
+		fa: 'نوشتن از منابع، {seconds} ثانیه. حتی اگر این را ببندید، در یادداشت‌هایتان ذخیره می‌شود.'
+	},
+	'draft.writing_status_plain': {
+		en: "Writing from the sources. It's saved to your notes even if you close this.",
+		fa: 'نوشتن از منابع. حتی اگر این را ببندید، در یادداشت‌هایتان ذخیره می‌شود.'
+	},
 	'send': { en: 'Send', fa: 'ارسال' },
 	'stop': { en: 'Stop all', fa: 'توقف همه' },
 	'deep': { en: 'Deep search', fa: 'جستجوی عمیق' },
@@ -149,19 +214,53 @@ export const dict: Dict = {
 	},
 	'web': { en: 'Search the web', fa: 'جست‌وجو در وب' },
 	'web_hint': {
-		en: 'Searches the web for this question, adds the pages it finds as sources, then answers from them. Takes a moment.',
-		fa: 'برای این پرسش در وب جست‌وجو می‌کند، صفحه‌های یافته‌شده را به منابع می‌افزاید و از آن‌ها پاسخ می‌دهد. کمی زمان می‌برد.'
+		en: 'Searches the web for this question, answers from the pages it finds, and lets you save any of them. Takes a moment.',
+		fa: 'برای این پرسش در وب جست‌وجو می‌کند، از صفحه‌های یافته‌شده پاسخ می‌دهد و می‌توانید هرکدام را ذخیره کنید. کمی زمان می‌برد.'
 	},
 	'web.searching': { en: 'Web search', fa: 'جست‌وجو در وب' },
 	'web.site': { en: '1 site', fa: '۱ سایت' },
 	'web.sites': { en: '{count} sites', fa: '{count} سایت' },
+	'web.save': { en: 'Save', fa: 'ذخیره' },
+	'web.saving': { en: 'Saving…', fa: 'در حال ذخیره…' },
+	'web.saved': { en: 'Saved', fa: 'ذخیره شد' },
 	'model_profile': { en: 'Model profile', fa: 'پروفایل مدل' },
 	'model.default': { en: 'Default model', fa: 'مدل پیش‌فرض' },
 
 	// Composer / Sources
 	'add_sources': { en: 'Add sources', fa: 'افزودن منابع' },
 	'sources_count': { en: '{count} sources', fa: '{count} منبع' },
+	'sources_one': { en: '{count} source', fa: '{count} منبع' },
 	'no_sources': { en: 'No sources', fa: 'بدون منبع' },
+
+	// Composer scope selector
+	'composer.scope_label': { en: 'Search scope', fa: 'محدوده جستجو' },
+	'composer.scope_web': { en: 'Web', fa: 'وب' },
+	'composer.scope_web_hint': { en: 'Search the web using this question only. Notebook sources and earlier answers are not used.', fa: 'فقط با همین پرسش در وب جست‌وجو کن؛ از منابع دفترچه و پاسخ‌های قبلی استفاده نمی‌شود.' },
+	'composer.scope_notebook': { en: 'Notebook', fa: 'دفترچه' },
+	'composer.scope_notebook_hint': { en: 'Search only your notebook sources. No web search is performed.', fa: 'فقط در منابع دفترچه‌چه شما جستجو می‌کند. جستجوی وب انجام نمی‌شود.' },
+	'composer.scope_hybrid': { en: 'Hybrid', fa: 'ترکیبی' },
+	'composer.scope_hybrid_hint': { en: 'Combine notebook sources with web search. Web search runs when your sources don’t fully cover the question.', fa: 'منابع دفترچه‌چه را با جستجوی وب ترکیب می‌کند. جستجوی وب زمانی اجرا می‌شود که منابع شما پرسش را کامل پوشش ندهد.' },
+
+	// Composer research depth selector
+	'composer.depth_label': { en: 'Research depth', fa: 'عمق تحقیق' },
+	'composer.depth_quick': { en: 'Quick', fa: 'سریع' },
+	'composer.depth_quick_hint': { en: 'Quick answer using a single retrieval pass.', fa: 'پاسخ سریع با یک بار بازیابی.' },
+	'composer.depth_deep': { en: 'Deep', fa: 'عمیق' },
+	'composer.depth_deep_hint': { en: 'Deep search reads each source’s outline first, then whole sections that fit. Slower, finds more.', fa: 'جستجوی عمیق نخست فهرست همه منابع را می‌خواند و سپس بخش‌های مرتبط را. کندتر، دقیق‌تر.' },
+	'composer.depth_comprehensive': { en: 'Comprehensive', fa: 'جامع' },
+	'composer.depth_comprehensive_hint': { en: 'Comprehensive research combines deep notebook search with web research and multi-step reasoning.', fa: 'تحقیق جامع، جستجوی عمیق در دفترچه را با جستجوی وب و استدلال چندمرحله‌ای ترکیب می‌کند.' },
+
+	// Navigation
+	'nav.new_search': { en: 'New Search', fa: 'جستجوی جدید' },
+	'nav.library': { en: 'Library', fa: 'کتابخانه' },
+	'nav.settings': { en: 'Settings', fa: 'تنظیمات' },
+
+	// Sidebar
+	'sidebar.open_menu': { en: 'Open menu', fa: 'باز کردن منو' },
+	'sidebar.close_menu': { en: 'Close sidebar', fa: 'بستن نوار کناری' },
+	'sidebar.main_navigation': { en: 'Main navigation', fa: 'ناوبری اصلی' },
+	'sidebar.recent_notebooks': { en: 'Recent notebooks', fa: 'دفاتر اخیر' },
+	'sidebar.loading': { en: 'Loading…', fa: 'بارگذاری…' },
 
 	// Library
 	'library.title': { en: 'Notebooks', fa: 'دفترها' },
@@ -178,6 +277,7 @@ export const dict: Dict = {
 	'library.results.notes': { en: 'Notes', fa: 'یادداشت‌ها' },
 	'library.results.chats': { en: 'Conversations', fa: 'مکالمات' },
 	'library.source_count': { en: '{count} sources', fa: '{count} منبع' },
+	'library.source_one': { en: '{count} source', fa: '{count} منبع' },
 	'library.updated': { en: 'Updated {time}', fa: 'به‌روزرسانی {time}' },
 
 	// AddSources dialog
@@ -211,8 +311,211 @@ export const dict: Dict = {
 	'add_sources.research': { en: 'Research & write report', fa: 'تحقیق و نوشتن گزارش' },
 	'add_sources.researching': { en: 'Adding sources and writing report…', fa: 'در حال افزودن منابع و نوشتن گزارش…' },
 
+	// Tool cards
+	'tool.confirm': { en: 'Confirm', fa: 'تأیید' },
+	'tool.running': { en: 'Running…', fa: 'در حال اجرا…' },
+	'tool.failed': { en: 'The tool failed.', fa: 'ابزار ناموفق بود.' },
+	'tool.undo': { en: 'Undo', fa: 'بازگردانی' },
+	'tool.undoing': { en: 'Undoing…', fa: 'در حال بازگردانی…' },
+	'tool.undone': { en: 'Restored', fa: 'بازگردانی شد' },
+
+	// OCR scripts
+	'ocr.script.latin': { en: 'Latin (English & European)', fa: 'لاتین (انگلیسی و اروپایی)' },
+	'ocr.script.cyrillic': {
+		en: 'Cyrillic (Russian, Ukrainian, Serbian, Bulgarian)',
+		fa: 'سیریلیک (روسی، اوکراینی، صربی، بلغاری)'
+	},
+	'ocr.script.multilingual': {
+		en: 'Chinese, Japanese & English (Multilingual)',
+		fa: 'چینی، ژاپنی و انگلیسی (چندزبانه)'
+	},
+	'ocr.script.korean': { en: 'Korean (Hangul & English)', fa: 'کره‌ای (هانگول و انگلیسی)' },
+	'ocr.script.arabic': { en: 'Arabic', fa: 'عربی' },
+	'ocr.script.persian': { en: 'Persian (Farsi)', fa: 'فارسی' },
+	'ocr.script.devanagari': {
+		en: 'Devanagari (Hindi, Marathi, Nepali)',
+		fa: 'دواناگری (هندی، مراتی، نپالی)'
+	},
+	'ocr.script.greek': { en: 'Greek', fa: 'یونانی' },
+	'ocr.script.thai': { en: 'Thai', fa: 'تایلندی' },
+	'ocr.script.tamil': { en: 'Tamil', fa: 'تامیلی' },
+	'ocr.script.telugu': { en: 'Telugu', fa: 'تلوگو' },
+
+	// Format helpers
+	'format.just_now': { en: 'just now', fa: 'همین حالا' },
+	'format.kind.pdf': { en: 'PDF', fa: 'PDF' },
+	'format.kind.markdown': { en: 'Text', fa: 'متن' },
+	'format.kind.text': { en: 'Text', fa: 'متن' },
+	'format.kind.web': { en: 'Web page', fa: 'صفحه وب' },
+	'format.kind.docx': { en: 'Word document', fa: 'سند Word' },
+	'format.kind.epub': { en: 'EPUB', fa: 'EPUB' },
+	'format.kind.youtube': { en: 'YouTube video', fa: 'ویدیو یوتیوب' },
+	'format.kind.audio': { en: 'Recording', fa: 'ضبط' },
+	'format.pages_one': { en: '1 page', fa: '۱ صفحه' },
+	'format.pages': { en: '{count} pages', fa: '{count} صفحه' },
+	'format.tries_again': { en: 'Barrel tries again the next time it starts.', fa: 'بَرِل دفعه بعد که آغاز شود دوباره تلاش می‌کند.' },
+	'format.transcribing_waiting': { en: 'Waiting to be transcribed', fa: 'در انتظار پیاده‌سازی متن' },
+	'format.transcribing': { en: 'Transcribing', fa: 'در حال پیاده‌سازی متن' },
+	'format.transcribing_time': { en: 'Transcribing, {time}', fa: 'پیاده‌سازی متن، {time}' },
+	'format.time_of': { en: 'of {total}', fa: 'از {total}' },
+	'format.dl_transcriber': { en: 'Downloading the transcriber', fa: 'بارگیری رونویس‌کننده' },
+	'format.dl_transcriber_mb': {
+		en: 'Downloading the transcriber, {done} of {total} MB',
+		fa: 'بارگیری رونویس‌کننده، {done} از {total} مگابایت'
+	},
+	'format.reading_waiting': { en: 'Waiting to read the scanned pages', fa: 'در انتظار خواندن صفحه‌های اسکن‌شده' },
+	'format.reading': { en: 'Reading scanned pages, {done} of {total}', fa: 'خواندن صفحه‌های اسکن‌شده، {done} از {total}' },
+	'format.dl_reader': { en: 'Downloading the text reader', fa: 'بارگیری متن‌خوان' },
+	'format.dl_reader_mb': {
+		en: 'Downloading the text reader, {done} of {total} MB',
+		fa: 'بارگیری متن‌خوان، {done} از {total} مگابایت'
+	},
+	'format.embedding_waiting': { en: 'Waiting to index by meaning', fa: 'در انتظار نمایه‌سازی معنایی' },
+	'format.embedding_dl': { en: 'Downloading the search model', fa: 'بارگیری مدل جست‌وجو' },
+	'format.embedding_dl_mb': {
+		en: 'Downloading the search model, {done} of {total} MB',
+		fa: 'بارگیری مدل جست‌وجو، {done} از {total} مگابایت'
+	},
+	'format.embedding_off': {
+		en: 'Search by meaning is off: {problem} Keyword search still works.',
+		fa: 'جست‌وجوی معنایی خاموش است: {problem} جست‌وجوی واژه‌ای همچنان کار می‌کند.'
+	},
+	'format.embedding': {
+		en: 'Indexing by meaning, {percent}%. Keyword search works meanwhile.',
+		fa: 'نمایه‌سازی معنایی، {percent}٪. جست‌وجوی واژه‌ای در این میان کار می‌کند.'
+	},
+
+	// Shared labels
+	'app.primary_nav': { en: 'Primary navigation', fa: 'ناوبری اصلی' },
+	'app.secondary_nav': { en: 'Secondary navigation', fa: 'ناوبری دوم' },
+	'web.sources_label': { en: 'Web sources', fa: 'منابع وب' },
+	'web.source_one': { en: '1 source', fa: '۱ منبع' },
+	'web.sources_count': { en: 'Sources ({count})', fa: 'منابع ({count})' },
+	'cited.quotes_label': { en: 'Quotes in this text', fa: 'نقل‌قول‌های این متن' },
+	'mark.not_found': { en: 'Not found in the source.', fa: 'در منبع یافت نشد.' },
+	'mark.more': { en: 'and {count} more', fa: 'و {count} مورد دیگر' },
+	'drop.add_to': { en: 'Drop to add to {title}', fa: 'رها کنید تا به {title} افزوده شود' },
+
 	// Notebook page / Source pane
+	'content.close_scrim': { en: 'Close contents', fa: 'بستن فهرست' },
+	'content.title': { en: 'Contents', fa: 'فهرست' },
+	'content.sections': { en: 'Sections', fa: 'بخش‌ها' },
+	'content.sources': { en: 'Sources', fa: 'منابع' },
+	'content.study': { en: 'Study', fa: 'مطالعه' },
+	'content.notes': { en: 'Notes', fa: 'یادداشت‌ها' },
+	'content.conversations': { en: 'Conversations', fa: 'گفت‌وگوها' },
+	'content.activity': { en: 'Activity', fa: 'فعالیت' },
+	'content.collapse': { en: 'Collapse', fa: 'جمع کردن' },
+	'content.close': { en: 'Close', fa: 'بستن' },
+	'content.use_title': { en: 'Use in answers and study sets', fa: 'استفاده در پاسخ‌ها و مجموعه‌های مطالعه' },
+	'content.use_source': { en: 'Use {title} in answers', fa: 'استفاده از {title} در پاسخ‌ها' },
+	'content.source_label': { en: '{title}, source {letter}', fa: '{title}، منبع {letter}' },
+	'content.switched_off': { en: 'switched off', fa: 'خاموش' },
+	'content.off_all': { en: 'All switched off.', fa: 'همه خاموش شدند.' },
+	'content.off_count': { en: '{count} switched off.', fa: '{count} مورد خاموش شد.' },
+	'content.switch_on_all': { en: 'Switch all on', fa: 'روشن کردن همه' },
+	'content.adding': { en: 'Adding…', fa: 'در حال افزودن…' },
+	'content.add_source': { en: 'Add a source', fa: 'افزودن منبع' },
+	'content.flashcards': { en: 'Flashcards', fa: 'کارت‌های فیش' },
+	'content.quiz': { en: 'Quiz', fa: 'آزمون' },
+	'content.mind_map': { en: 'Mind map', fa: 'نقشه ذهنی' },
+	'content.table': { en: 'Table', fa: 'جدول' },
+	'content.slides': { en: 'Slides', fa: 'اسلایدها' },
+	'content.infographic': { en: 'Infographic', fa: 'اینفوگرافیک' },
+	'content.audio': { en: 'Audio overview', fa: 'مرور صوتی' },
+	'content.report': { en: 'Report', fa: 'گزارش' },
+	'content.new_conversation': { en: 'New conversation', fa: 'گفت‌وگوی جدید' },
+	'content.writing_report': { en: 'Writing a {name}…', fa: 'نوشتن {name}…' },
+	'content.activity_adding': { en: 'Adding {name}…', fa: 'افزودن {name}…' },
+	'content.card_one': { en: '1 card', fa: '۱ کارت' },
+	'content.cards': { en: '{count} cards', fa: '{count} کارت' },
+	'content.due': { en: '{count} due', fa: '{count} سررسید' },
+	'content.question_one': { en: '1 question', fa: '۱ پرسش' },
+	'content.questions': { en: '{count} questions', fa: '{count} پرسش' },
+	'content.best_score': { en: 'best score {best} of {total}', fa: 'بهترین امتیاز {best} از {total}' },
+	'content.table_meta': { en: 'Table, {rows}', fa: 'جدول، {rows}' },
+	'content.row_one': { en: '1 row', fa: '۱ ردیف' },
+	'content.rows': { en: '{count} rows', fa: '{count} ردیف' },
+	'content.slide_one': { en: '1 slide', fa: '۱ اسلاید' },
+	'content.slides_count': { en: '{count} slides', fa: '{count} اسلاید' },
+	'content.audio_minutes': { en: 'Audio, {count} min', fa: 'صوت، {count} دقیقه' },
+	'content.audio_recording': { en: 'Audio, recording…', fa: 'صوت، در حال ضبط…' },
+	'content.nothing_running': { en: 'Nothing running.', fa: 'کاری در حال اجرا نیست.' },
+	'notebook.back': { en: 'Notebooks', fa: 'دفترها' },
+	'notebook.contents': { en: 'Contents', fa: 'فهرست' },
+	'notebook.search_title': { en: 'Search this notebook (Ctrl+K)', fa: 'جست‌وجو در این دفتر (Ctrl+K)' },
+	'notebook.answer_style': { en: 'Answer style', fa: 'سبک پاسخ' },
+	'notebook.style': { en: 'Style', fa: 'سبک' },
+	'notebook.style_custom': { en: 'your own', fa: 'دلخواه' },
+	'notebook.export': { en: 'Export', fa: 'خروجی' },
+	'notebook.rename': { en: 'Rename', fa: 'تغییر نام' },
+	'notebook.try_again': { en: 'Try again', fa: 'دوباره امتحان کن' },
+	'notebook.opening': { en: 'Opening the notebook…', fa: 'در حال باز کردن دفتر…' },
+	'notebook.name_label': { en: 'Notebook name', fa: 'نام دفتر' },
+	'notebook.delete_confirm': {
+		en: 'Delete {title}? Its folder moves to .trash in your Barrel library, so you can still get it back from there.',
+		fa: 'دفتر {title} حذف شود؟ پوشه آن در کتابخانه بَرِل به .trash منتقل می‌شود، پس می‌توانید آن را از آن‌جا بازگردانید.'
+	},
+	'notebook.delete_note': { en: 'Delete notebook', fa: 'حذف دفتر' },
+	'search.sheet_label': { en: 'Search this notebook', fa: 'جست‌وجو در این دفتر' },
+	'search.close': { en: 'Close search', fa: 'بستن جست‌وجو' },
+	'search.title': { en: 'Search notebook', fa: 'جست‌وجوی دفتر' },
+	'search.sub': {
+		en: 'Finds matching passages (keyword & meaning), notes, and conversations without calling a model.',
+		fa: 'بخش‌های مرتبط (بر پایه واژه و معنا)، یادداشت‌ها و گفت‌وگوها را بدون فراخوانی مدل پیدا می‌کند.'
+	},
+	'search.query_label': { en: 'Search query', fa: 'عبارت جست‌وجو' },
+	'search.placeholder': { en: 'Search passages, notes, and chats…', fa: 'جست‌وجو در بخش‌ها، یادداشت‌ها و گفت‌وگوها…' },
+	'search.include_excluded': { en: 'Include switched-off sources', fa: 'شامل منابع خاموش‌شده' },
+	'search.filter': { en: 'Filter results', fa: 'پالایش نتایج' },
+	'search.all': { en: 'All ({count})', fa: 'همه ({count})' },
+	'search.passages_count': { en: 'Passages ({count})', fa: 'بخش‌ها ({count})' },
+	'search.notes_count': { en: 'Notes ({count})', fa: 'یادداشت‌ها ({count})' },
+	'search.chats_count': { en: 'Chats ({count})', fa: 'گفت‌وگوها ({count})' },
+	'search.no_matches': { en: 'No matches for “{query}”.', fa: 'هیچ نتیجه‌ای برای «{query}» یافت نشد.' },
+	'search.untitled_note': { en: 'Untitled note', fa: 'یادداشت بی‌عنوان' },
+	'search.turn': { en: 'Turn {turn}', fa: 'نوبت {turn}' },
+	'search.hint': {
+		en: 'Type a word, phrase, or concept to search this notebook instantly.',
+		fa: 'برای جست‌وجوی فوری در این دفتر، یک واژه، عبارت یا مفهوم بنویسید.'
+	},
 	'source.pane.title': { en: 'Sources', fa: 'منابع' },
+	'source.where_pages': { en: 'Pages {from}–{to}', fa: 'صفحه‌های {from}–{to}' },
+	'source.where_page': { en: 'Page {page}', fa: 'صفحه {page}' },
+	'source.cited_label': { en: 'Cited passages from {title}', fa: 'بخش‌های ارجاع‌شده از {title}' },
+	'source.close_passage': { en: 'Close passage', fa: 'بستن بخش' },
+	'source.close_source': { en: 'Close source', fa: 'بستن منبع' },
+	'source.name_label': { en: 'Source name', fa: 'نام منبع' },
+	'source.passages_count': { en: '{count} passages', fa: '{count} بخش' },
+	'source.open_site': { en: 'Open {site} ↗', fa: 'باز کردن {site} ↗' },
+	'source.open_site_lower': { en: 'open {site}', fa: 'باز کردن {site}' },
+	'source.re_reading': { en: 'Re-reading…', fa: 'در حال خواندن دوباره…' },
+	'source.re_read': { en: 'Re-read scan', fa: 'خواندن دوباره اسکن' },
+	'source.remove_confirm': {
+		en: 'Remove {title} from this notebook? Answers that cite it keep their text.',
+		fa: 'منبع {title} از این دفتر حذف شود؟ پاسخ‌هایی که به آن ارجاع می‌دهند متن خود را نگه می‌دارند.'
+	},
+	'source.remove_source': { en: 'Remove source', fa: 'حذف منبع' },
+	'source.unverified': {
+		en: "The answer quoted words that aren't in this passage: “{quote}”. Treat that sentence as unsupported.",
+		fa: 'پاسخ واژه‌هایی نقل کرده که در این بخش نیستند: «{quote}». آن جمله را بی‌پشتوانه بدانید.'
+	},
+	'source.loading': { en: 'Loading the passage…', fa: 'در حال بارگذاری بخش…' },
+	'source.hide_page': { en: 'Hide the page', fa: 'پنهان کردن صفحه' },
+	'source.see_page': { en: 'See page {page} as printed', fa: 'دیدن صفحه {page} به شکل چاپی' },
+	'source.transcribing_done': {
+		en: "{note}. The transcript appears here when it's done.",
+		fa: '{note}. متن پیاده‌شده وقتی آماده شد اینجا می‌آید.'
+	},
+	'source.reading_done': {
+		en: "{note}. The text appears here when it's done.",
+		fa: '{note}. متن وقتی آماده شد اینجا می‌آید.'
+	},
+	'source.couldnt_read': { en: "Barrel couldn't read this source. {error}", fa: 'بَرِل نتوانست این منبع را بخواند. {error}' },
+	'source.no_text': { en: 'This source has no text Barrel can read.', fa: 'این منبع متنی ندارد که بَرِل بتواند بخواند.' },
+	'source.previous': { en: 'Previous', fa: 'پیشین' },
+	'source.next': { en: 'Next', fa: 'پسین' },
+	'source.passage_of': { en: 'Passage {ord} of {total}', fa: 'بخش {ord} از {total}' },
 	'source.pane.exclude': { en: 'Exclude', fa: 'استثنا' },
 	'source.pane.include': { en: 'Include', fa: 'شمول' },
 	'source.pane.remove': { en: 'Remove', fa: 'حذف' },
@@ -223,8 +526,49 @@ export const dict: Dict = {
 	'signin.password': { en: 'Password', fa: 'رمز عبور' },
 	'signin.submit': { en: 'Sign in', fa: 'ورود' },
 	'signin.incorrect': { en: 'Incorrect password', fa: 'رمز عبور نادرست' },
+	'signin.hint_before': { en: 'The password is the ', fa: 'رمز عبور همان ' },
+	'signin.hint_after': {
+		en: ' this server was started with. This browser stays signed in for 30 days.',
+		fa: ' است که این سرور با آن آغاز شده. این مرورگر ۳۰ روز وارد مانده می‌ماند.'
+	},
 
 	// Settings page
+	'trace.title': { en: 'Research activity', fa: 'فعالیت پژوهش' },
+	'trace.status.running': { en: 'In progress', fa: 'در حال انجام' },
+	'trace.status.completed': { en: 'Completed', fa: 'انجام شد' },
+	'trace.status.partial': { en: 'Partial', fa: 'ناقص' },
+	'trace.status.failed': { en: 'Failed', fa: 'ناموفق' },
+	'trace.status.cancelled': { en: 'Stopped', fa: 'متوقف شد' },
+	'trace.status.empty': { en: 'No results', fa: 'بدون نتیجه' },
+	'trace.status.unconfirmed': { en: 'Unconfirmed', fa: 'تأیید نشده' },
+	'trace.step.request': { en: 'Question submitted', fa: 'پرسش ثبت شد' },
+	'trace.step.search': { en: 'Web search', fa: 'جست‌وجوی وب' },
+	'trace.step.fetch': { en: 'Web pages', fa: 'صفحه‌های وب' },
+	'trace.step.passages': { en: 'Selected passages: {count}', fa: 'بخش‌های انتخاب‌شده: {count}' },
+	'trace.step.context': { en: 'Notebook context: {count}', fa: 'زمینهٔ دفترچه: {count}' },
+	'trace.step.writing': { en: 'Answer writing', fa: 'نوشتن پاسخ' },
+	'trace.step.citations': { en: 'Citation checks: {count}', fa: 'بررسی استنادها: {count}' },
+	'trace.step.saved': { en: 'Answer stored in this conversation', fa: 'پاسخ در این گفت‌وگو ثبت شد' },
+	'trace.unverified': { en: 'Unverified quotes: {count}', fa: 'نقل‌قول‌های تأییدنشده: {count}' },
+	'trace.live': { en: 'Waiting for the answer · {seconds}s', fa: 'در انتظار پاسخ · {seconds} ثانیه' },
+	'quick.title': { en: 'Search all notebooks', fa: 'جست‌وجو در همهٔ دفترچه‌ها' },
+	'quick.label': { en: 'Search library', fa: 'جست‌وجوی کتابخانه' },
+	'quick.placeholder': { en: 'Notebook, passage, note, or conversation…', fa: 'دفترچه، متن منبع، یادداشت یا گفت‌وگو…' },
+	'quick.local': { en: 'Searches your Barrel library only. Nothing goes to the web or the AI model.', fa: 'فقط در کتابخانهٔ بَرِل جست‌وجو می‌کند؛ چیزی به وب یا مدل هوش مصنوعی نمی‌فرستد.' },
+	'quick.keys': { en: '↑ ↓ Choose · Enter Open · Esc Close', fa: '↑ ↓ انتخاب · Enter باز کردن · Esc بستن' },
+	'quick.recent': { en: 'Recent notebooks', fa: 'دفترچه‌های اخیر' },
+	'quick.searching': { en: 'Searching…', fa: 'در حال جست‌وجو…' },
+	'quick.empty': { en: 'No matches.', fa: 'نتیجه‌ای پیدا نشد.' },
+	'quick.no_notebooks': { en: 'No notebooks yet.', fa: 'هنوز دفترچه‌ای نداری.' },
+	'quick.more_text': { en: 'Type another character to search source text.', fa: 'برای جست‌وجو در متن منابع، یک نویسهٔ دیگر بنویس.' },
+	'quick.unavailable': { en: 'Text search failed. Try again; notebook titles may still match.', fa: 'جست‌وجوی متن انجام نشد. دوباره امتحان کن؛ جست‌وجوی عنوان دفترچه‌ها ممکن است همچنان کار کند.' },
+	'quick.list_unavailable': { en: 'Could not load recent notebooks.', fa: 'دفترچه‌های اخیر بارگیری نشدند.' },
+	'quick.notebook': { en: 'Notebook', fa: 'دفترچه' },
+	'quick.passage': { en: 'Passage', fa: 'متن منبع' },
+	'quick.note': { en: 'Note', fa: 'یادداشت' },
+	'quick.chat': { en: 'Conversation', fa: 'گفت‌وگو' },
+	'quick.untitled': { en: 'Untitled', fa: 'بدون عنوان' },
+	'quick.page': { en: 'Page {page}', fa: 'صفحهٔ {page}' },
 	'settings.title': { en: 'Settings', fa: 'تنظیمات' },
 	'settings.filter': { en: 'Search settings', fa: 'جستجوی تنظیمات' },
 	'settings.no_match': { en: 'No matching categories', fa: 'دسته‌ای پیدا نشد' },
@@ -235,9 +579,12 @@ export const dict: Dict = {
 	},
 	'settings.model': { en: 'Model', fa: 'مدل' },
 	'settings.model_hint': {
-		en: 'Barrel answers through its own built-in model. There is no model, provider, or API key to configure.',
-		fa: 'بَرِل از مدل داخلی خودتان پاسخ می‌دهد. هیچ مدل، ارائه‌دهنده یا کلید API برای تنظیم وجود ندارد.'
+		en: 'The application operator configures the model. This test sends only a short sample prompt, not notebook content.',
+		fa: 'مدل را مدیر برنامه تنظیم می‌کند. این آزمایش فقط یک پیام نمونه می‌فرستد، نه محتوای دفترچه.'
 	},
+	'settings.model_test': { en: 'Test model connection', fa: 'آزمایش اتصال مدل' },
+	'settings.model_testing': { en: 'Testing connection…', fa: 'در حال آزمایش اتصال…' },
+	'settings.model_ok': { en: 'The model answered successfully.', fa: 'مدل با موفقیت پاسخ داد.' },
 	'settings.ocr': { en: 'Scanned PDFs (OCR)', fa: 'پی‌دی‌اف‌های اسکن‌شده (OCR)' },
 	'settings.web_search': { en: 'Web search', fa: 'جستجوی وب' },
 	'settings.search_hint': {
@@ -259,8 +606,8 @@ export const dict: Dict = {
 	'settings.search_saved': { en: 'Saved.', fa: 'ذخیره شد.' },
 	'settings.auto_web_search': { en: 'Search the web automatically', fa: 'جستجوی خودکار در وب' },
 	'settings.auto_web_search_hint': {
-		en: 'Let the assistant decide when a question needs fresh information from the web. When off, it answers without searching.',
-		fa: 'به دستیار اجازه دهید تصمیم بگیرد یک پرسش نیاز به اطلاعات تازه از وب دارد. وقتی خاموش باشد، بدون جستجو پاسخ می‌دهد.'
+		en: 'In Hybrid mode, let Barrel decide whether to search the web. Turning this off does not disable a question you explicitly send in Web mode.',
+		fa: 'در حالت ترکیبی، بَرِل می‌تواند تصمیم بگیرد که در وب جست‌وجو کند. خاموش کردن این گزینه، جست‌وجوی صریح در حالت وب را غیرفعال نمی‌کند.'
 	},
 	'settings.loading': { en: 'Loading settings…', fa: 'در حال بارگذاری تنظیمات…' },
 	'settings.providers': { en: 'Model providers', fa: 'ارائه‌دهندگان مدل' },
@@ -311,10 +658,282 @@ export const dict: Dict = {
 	'style.thinking_hint': { en: 'Higher levels make the model reason before answering. Off = instant answers. Model default can loop.', fa: 'سطوح بالاتر باعث می‌شود مدل قبل از پاسخ استدلال کند. خاموش = پاسخ فوری. پیش‌فرض مدل می‌تواند گیر کند.' },
 	'saving': { en: 'Saving…', fa: 'در حال ذخیره…' },
 
+	// Artifact pages
+	'page.notebook': { en: 'Notebook', fa: 'دفترچه' },
+	'page.skip': { en: 'Skip to the question', fa: 'رفتن به پرسش' },
+	'page.start_hint': {
+		en: 'Add a PDF, a link, or pasted text to start. You can also drop files anywhere on this page.',
+		fa: 'برای شروع یک پی‌دی‌اف، لینک یا متن چسبانده‌شده بیفزایید. می‌توانید فایل‌ها را در هر جای این صفحه رها کنید.'
+	},
+	'page.export_markdown': { en: 'Export Markdown', fa: 'خروجی مارک‌داون' },
+	'page.delete_conversation': { en: 'Delete this conversation', fa: 'حذف این گفت‌وگو' },
+	'page.opening_map': { en: 'Opening the mind map…', fa: 'در حال باز کردن نقشه ذهنی…' },
+	'page.select_topic': {
+		en: 'Select a topic to open it, then ask the sources about it.',
+		fa: 'یک موضوع را برای باز کردن انتخاب کنید، سپس درباره آن از منابع بپرسید.'
+	},
+	'page.ask_about': { en: 'Ask about this', fa: 'درباره این بپرس' },
+	'page.what_to_remember': { en: 'What to remember', fa: 'آنچه باید به خاطر سپرد' },
+	'page.open_all_topics': { en: 'Open every topic', fa: 'باز کردن همه موضوع‌ها' },
+	'page.export_svg': { en: 'Export as SVG', fa: 'خروجی به صورت SVG' },
+	'page.ask_node': {
+		en: 'What do the sources say about {title}?',
+		fa: 'منابع درباره {title} چه می‌گویند؟'
+	},
+	'page.ask_node_context': {
+		en: 'What do the sources say about {title}, in the context of {where}?',
+		fa: 'منابع درباره {title} در زمینه {where} چه می‌گویند؟'
+	},
+	'page.opening_slides': { en: 'Opening the slides…', fa: 'در حال باز کردن اسلایدها…' },
+	'page.slide_of': { en: 'Slide {at} of {total}', fa: 'اسلاید {at} از {total}' },
+	'page.present': { en: 'Present', fa: 'ارائه' },
+	'page.print_pdf': { en: 'Print or save as PDF', fa: 'چاپ یا ذخیره به صورت PDF' },
+	'page.download_pptx': { en: 'Download PowerPoint', fa: 'بارگیری پاورپوینت' },
+	'page.speaker_notes': { en: 'Speaker notes', fa: 'یادداشت‌های سخنران' },
+	'page.hide_notes': { en: 'Hide notes', fa: 'پنهان کردن یادداشت‌ها' },
+	'page.arrow_keys': { en: 'Arrow keys move between slides.', fa: 'کلیدهای جهت‌نما بین اسلایدها جابه‌جا می‌کنند.' },
+	'page.opening_infographic': { en: 'Opening the infographic…', fa: 'در حال باز کردن اینفوگرافیک…' },
+	'page.download_png': { en: 'Download PNG', fa: 'بارگیری PNG' },
+	'page.download_svg': { en: 'Download SVG', fa: 'بارگیری SVG' },
+	'page.infographic_hint': {
+		en: "Letters after a fact name the source it comes from; † marks a quote that wasn't found there.",
+		fa: 'حروف پس از هر واقعیت نام منبع آن را می‌گویند؛ † نشانه نقل‌قولی است که در آن منبع یافت نشد.'
+	},
+	'page.printed_label': { en: 'Page {page} as printed', fa: 'صفحه {page} به شکل چاپی' },
+	'page.drawing': { en: 'Drawing page {page}…', fa: 'در حال رسم صفحه {page}…' },
+	'page.missed': {
+		en: "Page {page}. The quoted words couldn't be placed on the printed page; the passage above shows them.",
+		fa: 'صفحه {page}. واژه‌های نقل‌شده روی صفحه چاپی جای نگرفتند؛ بخش بالا آن‌ها را نشان می‌دهد.'
+	},
+	'page.caption_one': { en: 'Page {page}.', fa: 'صفحه {page}.' },
+	'page.caption_marked': {
+		en: 'Page {page}, with the quoted words marked.',
+		fa: 'صفحه {page}، با نشانه‌گذاری واژه‌های نقل‌شده.'
+	},
+	'page.draw_error': { en: "Couldn't draw page {page}: {message}", fa: 'رسم صفحه {page} ممکن نشد: {message}' },
+	'study.new_flashcards': { en: 'New flashcards', fa: 'کارت‌های فیش جدید' },
+	'study.new_quiz': { en: 'New quiz', fa: 'آزمون جدید' },
+	'study.new_slides': { en: 'New slides', fa: 'اسلایدهای جدید' },
+	'study.new_audio': { en: 'New audio overview', fa: 'مرور صوتی جدید' },
+	'study.items_cards': { en: 'Cards', fa: 'کارت‌ها' },
+	'study.items_questions': { en: 'Questions', fa: 'پرسش‌ها' },
+	'study.items_slides': { en: 'Slides', fa: 'اسلایدها' },
+	'study.items_length': { en: 'Length', fa: 'طول' },
+	'study.item_card': { en: 'card', fa: 'کارت' },
+	'study.item_question': { en: 'question', fa: 'پرسش' },
+	'study.item_slide': { en: 'slide', fa: 'اسلاید' },
+	'study.item_line': { en: 'line', fa: 'خط' },
+	'study.action_flashcards': { en: 'Write the flashcards', fa: 'نوشتن کارت‌های فیش' },
+	'study.action_quiz': { en: 'Write the quiz', fa: 'نوشتن آزمون' },
+	'study.action_slides': { en: 'Make the slides', fa: 'ساختن اسلایدها' },
+	'study.action_audio': { en: 'Write and record it', fa: 'نوشتن و ضبط آن' },
+	'study.format_label': { en: 'Format', fa: 'قالب' },
+	'study.format.deep-dive': { en: 'Deep dive', fa: 'کاوش عمیق' },
+	'study.format.brief': { en: 'Brief', fa: 'کوتاه' },
+	'study.format.critique': { en: 'Critique', fa: 'نقد' },
+	'study.format.debate': { en: 'Debate', fa: 'مناظره' },
+	'study.format_desc.deep-dive': {
+		en: 'Two hosts unpack the sources: one explains, the other asks what a curious listener would.',
+		fa: 'دو میزبان منابع را می‌شکافند: یکی توضیح می‌دهد، دیگری آن را می‌پرسد که شنونده کنجکاو می‌پرسد.'
+	},
+	'study.format_desc.brief': { en: 'A couple of minutes on the essentials.', fa: 'چند دقیقه درباره نکات اصلی.' },
+	'study.format_desc.critique': {
+		en: 'An expert review of the sources: their strengths, their gaps, and what to question.',
+		fa: 'بازبینی کارشناسانه منابع: نقاط قوت، شکاف‌ها و آنچه باید زیر پرسش رود.'
+	},
+	'study.format_desc.debate': {
+		en: 'The hosts argue opposing sides the sources support, then say where they agree.',
+		fa: 'میزبان‌ها دو سوی مخالف را که منابع پشتیبانی می‌کنند بحث می‌کنند، سپس می‌گویند کجا هم‌نظرند.'
+	},
+	'study.short': { en: 'Shorter (about 3 minutes)', fa: 'کوتاه‌تر (حدود ۳ دقیقه)' },
+	'study.standard_min': { en: 'Standard (about 6 minutes)', fa: 'معمولی (حدود ۶ دقیقه)' },
+	'study.long': { en: 'Longer (about 10 minutes)', fa: 'بلندتر (حدود ۱۰ دقیقه)' },
+	'study.fewer': { en: 'Fewer ({count})', fa: 'کمتر ({count})' },
+	'study.standard': { en: 'Standard ({count})', fa: 'معمولی ({count})' },
+	'study.more': { en: 'More ({count})', fa: 'بیشتر ({count})' },
+	'study.difficulty': { en: 'Difficulty', fa: 'دشواری' },
+	'study.easy': { en: 'Easy', fa: 'آسان' },
+	'study.medium': { en: 'Medium', fa: 'متوسط' },
+	'study.hard': { en: 'Hard', fa: 'سخت' },
+	'study.audio_hint': {
+		en: '{format} Spoken in English and recorded on this computer; the first recording downloads the voices (163 MB) once.',
+		fa: '{format} به انگلیسی گفته و روی این رایانه ضبط می‌شود؛ نخستین ضبط صداها را (۱۶۳ مگابایت) یک‌بار بارگیری می‌کند.'
+	},
+	'study.slides_hint': {
+		en: 'Titles, points, and speaker notes, from an opening slide to a summary.',
+		fa: 'عنوان‌ها، نکات و یادداشت‌های سخنران، از اسلاید آغازین تا خلاصه.'
+	},
+	'study.difficulty_hint.easy': { en: 'Key terms, people, places, and dates.', fa: 'اصطلاحات کلیدی، افراد، مکان‌ها و تاریخ‌ها.' },
+	'study.difficulty_hint.medium': {
+		en: 'Facts plus how and why: causes, effects, connections.',
+		fa: 'واقعیت‌ها به‌همراه چگونه و چرا: علت‌ها، اثرها و پیوندها.'
+	},
+	'study.difficulty_hint.hard': {
+		en: 'Reasoning: comparisons, consequences, applying ideas to new cases.',
+		fa: 'استدلال: مقایسه‌ها، پیامدها و به‌کارگیری ایده‌ها در موارد تازه.'
+	},
+	'study.links_note': { en: 'Each {item} links to the passages it comes from.', fa: 'هر {item} به بخش‌هایی که از آن آمده پیوند دارد.' },
+	'ocr.label': { en: 'Script for scanned pages', fa: 'خط برای صفحه‌های اسکن‌شده' },
+	'ocr.hint_before': {
+		en: "Each script's recognizer downloads once (8 to 16 MB) when it first reads a scanned PDF. After switching scripts, open any scanned PDF and choose ",
+		fa: 'شناساگر هر خط یک‌بار (۸ تا ۱۶ مگابایت) هنگام نخستین خواندن پی‌دی‌اف اسکن‌شده بارگیری می‌شود. پس از تغییر خط، هر پی‌دی‌اف اسکن‌شده را باز کنید و '
+	},
+	'ocr.hint_after': { en: '.', fa: ' را برگزینید.' },
+	'ocr.saved': { en: 'Saved OCR script.', fa: 'خط OCR ذخیره شد.' },
+	'merge.title': { en: 'Merge notes', fa: 'ادغام یادداشت‌ها' },
+	'merge.only_note': {
+		en: 'This is the only note here. Save another answer or start a second note first.',
+		fa: 'این تنها یادداشت اینجا است. نخست پاسخ دیگری را ذخیره کنید یا یادداشت دومی بسازید.'
+	},
+	'merge.legend': { en: 'Notes to merge into {title}', fa: 'یادداشت‌هایی برای ادغام در {title}' },
+	'merge.hint': {
+		en: 'Each note you pick is added to the end of “{title}”, under its own title, and then removed. This can\'t be undone.',
+		fa: 'هر یادداشتی که برمی‌گزینید با عنوان خودش به پایان «{title}» افزوده و سپس حذف می‌شود. این کار برگشت‌پذیر نیست.'
+	},
+	'merge.merging': { en: 'Merging…', fa: 'در حال ادغام…' },
+
+	// Study pane
+	'study.set_label': { en: 'Study set', fa: 'مجموعه مطالعه' },
+	'study.close_quiz': { en: 'Close quiz', fa: 'بستن آزمون' },
+	'study.close_table': { en: 'Close table', fa: 'بستن جدول' },
+	'study.close_audio': { en: 'Close audio overview', fa: 'بستن مرور صوتی' },
+	'study.close_flashcards': { en: 'Close flashcards', fa: 'بستن کارت‌های فیش' },
+	'study.on_topic': { en: 'on {topic}', fa: 'درباره {topic}' },
+	'study.min': { en: '{count} min', fa: '{count} دقیقه' },
+	'study.export_anki': { en: 'Export for Anki', fa: 'خروجی برای Anki' },
+	'study.export_csv': { en: 'Export as CSV', fa: 'خروجی به صورت CSV' },
+	'study.narrower': { en: 'Narrower', fa: 'باریک‌تر' },
+	'study.wider': { en: 'Wider', fa: 'پهن‌تر' },
+	'study.delete_confirm': { en: 'Delete {title}? Its progress goes with it.', fa: '{title} حذف شود؟ پیشرفت آن نیز از بین می‌رود.' },
+	'study.source': { en: 'Source', fa: 'منبع' },
+	'study.quote': { en: 'Quote', fa: 'نقل‌قول' },
+	'study.source_label': { en: 'Source {letter}: {quote}', fa: 'منبع {letter}: {quote}' },
+	'study.quote_not_found': { en: ', quote not found', fa: '، نقل‌قول یافت نشد' },
+	'study.progress_cards': { en: '{done} done, {left} to go', fa: '{done} انجام شد، {left} مانده' },
+	'study.again': { en: 'Again', fa: 'دوباره' },
+	'study.got_it': { en: 'Got it', fa: 'گرفتم' },
+	'study.ask_card': { en: 'Ask about this card', fa: 'درباره این کارت بپرس' },
+	'study.ask_card_q': { en: 'Explain this: {front}', fa: 'این را توضیح بده: {front}' },
+	'study.show_answer': { en: 'Show answer', fa: 'نمایش پاسخ' },
+	'study.say_hint_before': { en: 'Say the answer to yourself first.', fa: 'نخست پاسخ را برای خودتان بگویید.' },
+	'study.keys_hint': {
+		en: 'Space shows it; then 1 for again, 2 for got it.',
+		fa: 'فاصله آن را نشان می‌دهد؛ سپس ۱ برای دوباره، ۲ برای گرفتم.'
+	},
+	'study.nothing_due': { en: 'Nothing is due right now.', fa: 'اکنون چیزی سررسید نیست.' },
+	'study.done_summary': {
+		en: 'Done. {known} known, {again} to practise again; you went through {cards}.',
+		fa: 'تمام. {known} دانسته، {again} برای تمرین دوباره؛ از {cards} گذشتید.'
+	},
+	'study.next_due': { en: 'The next card comes back {when}.', fa: 'کارت بعدی {when} برمی‌گردد.' },
+	'study.go_through_all': { en: 'Go through all {count} cards', fa: 'گذر از همه {count} کارت' },
+	'study.score': { en: '{score} of {total} right.', fa: '{score} از {total} درست.' },
+	'study.best': { en: 'Your best is {best} of {total}.', fa: 'بهترین شما {best} از {total} است.' },
+	'study.right_answer': { en: 'Right: {answer}', fa: 'درست: {answer}' },
+	'study.the_answer': { en: 'The answer is {answer}', fa: 'پاسخ {answer} است' },
+	'study.you_picked': { en: '; you picked {picked}', fa: '؛ شما {picked} را برگزیدید' },
+	'study.take_again': { en: 'Take it again', fa: 'دوباره امتحان کن' },
+	'study.question_progress': { en: 'Question {at} of {total}', fa: 'پرسش {at} از {total}' },
+	'study.show_hint': { en: 'Show a hint', fa: 'نمایش راهنما' },
+	'study.right': { en: 'Right.', fa: 'درست.' },
+	'study.not_quite': { en: 'Not quite.', fa: 'نه دقیقاً.' },
+	'study.next_question': { en: 'Next question', fa: 'پرسش بعدی' },
+	'study.see_score': { en: 'See your score', fa: 'دیدن امتیاز' },
+	'study.removed_source': { en: 'a removed source', fa: 'منبعی حذف‌شده' },
+
 	// Notes / Study
 	'note.new': { en: 'New note', fa: 'یادداشت جدید' },
 	'note.title': { en: 'Title', fa: 'عنوان' },
 	'note.content': { en: 'Content', fa: 'محتوا' },
+	'note.close': { en: 'Close note', fa: 'بستن یادداشت' },
+	'note.title_label': { en: 'Note title', fa: 'عنوان یادداشت' },
+	'note.opening': { en: 'Opening…', fa: 'در حال باز کردن…' },
+	'note.saved': { en: 'Saved', fa: 'ذخیره شد' },
+	'note.edited': { en: 'Edited', fa: 'ویرایش شد' },
+	'note.add_as_source': { en: 'Add as source', fa: 'افزودن به عنوان منبع' },
+	'note.merge': { en: 'Merge notes', fa: 'ادغام یادداشت‌ها' },
+	'note.delete_confirm': { en: "Delete this note? This can't be undone.", fa: 'این یادداشت حذف شود؟ این کار برگشت‌پذیر نیست.' },
+	'note.delete_note': { en: 'Delete note', fa: 'حذف یادداشت' },
+	'note.formatting': { en: 'Formatting', fa: 'قالب‌بندی' },
+	'note.hint': {
+		en: 'Write here. Start a line with # for a heading, - for a list, or > for a quote. Saved answers keep their citations.',
+		fa: 'اینجا بنویسید. خط را با # برای عنوان، - برای فهرست، یا > برای نقل‌قول آغاز کنید. پاسخ‌های ذخیره‌شده ارجاعات خود را نگه می‌دارند.'
+	},
+	'guide.label': { en: 'Overview of the sources', fa: 'مرور منابع' },
+	'guide.questions': { en: 'Questions to start with', fa: 'پرسش‌هایی برای شروع' },
+	'guide.updating': {
+		en: 'Updating the overview for the sources that are switched on…',
+		fa: 'به‌روزرسانی مرور برای منابع روشن…'
+	},
+	'guide.by': { en: 'Overview by {model}. Ask anything else below.', fa: 'مرور از {model}. هر پرسش دیگری را در پایین بپرسید.' },
+	'guide.reading': {
+		en: 'Reading the sources to write an overview…',
+		fa: 'خواندن منابع برای نوشتن مرور…'
+	},
+	'guide.lede': {
+		en: 'Ask anything about these sources. Answers cite the passages they come from, and every quote is checked against the source.',
+		fa: 'هر چیزی درباره این منابع بپرسید. پاسخ‌ها به بخش‌های منبع ارجاع می‌دهند و هر نقل‌قول با منبع سنجیده می‌شود.'
+	},
+	'guide.failed': { en: "Couldn't write an overview. {error}", fa: 'نوشتن مرور ممکن نشد. {error}' },
+	'report.title': { en: 'New report', fa: 'گزارش جدید' },
+	'report.kind': { en: 'Kind', fa: 'نوع' },
+	'report.study_guide': { en: 'Study guide', fa: 'راهنمای مطالعه' },
+	'report.briefing': { en: 'Briefing', fa: 'خلاصه خبری' },
+	'report.timeline': { en: 'Timeline', fa: 'خط زمانی' },
+	'report.faq': { en: 'FAQ', fa: 'پرسش‌های پرتکرار' },
+	'report.custom': { en: 'Your own', fa: 'دلخواه' },
+	'report.about.study-guide': {
+		en: 'Summary, key terms with definitions, review questions with answers, and essay questions.',
+		fa: 'خلاصه، اصطلاحات کلیدی با تعریف، پرسش‌های مرور با پاسخ و پرسش‌های مقاله‌ای.'
+	},
+	'report.about.briefing': {
+		en: 'The main points by theme, with key facts and quotations, and what the sources leave open.',
+		fa: 'نکات اصلی بر پایه موضوع، با واقعیت‌ها و نقل‌قول‌های کلیدی، و آنچه منابع بی‌پاسخ می‌گذارند.'
+	},
+	'report.about.timeline': {
+		en: 'Events in date order, then the people involved and their roles.',
+		fa: 'رویدادها به ترتیب تاریخ، سپس افراد درگیر و نقش‌هایشان.'
+	},
+	'report.about.faq': {
+		en: 'Common questions about the sources with short answers, from basic to advanced.',
+		fa: 'پرسش‌های رایج درباره منابع با پاسخ‌های کوتاه، از ساده تا پیشرفته.'
+	},
+	'report.about.custom': { en: 'Any format you describe.', fa: 'هر قالبی که شرح دهید.' },
+	'report.about_suffix': {
+		en: 'Every statement links to the passage it comes from.',
+		fa: 'هر جمله به بخشی از منبع که از آن آمده پیوند دارد.'
+	},
+	'report.describe': { en: 'Describe the report', fa: 'گزارش را شرح دهید' },
+	'report.describe_placeholder': {
+		en: 'For example: a one-page summary for a museum visitor, with the five most important dates.',
+		fa: 'مثلاً: خلاصه یک‌صفحه‌ای برای بازدیدکننده موزه، با پنج تاریخ مهم.'
+	},
+	'report.topic': { en: 'Topic, if you want to focus on one', fa: 'موضوع، اگر می‌خواهید روی یکی تمرکز کنید' },
+	'report.topic_placeholder': { en: 'Leave empty to cover every source', fa: 'خالی بگذارید تا همه منابع پوشش داده شوند' },
+	'report.submit': { en: 'Write the report', fa: 'نوشتن گزارش' },
+	'table.title': { en: 'New table', fa: 'جدول جدید' },
+	'table.describe_label': { en: 'What should the table collect?', fa: 'جدول چه چیزی را گرد آورد؟' },
+	'table.describe_placeholder': {
+		en: 'For example: battles, with date, place, commanders, and outcome',
+		fa: 'مثلاً: نبردها، با تاریخ، مکان، فرماندهان و نتیجه'
+	},
+	'table.hint': {
+		en: "Each row links to the passage it comes from. Cells stay empty where the sources don't say.",
+		fa: 'هر ردیف به بخشی از منبع که از آن آمده پیوند دارد. خانه‌هایی که منبع درباره‌شان چیزی نمی‌گوید خالی می‌مانند.'
+	},
+	'table.submit': { en: 'Build the table', fa: 'ساختن جدول' },
+	'audio.failed': { en: 'The recording failed. {error}', fa: 'ضبط انجام نشد. {error}' },
+	'audio.downloading': { en: 'Downloading the voices, once{detail}.', fa: 'بارگیری صداها، یک‌بار{detail}.' },
+	'audio.mb': { en: ': {done} of {total} MB', fa: ': {done} از {total} مگابایت' },
+	'audio.line': { en: 'Recording line {done} of {total}.', fa: 'ضبط خط {done} از {total}.' },
+	'audio.waiting': { en: 'Waiting for another recording to finish.', fa: 'در انتظار پایان ضبط دیگر.' },
+	'audio.download': { en: 'Download audio', fa: 'بارگیری صوت' },
+	'audio.transcript': { en: 'Transcript', fa: 'متن پیاده‌شده' },
+	'audio.host.0': { en: 'First host', fa: 'میزبان نخست' },
+	'audio.host.1': { en: 'Second host', fa: 'میزبان دوم' },
+	'audio.play_from': { en: 'Play from {time}', fa: 'پخش از {time}' },
+	'audio.source_label': { en: 'Source {letter}: {quotes}', fa: 'منبع {letter}: {quotes}' },
+	'audio.source_unverified': { en: ', a quote not found', fa: '، نقل‌قولی یافت نشد' },
 	'study.generate': { en: 'Generate study guide', fa: 'ساختن راهنمای مطالعه' },
 	'study.questions': { en: 'Generate questions', fa: 'تولید سوالات' },
 	'study.flashcards': { en: 'Generate flashcards', fa: 'تولید کارت‌های فیش' },

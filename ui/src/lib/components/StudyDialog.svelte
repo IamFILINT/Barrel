@@ -2,6 +2,7 @@
 	import type { AudioFormat, Difficulty, StudyKind } from '#lib/api.ts';
 	import Choice from './Choice.svelte';
 	import Dialog from './Dialog.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	type Kind = Exclude<StudyKind, 'mindmap' | 'table' | 'infographic'>;
 
@@ -27,18 +28,39 @@
 	/** A brief is short whatever length is picked. */
 	const BRIEF_LINES = 12;
 	const counts = $derived(COUNTS[kind]);
-	const WORDS = {
-		flashcards: { title: 'New flashcards', items: 'Cards', item: 'card', action: 'Write the flashcards' },
-		quiz: { title: 'New quiz', items: 'Questions', item: 'question', action: 'Write the quiz' },
-		slides: { title: 'New slides', items: 'Slides', item: 'slide', action: 'Make the slides' },
-		audio: { title: 'New audio overview', items: 'Length', item: 'line', action: 'Write and record it' }
+	const WORD_KEYS = {
+		flashcards: {
+			title: 'study.new_flashcards',
+			items: 'study.items_cards',
+			item: 'study.item_card',
+			action: 'study.action_flashcards'
+		},
+		quiz: {
+			title: 'study.new_quiz',
+			items: 'study.items_questions',
+			item: 'study.item_question',
+			action: 'study.action_quiz'
+		},
+		slides: {
+			title: 'study.new_slides',
+			items: 'study.items_slides',
+			item: 'study.item_slide',
+			action: 'study.action_slides'
+		},
+		audio: {
+			title: 'study.new_audio',
+			items: 'study.items_length',
+			item: 'study.item_line',
+			action: 'study.action_audio'
+		}
 	};
-	const FORMATS: Record<AudioFormat, string> = {
-		'deep-dive': 'Two hosts unpack the sources: one explains, the other asks what a curious listener would.',
-		brief: 'A couple of minutes on the essentials.',
-		critique: 'An expert review of the sources: their strengths, their gaps, and what to question.',
-		debate: 'The hosts argue opposing sides the sources support, then say where they agree.'
-	};
+	const words = (kind: Kind) => ({
+		title: t(WORD_KEYS[kind].title),
+		items: t(WORD_KEYS[kind].items),
+		item: t(WORD_KEYS[kind].item),
+		action: t(WORD_KEYS[kind].action)
+	});
+	const formatDesc = (format: AudioFormat) => t(`study.format_desc.${format}`);
 
 	export function show(next: Kind) {
 		kind = next;
@@ -54,71 +76,66 @@
 	}
 </script>
 
-<Dialog bind:this={dialog} title={WORDS[kind].title}>
+<Dialog bind:this={dialog} title={words(kind).title}>
 	<form class="form" onsubmit={submit}>
 		<div class="field">
-			<label for="study-topic">Topic, if you want to focus on one</label>
-			<input id="study-topic" bind:value={topic} placeholder="Leave empty to cover every source" />
+			<label for="study-topic">{t('report.topic')}</label>
+			<input id="study-topic" bind:value={topic} placeholder={t('report.topic_placeholder')} />
 		</div>
 		{#if kind === 'audio'}
 			<Choice
-				legend="Format"
+				legend={t('study.format_label')}
 				name="audio-format"
 				options={[
-					{ value: 'deep-dive', label: 'Deep dive' },
-					{ value: 'brief', label: 'Brief' },
-					{ value: 'critique', label: 'Critique' },
-					{ value: 'debate', label: 'Debate' }
+					{ value: 'deep-dive', label: t('study.format.deep-dive') },
+					{ value: 'brief', label: t('study.format.brief') },
+					{ value: 'critique', label: t('study.format.critique') },
+					{ value: 'debate', label: t('study.format.debate') }
 				]}
 				bind:value={format}
 			/>
 		{/if}
 		{#if kind !== 'audio' || format !== 'brief'}
 			<Choice
-				legend={WORDS[kind].items}
+				legend={words(kind).items}
 				name="study-size"
 				options={kind === 'audio'
 					? [
-							{ value: 'fewer', label: 'Shorter (about 3 minutes)' },
-							{ value: 'standard', label: 'Standard (about 6 minutes)' },
-							{ value: 'more', label: 'Longer (about 10 minutes)' }
+							{ value: 'fewer', label: t('study.short') },
+							{ value: 'standard', label: t('study.standard_min') },
+							{ value: 'more', label: t('study.long') }
 						]
 					: [
-							{ value: 'fewer', label: `Fewer (${counts.fewer})` },
-							{ value: 'standard', label: `Standard (${counts.standard})` },
-							{ value: 'more', label: `More (${counts.more})` }
+							{ value: 'fewer', label: t('study.fewer', { count: counts.fewer }) },
+							{ value: 'standard', label: t('study.standard', { count: counts.standard }) },
+							{ value: 'more', label: t('study.more', { count: counts.more }) }
 						]}
 				bind:value={size}
 			/>
 		{/if}
 		{#if kind === 'flashcards' || kind === 'quiz'}
 			<Choice
-				legend="Difficulty"
+				legend={t('study.difficulty')}
 				name="study-difficulty"
 				options={[
-					{ value: 'easy', label: 'Easy' },
-					{ value: 'medium', label: 'Medium' },
-					{ value: 'hard', label: 'Hard' }
+					{ value: 'easy', label: t('study.easy') },
+					{ value: 'medium', label: t('study.medium') },
+					{ value: 'hard', label: t('study.hard') }
 				]}
 				bind:value={difficulty}
 			/>
 		{/if}
 		<p class="hint">
 			{#if kind === 'audio'}
-				{FORMATS[format]} Spoken in English and recorded on this computer; the first recording downloads the voices
-				(163 MB) once.
+				{t('study.audio_hint', { format: formatDesc(format) })}
 			{:else if kind === 'slides'}
-				Titles, points, and speaker notes, from an opening slide to a summary.
+				{t('study.slides_hint')}
 			{:else}
-				{difficulty === 'easy'
-					? 'Key terms, people, places, and dates.'
-					: difficulty === 'medium'
-						? 'Facts plus how and why: causes, effects, connections.'
-						: 'Reasoning: comparisons, consequences, applying ideas to new cases.'}
+				{t(`study.difficulty_hint.${difficulty}`)}
 			{/if}
-			Each {WORDS[kind].item} links to the passages it comes from.
+			{t('study.links_note', { item: words(kind).item })}
 		</p>
-		<button class="submit">{WORDS[kind].action}</button>
+		<button class="submit">{words(kind).action}</button>
 	</form>
 </Dialog>
 

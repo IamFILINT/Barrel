@@ -11,11 +11,15 @@
 		type Notebook,
 		type NoteSummary,
 		type Source,
-		type Thinking
-	} from '#lib/api.ts';
+		type Thinking,
+		type SearchScope,
+		type ResearchDepth,
+		type ToolResult
+		} from '#lib/api.ts';
 	import { Additions } from '#lib/additions.svelte.ts';
 	import { Conversation, scroller } from '#lib/conversation.svelte.ts';
 	import { downloadBlob } from '#lib/drop.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import { Notices, type Notice } from '#lib/notices.svelte.ts';
 	import { ReportDrafts } from '#lib/reports.svelte.ts';
 	import { SheetState } from '#lib/sheet.svelte.ts';
@@ -37,6 +41,7 @@
 	import StyleDialog from '#lib/components/StyleDialog.svelte';
 	import TableDialog from '#lib/components/TableDialog.svelte';
 	import TurnView from '#lib/components/Turn.svelte';
+	import ToolCallCard from '#lib/components/ToolCallCard.svelte';
 
 	const slug = $derived(page.params.slug ?? '');
 	// Below this width there is no margin, so passages open in a sheet over the text.
@@ -51,9 +56,13 @@
 	let noteVersion = $state(0);
 	let guide = $state<GuideState | null>(null);
 	let guideWriting = $state(false);
+	let deferGuide = $state(false);
 	let guideError = $state<string | null>(null);
 
 	let contentsOpen = $state(false);
+	let contentsCollapsed = $state(false);
+	/** Bumped to focus the sources list when the column is already on screen. */
+	let reveal = $state(0);
 	let addDialog: AddSources;
 	let mergeDialog: MergeNotesDialog;
 	let studyDialog: StudyDialog;
@@ -62,6 +71,8 @@
 	let tableDialog: TableDialog;
 	let composer = $state<Composer>();
 	let startButton = $state<HTMLButtonElement>();
+	let searchScope = $state<SearchScope>('hybrid');
+	let researchDepth = $state<ResearchDepth>('quick');
 
 	const notices = new Notices();
 	const sheet = new SheetState(() => slug);
@@ -107,8 +118,15 @@
 	/** Something covers the page, so what's behind it can't be used. */
 	const covered = $derived(modal || (contentsOpen && !wide.current));
 	const included = $derived(notebook?.sources.filter((s) => !s.excluded).length ?? 0);
+	const embedding = $derived(notebook?.embedding);
+	const pending = $derived(additions.pending);
+	const fresh = $derived(additions.fresh);
+	const studySummaries = $derived(studio.sets);
+	const writing = $derived(studio.writing);
+	const reportNames = $derived(reports.writing);
 
 	async function load() {
+		deferGuide = page.url.searchParams.get('quick') === '1';
 		error = null;
 		try {
 			const [nb, chatList, noteList, guideState] = await Promise.all([
@@ -151,7 +169,7 @@
 			const asked = page.url.searchParams.get('ask');
 			if (asked) {
 				replaceState(here, page.state);
-				talk.ask(asked, false);
+				talk.ask(asked, 'notebook', 'quick');
 				return;
 			}
 			writeGuideIfNeeded();
@@ -162,7 +180,7 @@
 
 	/** Writes the overview when the page would show it and the sources changed since. */
 	async function writeGuideIfNeeded() {
-		if (!notebook || guideWriting || talk.turns.length || talk.busy || guide?.fresh) return;
+		if (deferGuide || !notebook || guideWriting || talk.turns.length || talk.busy || guide?.fresh) return;
 		if (!notebook.sources.some((s) => !s.excluded && s.chunks > 0)) return;
 		guideWriting = true;
 		guideError = null;
@@ -215,6 +233,19 @@
 
 	async function refreshNotes() {
 		notes = await api.notes(slug);
+	}
+
+	/** Reloads the lists that a confirmed or undone tool can change. */
+	function refreshAfterTool() {
+		refreshNotes();
+		studio.refresh();
+		api.notebook(slug).then(updateNotebook, () => {});
+	}
+
+	/** After a confirmed tool changes the notebook, refresh what the page shows. */
+	function afterTool(result: ToolResult) {
+		if (!result.ok || result.needs_confirmation) return;
+		refreshAfterTool();
 	}
 
 	async function newNote() {
@@ -287,6 +318,22 @@
 
 	const openSource = (source: Source) => sheet.open({ sourceId: source.id });
 
+	/** Opens the contents over the page, or brings back the column on wide screens. */
+	function openContents() {
+		if (wide.current) contentsCollapsed = false;
+		else contentsOpen = true;
+	}
+
+	/** The composer's source count: opens the contents, or focuses their sources list. */
+	function revealContents() {
+		if (wide.current) {
+			contentsCollapsed = false;
+			reveal += 1;
+		} else {
+			contentsOpen = true;
+		}
+	}
+
 	async function renameSource(title: string): Promise<string | null> {
 		if (!paneSourceId) return null;
 		try {
@@ -303,7 +350,14 @@
 		try {
 			updateNotebook(await api.removeSource(slug, id));
 			sheet.close();
-			notices.say(`Removed ${title}.`);
+			notices.sayUndo(`Removed ${title}.`, async () => {
+				try {
+					updateNotebook(await api.restoreSource(slug, id));
+					notices.say(`Restored ${title}.`);
+				} catch (e) {
+					notices.failed(e);
+				}
+			});
 			return null;
 		} catch (e) {
 			return describe(e);
@@ -322,9 +376,10 @@
 	}
 
 	function shortcut(e: KeyboardEvent) {
+		if (e.defaultPrevented || e.isComposing || e.repeat || document.querySelector('dialog[open]')) return;
 		const target = e.target as HTMLElement;
 		const typing = target.closest('input, textarea, [contenteditable]') !== null;
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && notebook && notebook.sources.length > 0) {
+		if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && notebook && notebook.sources.length > 0) {
 			e.preventDefault();
 			sheet.open({ search: true });
 			return;
@@ -342,13 +397,16 @@
 		{note.text}
 		{#if thought?.text.trim()}
 			<button class="action" onclick={() => (thought.shown = !thought.shown)}>
-				{thought.shown ? 'Hide thinking' : 'Show thinking'}
+				{thought.shown ? t('turn.hide_thinking') : t('turn.show_thinking')}
 			</button>
 		{/if}
-		<button class="action" onclick={() => (notices.notice = null)}>Dismiss</button>
+		{#if note.undo}
+			<button class="action" onclick={() => { note.undo?.(); notices.notice = null; }}>{t('tool.undo')}</button>
+		{/if}
+		<button class="action" onclick={() => (notices.notice = null)}>{t('turn.dismiss')}</button>
 	</p>
 	{#if thought?.shown && thought.text.trim()}
-		<div class="studio-thinking" role="region" aria-label="Studio model thinking">{thought.text}</div>
+		<div class="studio-thinking" role="region" aria-label={t('studio.thinking_label')}>{thought.text}</div>
 	{/if}
 {/snippet}
 
@@ -357,15 +415,16 @@
 
 <svelte:window onkeydown={shortcut} />
 
-{#if notebook && notebook.sources.length > 0}<a class="skip" href="#question">Skip to the question</a>{/if}
+{#if notebook && notebook.sources.length > 0}<a class="skip" href="#question">{t('page.skip')}</a>{/if}
 
-<div class="spread">
+<div class="notebook-page" class:collapsed={contentsCollapsed}>
 	<NotebookHeading
 		{notebook}
 		{error}
 		{covered}
+		showContents={contentsCollapsed}
 		onretry={load}
-		oncontents={() => (contentsOpen = true)}
+		oncontents={openContents}
 		onsearch={() => sheet.open({ search: true })}
 		onstyle={() => notebook && styleDialog.show(notebook.chat)}
 		onexportzip={() => download(api.exportNotebook(slug), `${slug}.zip`)}
@@ -375,19 +434,21 @@
 
 	<Contents
 		sources={notebook?.sources ?? []}
-		embedding={notebook?.embedding}
+		{embedding}
 		active={paneItem}
 		ready={notebook !== null}
 		inert={modal}
-		pending={additions.pending}
-		fresh={additions.fresh}
+		pending={pending}
+		fresh={fresh}
 		chats={talk.chats}
 		chat={talk.chat}
-		{notes}
-		studies={studio.sets}
-		writing={studio.writing}
-		reports={reports.writing}
+		notes={notes}
+		studies={studySummaries}
+		writing={writing}
+		reports={reportNames}
 		bind:open={contentsOpen}
+		{reveal}
+		oncollapse={() => (contentsCollapsed = true)}
 		onadd={() => addDialog.show()}
 		onopen={openSource}
 		onexclude={exclude}
@@ -410,8 +471,10 @@
 			{#if notices.notice && notebook.sources.length === 0}{@render noticeLine(notices.notice)}{/if}
 			{#if notebook.sources.length === 0 && additions.pending.length === 0}
 				<div class="start">
-					<p>Add a PDF, a link, or pasted text to start. You can also drop files anywhere on this page.</p>
-					<button class="primary" bind:this={startButton} onclick={() => addDialog.show()}>Add sources</button>
+					<p>{t('page.start_hint')}</p>
+					<button class="primary" bind:this={startButton} onclick={() => addDialog.show()}>
+						{t('add_sources')}
+					</button>
 				</div>
 			{:else if talk.turns.length === 0 && talk.live.length === 0}
 				<Guide
@@ -421,39 +484,45 @@
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
 					onopen={sheet.openCitations}
-					onask={(question) => talk.ask(question, false)}
+					onask={(question) => talk.ask(question, 'notebook', 'quick')}
 				/>
 			{/if}
 			{#each talk.turns as turn, i (i)}
 				<TurnView
 					{slug}
 					{turn}
+					trace={talk.traces.get(turn.ts)}
 					number={i + 1}
 					fill={talk.askedHere && talk.live.length === 0 && i === talk.turns.length - 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
-					warnings={talk.warnings.get(turn.ts)}
 					onopen={sheet.openCitations}
 					onsave={() => talk.saveAnswer(turn)}
+					onsaveweb={(url) => talk.saveWebSource(url)}
 					onopennote={talk.savedNotes.has(turn.ts) ? () => sheet.open({ noteId: talk.savedNotes.get(turn.ts)! }) : undefined}
 				/>
+				{#each talk.toolCards.get(turn.ts) ?? [] as tool (tool.name + JSON.stringify(tool.args))}
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} onundo={refreshAfterTool} />
+				{/each}
 			{/each}
 			{#if talk.turns.length && !talk.busy}
 				<p class="chat-tools">
-					<button class="action quiet" onclick={talk.startNew}>New conversation</button>
+					<button class="action quiet" onclick={talk.startNew}>{t('content.new_conversation')}</button>
 					<button
 						class="action quiet"
 						onclick={() => talk.chat && download(api.exportChat(slug, talk.chat), `${slug}-${talk.chat}.md`)}
 					>
-						Export Markdown
+						{t('page.export_markdown')}
 					</button>
-					<button class="action quiet" onclick={talk.remove}>Delete this conversation</button>
+					<button class="action quiet" onclick={talk.remove}>{t('page.delete_conversation')}</button>
 				</p>
 			{/if}
 			{#each talk.live as request, i (request.id)}
 				<TurnView
 					{slug}
 					turn={request.turn}
+					trace={request}
+					webSources={request.webSources}
 					number={talk.turns.length + i + 1}
 					{sources}
 					active={sheet.pane && 'citations' in sheet.pane ? sheet.pane.citations : null}
@@ -461,16 +530,15 @@
 					fill={i === talk.live.length - 1}
 					error={request.error}
 					stopped={request.stopped}
-					reading={request.reading}
 					thinking={request.thinking}
-					queries={request.queries}
-					sites={request.sites}
-					warnings={request.warnings}
 					since={request.since}
 					onopen={sheet.openCitations}
 					onretry={() => talk.retry(request)}
 					onstop={() => talk.stop(request)}
 				/>
+				{#each request.tools ?? [] as tool (tool.name + JSON.stringify(tool.args))}
+					<ToolCallCard slug={slug} name={tool.name} args={tool.args} initial={tool.result as ToolResult} onresult={afterTool} onundo={refreshAfterTool} />
+				{/each}
 			{/each}
 			{#if notebook.sources.length > 0}
 				<div class="composer-dock">
@@ -482,8 +550,13 @@
 						busy={talk.busy}
 						thinking={notebook.chat.thinking ?? 'off'}
 						onthinking={setThinking}
-						onask={talk.ask}
+						scope={searchScope}
+						onscope={(s) => (searchScope = s)}
+						depth={researchDepth}
+						ondepth={(d) => (researchDepth = d)}
+						onask={(q, s, d) => talk.ask(q, s, d)}
 						onstop={() => talk.stop()}
+						onsource={revealContents}
 					/>
 				</div>
 			{/if}
@@ -528,8 +601,23 @@
 					if (listed) listed.title = note.title;
 				}}
 				ondelete={() => {
+					const deletedId = sheet.pane && 'noteId' in sheet.pane ? sheet.pane.noteId : null;
+					const deletedTitle = deletedId
+						? (notes.find((n) => n.id === deletedId)?.title ?? 'note')
+						: 'note';
 					sheet.close();
 					refreshNotes();
+					if (deletedId) {
+						notices.sayUndo(`Deleted ${deletedTitle}.`, async () => {
+							try {
+								await api.restoreNote(slug, deletedId);
+								await refreshNotes();
+								notices.say(`Restored ${deletedTitle}.`);
+							} catch (e) {
+								notices.failed(e);
+							}
+						});
+					}
 				}}
 				onsource={(next) => {
 					updateNotebook(next);
@@ -549,12 +637,24 @@
 				onopen={sheet.openFromSheet}
 				onask={(question) => {
 					if (narrow.current) sheet.close();
-					talk.ask(question, false);
+					talk.ask(question, 'notebook', 'quick');
 				}}
 				onchange={studio.refresh}
 				ondelete={() => {
+					const deletedId = sheet.pane && 'studyId' in sheet.pane ? sheet.pane.studyId : null;
 					sheet.close();
 					studio.refresh();
+					if (deletedId) {
+						notices.sayUndo('Deleted study set.', async () => {
+							try {
+								await api.restoreStudy(slug, deletedId);
+								await studio.refresh();
+								notices.say('Restored study set.');
+							} catch (e) {
+								notices.failed(e);
+							}
+						});
+					}
 				}}
 			/>
 		{/key}
@@ -593,7 +693,7 @@
 	onurl={additions.url}
 	ontext={additions.text}
 	onfind={(question) => api.research(slug, question).catch((e) => describe(e))}
-onresearch={research}
+	onresearch={research}
 />
 <StudyDialog
 	bind:this={studyDialog}
@@ -615,24 +715,70 @@ onresearch={research}
 <style>
 	/* A centered spread: sources | text | margin. The margin column stays
 	   empty in the grid; quotes float into it from the text, and the passage
-	   sheet covers it, so the text never moves. */
-	.spread {
-		--sources: 15rem;
-		--sources-gap: 3.5rem;
+	   sheet covers it, so the text never moves. The widths are fluid so the
+	   spread fits beside the app sidebar and inside the workspace width. */
+	.notebook-page {
+		--sources: clamp(11rem, 14vw, 15rem);
+		--sources-gap: clamp(1rem, 2.2vw, 3.5rem);
+		--measure: clamp(26rem, 36vw, 34rem);
+		--margin-gap: clamp(1rem, 1.8vw, 2.5rem);
+		--margin: clamp(8rem, 12vw, 15rem);
 		--spread: calc(var(--sources) + var(--sources-gap) + var(--measure) + var(--margin-gap) + var(--margin));
-		/* From just past the text column's right edge to the window's edge. */
-		--pane-width: clamp(20rem, calc(50vw - var(--spread) / 2 + var(--margin-gap) / 2 + var(--margin)), 36rem);
+		/* From just past the text column's right edge to the window's edge,
+		   less half the app sidebar's width. */
+		--pane-width: clamp(16rem, calc(50vw - var(--spread) / 2 + var(--margin-gap) / 2 + var(--margin) - 8rem), 36rem);
 		display: grid;
-		grid-template-columns: var(--sources) var(--sources-gap) var(--measure) calc(var(--margin-gap) + var(--margin));
+		grid-template-columns: var(--sources) var(--sources-gap) var(--measure) minmax(0, 1fr);
 		grid-template-rows: auto auto 1fr;
 		grid-template-areas:
 			'head head head head'
 			'sources . title .'
 			'sources . text .';
-		width: var(--spread);
+		width: min(100%, var(--spread));
 		min-height: 100dvh;
 		margin-inline: auto;
+		padding-bottom: 2rem;
 	}
+	@media (min-width: 1240px) {
+		.notebook-page > :global(.contents) {
+			grid-area: sources;
+			position: sticky;
+			top: 3.5rem;
+			align-self: start;
+			max-height: calc(100dvh - 4rem);
+			padding: 3.75rem 0 2rem;
+			overflow-y: auto;
+		}
+	}
+	/* The contents' scrollbar sits out in the gap beside the column rather
+	   than against the checkboxes, and shows while the pointer is over it. */
+	@media (min-width: 1240px) and (pointer: fine) {
+		.notebook-page > :global(.contents) {
+			--scrollbar-thumb: transparent;
+			margin-inline-end: -2rem;
+			padding-inline-end: calc(2rem - var(--scrollbar));
+			scrollbar-gutter: stable;
+		}
+		.notebook-page > :global(.contents:hover),
+		.notebook-page > :global(.contents:focus-within) {
+			--scrollbar-thumb: var(--edge);
+		}
+	}
+	/* The column collapsed on a wide screen: the text fills the centre. */
+	@media (min-width: 1240px) {
+		.notebook-page.collapsed {
+			--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
+			grid-template-columns: var(--measure) minmax(0, 1fr);
+			grid-template-areas:
+				'head head'
+				'title .'
+				'text .';
+		}
+		.notebook-page.collapsed > :global(.contents) {
+			display: none;
+		}
+	}
+
 	.skip {
 		position: fixed;
 		top: 0.5rem;
@@ -647,39 +793,14 @@ onresearch={research}
 	.skip:focus {
 		transform: none;
 	}
-	@media (min-width: 1240px) {
-		.spread > :global(.contents) {
-			grid-area: sources;
-			position: sticky;
-			top: 3.5rem;
-			align-self: start;
-			max-height: calc(100dvh - 4rem);
-			padding: 3.75rem 0 2rem;
-			overflow-y: auto;
-		}
-	}
-	/* The contents' scrollbar sits out in the gap beside the column rather
-	   than against the checkboxes, and shows while the pointer is over it.
-	   Chromium repaints a scrollbar only when its element's own style
-	   changes, so hovering sets a property rather than styling the thumb. */
-	@media (min-width: 1240px) and (pointer: fine) {
-		.spread > :global(.contents) {
-			--scrollbar-thumb: transparent;
-			margin-inline-end: -2rem;
-			padding-inline-end: calc(2rem - var(--scrollbar));
-			scrollbar-gutter: stable;
-		}
-		.spread > :global(.contents:hover),
-		.spread > :global(.contents:focus-within) {
-			--scrollbar-thumb: var(--edge);
-		}
-	}
+
 	.text {
 		grid-area: text;
 		display: flex;
 		flex-direction: column;
 		padding-bottom: 0;
 	}
+
 	.action {
 		padding: 0;
 		border: 0;
@@ -780,9 +901,9 @@ onresearch={research}
 	/* Without room for the contents column, the contents open as a drawer
 	   from the running head. */
 	@media (max-width: 1239px) {
-		.spread {
+		.notebook-page {
 			--spread: calc(var(--measure) + var(--margin-gap) + var(--margin));
-			grid-template-columns: var(--measure) calc(var(--margin-gap) + var(--margin));
+			grid-template-columns: var(--measure) minmax(0, 1fr);
 			grid-template-rows: auto auto 1fr;
 			grid-template-areas:
 				'head head'
@@ -793,7 +914,7 @@ onresearch={research}
 
 	/* No margin: one column, and quotes follow each answer. */
 	@media (max-width: 959px) {
-		.spread {
+		.notebook-page {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas: 'head' 'title' 'text';
 			width: min(100% - 3rem, var(--measure));
@@ -801,11 +922,11 @@ onresearch={research}
 	}
 
 	@media (max-width: 719px) {
-		.spread {
+		.notebook-page {
 			--strip: calc(3.4rem + env(safe-area-inset-bottom));
 			grid-template-rows: auto auto 1fr;
 			grid-template-areas: 'head' 'title' 'text';
-			width: calc(100% - 2rem);
+			width: 100%;
 			padding-bottom: var(--strip);
 		}
 		.composer-dock {

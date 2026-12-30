@@ -199,6 +199,20 @@ fn load_error(error: PdfiumError) -> Error {
 pub fn extract(path: &Path) -> Result<Doc> {
     let pdfium = pdfium()?;
     let document = pdfium.load_pdf_from_file(path, None).map_err(load_error)?;
+    extract_document(&document)
+}
+
+/// The text of a PDF held in memory: a link added from the web, read without
+/// saving the file until its reader keeps it.
+pub fn extract_bytes(bytes: &[u8]) -> Result<Doc> {
+    let pdfium = pdfium()?;
+    let document = pdfium
+        .load_pdf_from_byte_slice(bytes, None)
+        .map_err(load_error)?;
+    extract_document(&document)
+}
+
+fn extract_document(document: &PdfDocument) -> Result<Doc> {
     let mut page_texts = Vec::new();
     for page in document.pages().iter() {
         let page_text = page
@@ -217,7 +231,7 @@ pub fn extract(path: &Path) -> Result<Doc> {
     if page_texts.iter().all(|t| t.trim().is_empty()) {
         return Err(Error::Scanned);
     }
-    Ok(assemble(&document, page_texts))
+    Ok(assemble(document, page_texts))
 }
 
 /// A scanned PDF with its text recognized by OCR: one page per form feed,

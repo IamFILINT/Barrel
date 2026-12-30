@@ -13,6 +13,7 @@ mod settings;
 mod sources;
 mod speech;
 mod studio;
+mod tools;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -143,6 +144,10 @@ pub fn router(config: Config) -> Router {
             "/notebooks/{slug}/sources/{id}/reread",
             post(sources::reread_source),
         )
+        .route(
+            "/notebooks/{slug}/sources/{id}/restore",
+            post(sources::restore_source),
+        )
         .route("/notebooks/{slug}/chats", get(chats::list_chats))
         .route(
             "/notebooks/{slug}/chats/{id}",
@@ -167,6 +172,10 @@ pub fn router(config: Config) -> Router {
                 .delete(notes::delete_note),
         )
         .route(
+            "/notebooks/{slug}/notes/{id}/restore",
+            post(notes::restore_note),
+        )
+        .route(
             "/notebooks/{slug}/notes/{id}/merge",
             post(notes::merge_note),
         )
@@ -189,6 +198,10 @@ pub fn router(config: Config) -> Router {
             get(studio::study_set).delete(studio::delete_study),
         )
         .route(
+            "/notebooks/{slug}/studio/{id}/restore",
+            post(studio::restore_study),
+        )
+        .route(
             "/notebooks/{slug}/studio/{id}/review",
             put(studio::review_card),
         )
@@ -205,6 +218,8 @@ pub fn router(config: Config) -> Router {
             post(studio::record_attempt),
         )
         .route("/notebooks/{slug}/ask", post(chats::ask_question))
+        .route("/notebooks/{slug}/tools", get(tools::list_tools))
+        .route("/notebooks/{slug}/tools/{name}", post(tools::run_tool))
         .route("/notebooks/{slug}/sources/file", post(sources::add_files))
         .route("/notebooks/{slug}/sources/url", post(sources::add_url))
         .route("/notebooks/{slug}/sources/text", post(sources::add_text))

@@ -16,6 +16,22 @@
 	let searchSaved = $state(false);
 	let searchError = $state<string | null>(null);
 
+	let modelState = $state<'idle' | 'pending' | 'ok' | 'error'>('idle');
+	let modelError = $state('');
+
+	async function testModel() {
+		if (modelState === 'pending') return;
+		modelState = 'pending';
+		modelError = '';
+		try {
+			await api.testModel();
+			modelState = 'ok';
+		} catch (e) {
+			modelError = describe(e);
+			modelState = 'error';
+		}
+	}
+
 	onMount(async () => {
 		try {
 			settings = await api.settings();
@@ -46,7 +62,7 @@
 	type Category = 'appearance' | 'model' | 'search' | 'ocr';
 	const CATEGORIES: { id: Category; labelKey: string; terms: string }[] = [
 		{ id: 'appearance', labelKey: 'settings.appearance', terms: 'appearance theme language light dark auto english persian ظاهر تم زبان فارسی انگلیسی' },
-		{ id: 'model', labelKey: 'settings.model', terms: 'model inference answers built-in freeauto مدل پاسخ' },
+		{ id: 'model', labelKey: 'settings.model', terms: 'model inference answers built-in combo auto general مدل پاسخ' },
 		{ id: 'search', labelKey: 'settings.web_search', terms: 'search web duckduckgo searxng find sources جستجو وب داک‌داک‌گو سراینگ' },
 		{ id: 'ocr', labelKey: 'settings.ocr', terms: 'ocr scan pdf scanned document اسکن سند پی‌دی‌اف' }
 	];
@@ -113,6 +129,14 @@
 				<section aria-labelledby="model-heading">
 					<h2 id="model-heading">{t('settings.model')}</h2>
 					<p class="hint">{t('settings.model_hint')}</p>
+					<button type="button" class="primary" disabled={modelState === 'pending'} onclick={testModel}>
+						{t(modelState === 'pending' ? 'settings.model_testing' : 'settings.model_test')}
+					</button>
+					{#if modelState === 'ok'}
+						<p role="status">{t('settings.model_ok')}</p>
+					{:else if modelState === 'error'}
+						<p class="problem" role="alert">{modelError}</p>
+					{/if}
 				</section>
 			{:else if active?.id === 'ocr'}
 				{#if settings}

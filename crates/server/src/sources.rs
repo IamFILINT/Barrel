@@ -59,6 +59,20 @@ pub(crate) async fn remove_source(
     .await
 }
 
+pub(crate) async fn restore_source(
+    State(state): State<AppState>,
+    UrlPath((slug, id)): UrlPath<(String, String)>,
+) -> ApiResult<Json<NotebookView>> {
+    blocking(move || {
+        let dir = notebook_dir(&state.library, &slug)?;
+        let lock = state.lock_for(&slug);
+        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        Notebook::open(&dir)?.restore_source(&id)?;
+        notebook_view(&state, slug).map(Json)
+    })
+    .await
+}
+
 /// Re-reads a scanned PDF using the currently selected OCR script in Settings.
 pub(crate) async fn reread_source(
     State(state): State<AppState>,

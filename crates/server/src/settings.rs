@@ -92,7 +92,17 @@ pub(crate) struct ModelTest {
 pub(crate) async fn test_model(State(state): State<AppState>) -> ApiResult<Json<ModelTest>> {
     let model = ask::DEFAULT_MODEL.to_string();
     let client = ask::client(state.settings.clone())?;
-    let provider = ask::check_model(&client, &model).await?;
+    let provider = tokio::time::timeout(
+        std::time::Duration::from_secs(12),
+        ask::check_model(&client, &model),
+    )
+    .await
+    .map_err(|_| {
+        ApiError(
+            StatusCode::GATEWAY_TIMEOUT,
+            "The model server did not respond within 12 seconds.".into(),
+        )
+    })??;
     Ok(Json(ModelTest { provider }))
 }
 

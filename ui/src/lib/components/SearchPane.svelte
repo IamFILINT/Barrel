@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { api, describe, type ChatHit, type NoteHit, type NotebookSearch, type PassageHit } from '#lib/api.ts';
 	import Sheet from './Sheet.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		slug,
@@ -67,10 +68,10 @@
 	);
 </script>
 
-<Sheet label="Search this notebook" mark="⌕" {modal} closeLabel="Close search" {onclose}>
+<Sheet label={t('search.sheet_label')} mark="⌕" {modal} closeLabel={t('search.close')} {onclose}>
 	{#snippet heading()}
-		<h2>Search notebook</h2>
-		<p class="sub">Finds matching passages (keyword &amp; meaning), notes, and conversations without calling a model.</p>
+		<h2>{t('search.title')}</h2>
+		<p class="sub">{t('search.sub')}</p>
 	{/snippet}
 
 	{#snippet top()}
@@ -81,30 +82,32 @@
 				runSearch(query, includeExcluded);
 			}}
 		>
-			<label class="visually-hidden" for="nb-search-input">Search query</label>
+			<label class="visually-hidden" for="nb-search-input">{t('search.query_label')}</label>
 			<input
 				id="nb-search-input"
 				type="search"
-				placeholder="Search passages, notes, and chats…"
+				placeholder={t('search.placeholder')}
 				bind:value={query}
 				bind:this={field}
 			/>
 			<label class="toggle">
 				<input class="check quiet" type="checkbox" bind:checked={includeExcluded} />
-				Include switched-off sources
+				{t('search.include_excluded')}
 			</label>
 		</form>
 		{#if results && total > 0}
-			<div class="tabs" role="tablist" aria-label="Filter results">
-				<button class:active={filter === 'all'} onclick={() => (filter = 'all')}>All ({total})</button>
+			<div class="tabs" role="tablist" aria-label={t('search.filter')}>
+				<button class:active={filter === 'all'} onclick={() => (filter = 'all')}>
+					{t('search.all', { count: total })}
+				</button>
 				<button class:active={filter === 'passages'} onclick={() => (filter = 'passages')}>
-					Passages ({results.passages.length})
+					{t('search.passages_count', { count: results.passages.length })}
 				</button>
 				<button class:active={filter === 'notes'} onclick={() => (filter = 'notes')}>
-					Notes ({results.notes.length})
+					{t('search.notes_count', { count: results.notes.length })}
 				</button>
 				<button class:active={filter === 'chats'} onclick={() => (filter = 'chats')}>
-					Chats ({results.chats.length})
+					{t('search.chats_count', { count: results.chats.length })}
 				</button>
 			</div>
 		{/if}
@@ -114,13 +117,13 @@
 		{#if error}
 			<p class="problem" role="alert">{error}</p>
 		{:else if loading && !results}
-			<p class="status">Searching…</p>
+			<p class="status">{t('quick.searching')}</p>
 		{:else if results && total === 0}
-			<p class="status">No matches for “{results.query}”.</p>
+			<p class="status">{t('search.no_matches', { query: results.query })}</p>
 		{:else if results}
 			{#if (filter === 'all' || filter === 'passages') && results.passages.length}
 				<section class="group">
-					<h3>Passages</h3>
+					<h3>{t('library.results.passages')}</h3>
 					<ul>
 						{#each results.passages as hit (hit.label)}
 							<li>
@@ -142,12 +145,12 @@
 
 			{#if (filter === 'all' || filter === 'notes') && results.notes.length}
 				<section class="group">
-					<h3>Notes</h3>
+					<h3>{t('library.results.notes')}</h3>
 					<ul>
 						{#each results.notes as hit (hit.id)}
 							<li>
 								<button class="hit" onclick={() => onnote(hit)}>
-									<span class="hit-title">{hit.title || 'Untitled note'}</span>
+									<span class="hit-title">{hit.title || t('search.untitled_note')}</span>
 									{#if hit.snippet}<span class="snippet">{hit.snippet}</span>{/if}
 								</button>
 							</li>
@@ -158,13 +161,13 @@
 
 			{#if (filter === 'all' || filter === 'chats') && results.chats.length}
 				<section class="group">
-					<h3>Conversations</h3>
+					<h3>{t('library.results.chats')}</h3>
 					<ul>
 						{#each results.chats as hit (`${hit.chat_id}-${hit.turn}`)}
 							<li>
 								<button class="hit" onclick={() => onchat(hit)}>
 									<span class="hit-title">{hit.question}</span>
-									<span class="hit-where">Turn {hit.turn}</span>
+									<span class="hit-where">{t('search.turn', { turn: hit.turn })}</span>
 									{#if hit.snippet}<span class="snippet">{hit.snippet}</span>{/if}
 								</button>
 							</li>
@@ -173,7 +176,7 @@
 				</section>
 			{/if}
 		{:else}
-			<p class="status">Type a word, phrase, or concept to search this notebook instantly.</p>
+			<p class="status">{t('search.hint')}</p>
 		{/if}
 	</div>
 </Sheet>

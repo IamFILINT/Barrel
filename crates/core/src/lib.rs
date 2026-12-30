@@ -18,6 +18,7 @@ pub mod search;
 pub mod secrets;
 pub mod settings;
 pub mod study;
+pub mod tools;
 pub mod transcript;
 pub mod web;
 pub mod youtube;

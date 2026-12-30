@@ -374,6 +374,7 @@ mod tests {
         let ctx = Context {
             hits: Vec::new(),
             passages: Vec::new(),
+            web: Vec::new(),
         };
         let mut events = Vec::new();
         read_reply(

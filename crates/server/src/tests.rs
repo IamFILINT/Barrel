@@ -143,8 +143,8 @@ async fn settings_refuse_every_key_and_save_thinking_and_search() {
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&saved);
-    assert_eq!(view["chat_model"], "freeauto");
-    assert_eq!(view["default_model"], "freeauto");
+    assert_eq!(view["chat_model"], "combo/auto-general");
+    assert_eq!(view["default_model"], "combo/auto-general");
     assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert!(view["providers"].as_array().unwrap().is_empty());
     assert!(view["search_keys"].as_array().unwrap().is_empty());
@@ -160,8 +160,8 @@ async fn legacy_model_and_provider_settings_are_ignored() {
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&saved);
-    assert_eq!(view["chat_model"], "freeauto");
-    assert_eq!(view["default_model"], "freeauto");
+    assert_eq!(view["chat_model"], "combo/auto-general");
+    assert_eq!(view["default_model"], "combo/auto-general");
     assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert_eq!(view["model_server"], serde_json::Value::Null);
     assert!(view["providers"].as_array().unwrap().is_empty());
@@ -462,7 +462,7 @@ async fn settings_persist_thinking_and_ocr_script_but_not_byok() {
     let saved = call(addr, "PUT", "/api/settings", t, body).await;
     assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
     let view = json_body(&call(addr, "GET", "/api/settings", t, "").await);
-    assert_eq!(view["chat_model"], "freeauto");
+    assert_eq!(view["chat_model"], "combo/auto-general");
     assert_eq!(view["helper_model"], serde_json::Value::Null);
     assert_eq!(view["ocr_script"], "cyrillic");
     assert_eq!(view["thinking"], "low");
@@ -620,4 +620,152 @@ fn a_fresh_token_is_printed_for_the_one_person_on_the_machine() {
     let fresh = new_token();
     let line = startup_message("127.0.0.1:7477".parse().unwrap(), &fresh, false);
     assert!(line.contains(&fresh), "{line}");
+}
+
+#[tokio::test]
+async fn tools_run_write_tools_only_after_confirmation() {
+    let (addr, _) = history_notebook("tools").await;
+    let t = Some("right-token");
+    // unconfirmed: needs_confirmation, no note created
+    let body = r#"{"args":{"title":"Tool note","body":"Body"},"confirmed":false}"#;
+    let r = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/create_note",
+            t,
+            body,
+        )
+        .await,
+    );
+    assert_eq!(r["needs_confirmation"], true);
+    let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
+    assert!(list.as_array().unwrap().is_empty());
+
+    // confirmed: creates the note
+    let body = r#"{"args":{"title":"Tool note","body":"Body"},"confirmed":true}"#;
+    let r = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/create_note",
+            t,
+            body,
+        )
+        .await,
+    );
+    assert_eq!(r["ok"], true);
+    assert_eq!(r["needs_confirmation"], false);
+    let list = json_body(&call(addr, "GET", "/api/notebooks/history/notes", t, "").await);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn study_set_tools_run_over_the_tools_api() {
+    let (addr, _) = history_notebook("study-tools").await;
+    let t = Some("right-token");
+    let studio = std::env::temp_dir()
+        .join(format!("bowerbird-study-tools-{}", std::process::id()))
+        .join("library/history/studio");
+    std::fs::create_dir_all(&studio).unwrap();
+    let set = concat!(
+        r#"{"kind":"flashcards","title":"Deck","created":1,"model":"m","#,
+        r#""difficulty":"medium"}"#,
+    );
+    std::fs::write(studio.join("s1.json"), set).unwrap();
+
+    let tools = json_body(&call(addr, "GET", "/api/notebooks/history/tools", t, "").await);
+    let names: Vec<&str> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["name"].as_str())
+        .collect();
+    for name in [
+        "list_study_sets",
+        "get_study_set",
+        "delete_study_set",
+        "create_study_set",
+        "create_report",
+    ] {
+        assert!(names.contains(&name), "missing {name}: {names:?}");
+    }
+
+    let listed = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/list_study_sets",
+            t,
+            r#"{"args":{}}"#,
+        )
+        .await,
+    );
+    assert_eq!(listed["ok"], true);
+    assert_eq!(listed["output"]["study_sets"][0]["id"], "s1");
+
+    let got = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/get_study_set",
+            t,
+            r#"{"args":{"id":"s1"}}"#,
+        )
+        .await,
+    );
+    assert_eq!(got["ok"], true);
+    assert_eq!(got["output"]["title"], "Deck");
+
+    let asked = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/delete_study_set",
+            t,
+            r#"{"args":{"id":"s1"},"confirmed":false}"#,
+        )
+        .await,
+    );
+    assert_eq!(asked["needs_confirmation"], true);
+    assert!(studio.join("s1.json").exists());
+
+    let deleted = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/delete_study_set",
+            t,
+            r#"{"args":{"id":"s1"},"confirmed":true}"#,
+        )
+        .await,
+    );
+    assert_eq!(deleted["ok"], true);
+    assert!(!studio.join("s1.json").exists());
+
+    let empty = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/tools/list_study_sets",
+            t,
+            r#"{"args":{}}"#,
+        )
+        .await,
+    );
+    assert!(empty["output"]["study_sets"].as_array().unwrap().is_empty());
+
+    let restored = json_body(
+        &call(
+            addr,
+            "POST",
+            "/api/notebooks/history/studio/s1/restore",
+            t,
+            "",
+        )
+        .await,
+    );
+    assert_eq!(restored["id"], "s1");
+    assert_eq!(restored["title"], "Deck");
+    assert!(studio.join("s1.json").exists());
 }

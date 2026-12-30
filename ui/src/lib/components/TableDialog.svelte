@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Dialog from './Dialog.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		oncreate
@@ -26,24 +27,24 @@
 	}
 </script>
 
-<Dialog bind:this={dialog} title="New table">
+<Dialog bind:this={dialog} title={t('table.title')}>
 	<form class="form" onsubmit={submit}>
 		<div class="field">
-			<label for="table-describe">What should the table collect?</label>
+			<label for="table-describe">{t('table.describe_label')}</label>
 			<textarea
 				id="table-describe"
 				rows="3"
 				bind:this={field}
 				bind:value={describe}
-				placeholder="For example: battles, with date, place, commanders, and outcome"
+				placeholder={t('table.describe_placeholder')}
 			></textarea>
 		</div>
 		<div class="field">
-			<label for="table-topic">Topic, if you want to focus on one</label>
-			<input id="table-topic" bind:value={topic} placeholder="Leave empty to cover every source" />
+			<label for="table-topic">{t('report.topic')}</label>
+			<input id="table-topic" bind:value={topic} placeholder={t('report.topic_placeholder')} />
 		</div>
-		<p class="hint">Each row links to the passage it comes from. Cells stay empty where the sources don't say.</p>
-		<button class="submit" disabled={!describe.trim()}>Build the table</button>
+		<p class="hint">{t('table.hint')}</p>
+		<button class="submit" disabled={!describe.trim()}>{t('table.submit')}</button>
 	</form>
 </Dialog>
 

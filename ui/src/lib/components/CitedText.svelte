@@ -2,6 +2,7 @@
 	import type { Citation, Piece, Source } from '#lib/api.ts';
 	import { citeRuns, joinPieces, parse } from '#lib/markdown.ts';
 	import { domain, siteName, webRefs } from '#lib/webref.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import Mark, { clip } from './Mark.svelte';
 	import Rich from './Rich.svelte';
 
@@ -71,7 +72,7 @@
 {#if apparatus && joined.groups.length}
 	<!-- On narrow screens there is no margin; the quotes follow the text,
 	     as the apparatus does under the text of a printed edition. -->
-	<ol class="apparatus" aria-label="Quotes in this text">
+	<ol class="apparatus" aria-label={t('cited.quotes_label')}>
 		{#each joined.groups as _, group (group)}
 			{@const cited = groupCitations(group)}
 			{@const page = groupPage(cited)}

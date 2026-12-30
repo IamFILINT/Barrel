@@ -89,18 +89,151 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
 
+  linux-desktop-release:
+    name: Linux desktop release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake clang libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf libfuse2t64
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          env-vars: GGML
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm --prefix ui ci
+      - run: scripts/fetch-pdfium.sh
+      - run: npm --prefix ui run build
+      - name: Build Linux desktop bundles
+        run: >-
+          ui/node_modules/.bin/tauri build
+          --config crates/desktop/tauri.conf.json
+          --config '{"build":{"beforeBuildCommand":""}}'
+          --ci
+      - name: Prepare release files
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION//\//-}"
+          mkdir -p dist
+          shopt -s nullglob
+          FILES=(target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage)
+          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::No Linux desktop bundle produced"; exit 1; }
+          for f in "${FILES[@]}"; do
+            cp "$f" "dist/barrel-${VERSION}-linux-$(basename "$f")"
+          done
+          (cd dist && sha256sum ./* > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: barrel-linux-desktop-release
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  windows-desktop-release:
+    name: Windows desktop release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake clang-19 lld-19 llvm-19 nasm zip
+          # The Windows SDK headers need Clang 19 or newer; make the versioned
+          # tools the defaults cargo-xwin and CMake look for.
+          for tool in clang clang++ clang-cl; do
+            src="/usr/bin/${tool}-19"
+            if [ "$tool" = clang-cl ]; then src="/usr/bin/clang-cl-19"; fi
+            sudo ln -sf "$src" "/usr/local/bin/${tool}"
+          done
+          for tool in lld-link llvm-ar llvm-lib llvm-mt llvm-nm llvm-objcopy llvm-ranlib llvm-rc llvm-strip; do
+            sudo ln -sf "/usr/bin/${tool}-19" "/usr/local/bin/${tool}"
+          done
+      - run: rustup toolchain install && rustup target add x86_64-pc-windows-msvc
+      - run: cargo install cargo-xwin --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          env-vars: GGML
+          target-dir: target/xwin
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm --prefix ui ci
+      - run: npm --prefix ui run build
+      - name: Build Windows desktop
+        run: scripts/windows.sh --ci
+      - name: Prepare release files
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION//\//-}"
+          mkdir -p dist
+          (cd dist && zip -qr "barrel-${VERSION}-windows-x64.zip" bowerbird-windows)
+          (cd dist && sha256sum ./*.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: barrel-windows-desktop-release
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: android-release
+    needs: [android-release, linux-desktop-release, windows-desktop-release]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      # Each artifact ships its own SHA256SUMS, so extract them separately and
+      # write one combined checksum file for every released asset.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: barrel-android-release
-          path: artifacts
+          path: downloaded/android
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: barrel-linux-desktop-release
+          path: downloaded/linux
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: barrel-windows-desktop-release
+          path: downloaded/windows
+      - name: Assemble release files
+        run: |
+          mkdir -p artifacts
+          find downloaded/android downloaded/linux downloaded/windows \
+            -maxdepth 1 -type f ! -name SHA256SUMS -exec cp {} artifacts/ \;
+          (cd artifacts && sha256sum -- ./* > ../SHA256SUMS)
+          mv SHA256SUMS artifacts/
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: artifacts/**/*

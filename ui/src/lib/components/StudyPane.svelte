@@ -5,6 +5,7 @@
 	import { ago } from '#lib/format.ts';
 	import { clip } from './Mark.svelte';
 	import Sheet from './Sheet.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		slug,
@@ -50,14 +51,12 @@
 		}
 	});
 
-	const DIFFICULTY = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
-	const FORMAT: Record<AudioFormat, string> = {
-		'deep-dive': 'Deep dive',
-		brief: 'Brief',
-		critique: 'Critique',
-		debate: 'Debate'
-	};
-	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+	const countRows = (n: number) =>
+		n === 1 ? t('content.row_one') : t('content.rows', { count: n });
+	const countCards = (n: number) =>
+		n === 1 ? t('content.card_one') : t('content.cards', { count: n });
+	const countQuestions = (n: number) =>
+		n === 1 ? t('content.question_one') : t('content.questions', { count: n });
 
 	// Flashcards: a queue of card positions. Missed cards go to the back of
 	// the queue and come round again before the session ends.
@@ -116,7 +115,7 @@
 		const field = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 		const source = (c: Citation | null) => (c?.source_id ? (sources.get(c.source_id)?.title ?? '') : '');
 		const lines = [
-			[...table.columns, 'Source', 'Quote'].map(field).join(','),
+			[...table.columns, t('study.source'), t('study.quote')].map(field).join(','),
 			...table.rows.map((r) => [...r.cells, source(r.citation), r.citation?.quote ?? ''].map(field).join(','))
 		];
 		const link = document.createElement('a');
@@ -211,7 +210,7 @@
 	const where = (c: Citation | null) => {
 		if (!c) return '';
 		const source = c.source_id ? sources.get(c.source_id) : undefined;
-		return [source?.title ?? 'a removed source', c.page ? `p. ${c.page}` : ''].filter(Boolean).join(', ');
+		return [source?.title ?? t('study.removed_source'), c.page ? `p. ${c.page}` : ''].filter(Boolean).join(', ');
 	};
 </script>
 
@@ -222,46 +221,51 @@
 		<button class="cited" onclick={(e) => onopen([citation], e.currentTarget)}>
 			<span class="siglum">{citation.letter}{#if !citation.verified}†{/if}</span>
 			{where(citation)}: “{clip(citation.quote, 90)}”
-			{#if !citation.verified}<span class="doubt">Not found in the source.</span>{/if}
+			{#if !citation.verified}<span class="doubt">{t('mark.not_found')}</span>{/if}
 		</button>
 	{/if}
 {/snippet}
 
 <Sheet
-	label={set?.title ?? 'Study set'}
+	label={set?.title ?? t('study.set_label')}
 	{modal}
 	wide={wide && set?.kind === 'table'}
 	closeLabel={set?.kind === 'quiz'
-		? 'Close quiz'
+		? t('study.close_quiz')
 		: set?.kind === 'table'
-			? 'Close table'
+			? t('study.close_table')
 			: set?.kind === 'audio'
-				? 'Close audio overview'
-				: 'Close flashcards'}
+				? t('study.close_audio')
+				: t('study.close_flashcards')}
 	{onclose}
 >
 	{#snippet heading()}
-		<h2>{set?.title ?? 'Opening…'}</h2>
+		<h2>{set?.title ?? t('note.opening')}</h2>
 		{#if set}
 			<p class="meta">
 				{#if set.kind === 'table'}
-					{count(set.table?.rows.length ?? 0, 'row', 'rows')}{#if set.topic}, on {set.topic}{/if}
+					{countRows(set.table?.rows.length ?? 0)}{#if set.topic}, {t('study.on_topic', { topic: set.topic })}{/if}
 				{:else if set.kind === 'audio' && set.audio}
-					{FORMAT[set.audio.format]}{#if set.audio.seconds}, {Math.max(1, Math.round(set.audio.seconds / 60))} min{/if}{#if set.topic},
-						on {set.topic}{/if}
+					{t(`study.format.${set.audio.format}`)}{#if set.audio.seconds}, {t('study.min', {
+						count: Math.max(1, Math.round(set.audio.seconds / 60))
+					})}{/if}{#if set.topic}, {t('study.on_topic', { topic: set.topic })}{/if}
 				{:else}
-					{set.kind === 'flashcards' ? count(set.cards?.length ?? 0, 'card', 'cards') : count(set.questions?.length ?? 0, 'question', 'questions')},
-					{DIFFICULTY[set.difficulty].toLowerCase()}{#if set.topic}, on {set.topic}{/if}
+					{set.kind === 'flashcards' ? countCards(set.cards?.length ?? 0) : countQuestions(set.questions?.length ?? 0)},
+					{t(`study.${set.difficulty}`).toLowerCase()}{#if set.topic}, {t('study.on_topic', { topic: set.topic })}{/if}
 				{/if}
 			</p>
 			{#if !confirming}
 				<p class="actions">
-					{#if set.kind === 'flashcards'}<button class="action" onclick={exportForAnki}>Export for Anki</button>{/if}
+					{#if set.kind === 'flashcards'}<button class="action" onclick={exportForAnki}
+							>{t('study.export_anki')}</button
+						>{/if}
 					{#if set.kind === 'table'}
-						<button class="action" onclick={exportCsv}>Export as CSV</button>
-						<button class="action wide-toggle" onclick={() => (wide = !wide)}>{wide ? 'Narrower' : 'Wider'}</button>
+						<button class="action" onclick={exportCsv}>{t('study.export_csv')}</button>
+						<button class="action wide-toggle" onclick={() => (wide = !wide)}
+							>{wide ? t('study.narrower') : t('study.wider')}</button
+						>
 					{/if}
-					<button class="action" onclick={() => (confirming = true)}>Delete</button>
+					<button class="action" onclick={() => (confirming = true)}>{t('delete')}</button>
 				</p>
 			{/if}
 		{/if}
@@ -269,10 +273,10 @@
 	{#snippet top()}
 		{#if confirming}
 			<div class="confirm" role="alert">
-				<p>Delete {set?.title}? Its progress goes with it.</p>
+				<p>{t('study.delete_confirm', { title: set?.title ?? '' })}</p>
 				<p class="actions">
-					<button class="action" onclick={remove}>Delete</button>
-					<button class="action quiet" onclick={() => (confirming = false)}>Cancel</button>
+					<button class="action" onclick={remove}>{t('delete')}</button>
+					<button class="action quiet" onclick={() => (confirming = false)}>{t('cancel')}</button>
 				</p>
 			</div>
 		{/if}
@@ -297,7 +301,7 @@
 				<thead>
 					<tr>
 						{#each set.table.columns as column, i (i)}<th scope="col">{column}</th>{/each}
-						<th scope="col"><span class="visually-hidden">Source</span></th>
+						<th scope="col"><span class="visually-hidden">{t('study.source')}</span></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -310,7 +314,10 @@
 									<button
 										class="siglum-button"
 										class:unverified={!c.verified}
-										aria-label="Source {c.letter}{c.verified ? '' : ', quote not found'}: {c.quote}"
+										aria-label={t('study.source_label', {
+											letter: c.letter,
+											quote: c.quote
+										}) + (c.verified ? '' : t('study.quote_not_found'))}
 										title={c.quote}
 										onclick={(e) => onopen([c], e.currentTarget)}>{c.letter}{#if !c.verified}†{/if}</button
 									>
@@ -323,58 +330,76 @@
 		</div>
 	{:else if set?.kind === 'flashcards' && set.cards}
 		{#if card}
-			<p class="progress">{reviewed} done, {queue.length} to go</p>
+			<p class="progress">{t('study.progress_cards', { done: reviewed, left: queue.length })}</p>
 			<p class="front">{card.front}</p>
 			{#if shown}
 				<p class="back">{card.back}</p>
 				{@render cited(card.citation)}
 				<div class="grade">
-					<button class="secondary" onclick={() => grade(false)}>Again <kbd>1</kbd></button>
-					<button class="primary" bind:this={gotIt} onclick={() => grade(true)}>Got it <kbd>2</kbd></button>
+					<button class="secondary" onclick={() => grade(false)}>{t('study.again')} <kbd>1</kbd></button>
+					<button class="primary" bind:this={gotIt} onclick={() => grade(true)}
+						>{t('study.got_it')} <kbd>2</kbd></button
+					>
 				</div>
-				<button class="link" onclick={() => onask(`Explain this: ${card.front}`)}>Ask about this card</button>
+				<button class="link" onclick={() => onask(t('study.ask_card_q', { front: card.front }))}
+					>{t('study.ask_card')}</button
+				>
 			{:else}
-				<button class="primary reveal" bind:this={reveal} onclick={showAnswer}>Show answer</button>
+				<button class="primary reveal" bind:this={reveal} onclick={showAnswer}
+					>{t('study.show_answer')}</button
+				>
 				<p class="hint">
-					Say the answer to yourself first.{' '}<span class="keys">Space shows it; then 1 for again, 2 for got it.</span>
+					{t('study.say_hint_before')}{' '}<span class="keys">{t('study.keys_hint')}</span>
 				</p>
 			{/if}
 		{:else}
 			<div class="end">
 				{#if session === 'none'}
-					<p>Nothing is due right now.</p>
+					<p>{t('study.nothing_due')}</p>
 				{:else}
 					<p>
-						Done. {knewCount} known, {reviewed - knewCount} to practise again; you went through
-						{count(reviewed, 'card', 'cards')}.
+						{t('study.done_summary', {
+							known: knewCount,
+							again: reviewed - knewCount,
+							cards: countCards(reviewed)
+						})}
 					</p>
 				{/if}
-				{#if nextDue}<p class="hint">The next card comes back {ago(nextDue)}.</p>{/if}
-				<button class="primary" onclick={() => startCards('all')}>Go through all {set.cards.length} cards</button>
+				{#if nextDue}<p class="hint">{t('study.next_due', { when: ago(nextDue) })}</p>{/if}
+				<button class="primary" onclick={() => startCards('all')}
+					>{t('study.go_through_all', { count: set.cards.length })}</button
+				>
 			</div>
 		{/if}
 	{:else if set?.kind === 'quiz' && set.questions}
 		{#if finished}
 			<div class="end">
-				<p class="score">{score} of {set.questions.length} right.</p>
-				{#if set.attempts && set.attempts.length > 1}<p class="hint">Your best is {best} of {set.questions.length}.</p>{/if}
+				<p class="score">{t('study.score', { score, total: set.questions.length })}</p>
+				{#if set.attempts && set.attempts.length > 1}
+					<p class="hint">{t('study.best', { best, total: set.questions.length })}</p>
+				{/if}
 				<ol class="review">
 					{#each set.questions as q, i (i)}
 						<li class:wrong={answers[i] !== q.answer}>
 							<p class="review-q">{q.question}</p>
 							<p class="review-a">
-								{#if answers[i] === q.answer}Right: {q.choices[q.answer]}{:else}
-									The answer is {q.choices[q.answer]}{#if answers[i] !== null}; you picked {q.choices[answers[i]!]}{/if}.
+								{#if answers[i] === q.answer}
+									{t('study.right_answer', { answer: q.choices[q.answer] })}
+								{:else}
+									{t('study.the_answer', { answer: q.choices[q.answer] })}{#if answers[i] !== null}{t(
+											'study.you_picked',
+											{ picked: q.choices[answers[i]!] }
+										)}{/if}.
 								{/if}
 							</p>
 							{#if answers[i] !== q.answer}{@render cited(q.citation)}{/if}
 						</li>
 					{/each}
 				</ol>
-				<button class="primary" onclick={retake}>Take it again</button>
+				<button class="primary" onclick={retake}>{t('study.take_again')}</button>
 			</div>
 		{:else if question}
-			<p class="progress">Question {at + 1} of {set.questions.length}</p>
+			<p class="progress">{t('study.question_progress', { at: at + 1, total: set.questions.length })}</p>
 			<p class="front">{question.question}</p>
 			<ol class="choices">
 				{#each question.choices as choice, i (i)}
@@ -396,13 +421,15 @@
 				{#if hint}
 					<p class="hint">{question.hint}</p>
 				{:else if question.hint}
-					<button class="link" onclick={() => (hint = true)}>Show a hint</button>
+					<button class="link" onclick={() => (hint = true)}>{t('study.show_hint')}</button>
 				{/if}
 			{:else}
-				<p class="verdict" role="status">{picked === question.answer ? 'Right.' : 'Not quite.'} {question.explanation}</p>
+				<p class="verdict" role="status">
+					{picked === question.answer ? t('study.right') : t('study.not_quite')} {question.explanation}
+				</p>
 				{@render cited(question.citation)}
 				<button class="primary" bind:this={nextButton} onclick={next}>
-					{at + 1 < set.questions.length ? 'Next question' : 'See your score'}
+					{at + 1 < set.questions.length ? t('study.next_question') : t('study.see_score')}
 				</button>
 			{/if}
 		{/if}

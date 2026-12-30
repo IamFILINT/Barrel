@@ -4,12 +4,18 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use sha2::{Digest, Sha256};
 
 use crate::Result;
+use crate::chunk;
+use crate::doc;
 use crate::embed::Embedder;
 use crate::index::{ChunkRow, Hit, Index, query_terms};
-use crate::notebook::{Notebook, Source};
+use crate::notebook::{Notebook, Source, letter_for};
+use crate::pdf;
+use crate::web;
 
 pub const HITS: usize = 8;
 /// Keyword candidates considered when ranking.
@@ -40,10 +46,123 @@ pub struct Passage {
     pub text: String,
 }
 
+/// A web page cited from evidence fetched for one question. Search results
+/// are not notebook sources: they answer the question that found them and
+/// stay out of the notebook until the reader saves one.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WebSource {
+    /// `web-` plus the first 12 hex digits of the address's SHA-256, so the
+    /// same page is named the same way in every answer that cites it.
+    pub id: String,
+    /// The letter its passages are cited by, following the notebook's.
+    pub letter: String,
+    pub title: String,
+    pub url: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct Context {
     pub hits: Vec<Hit>,
     pub passages: Vec<Passage>,
+    /// Web evidence beside the notebook's own passages.
+    pub web: Vec<WebSource>,
+}
+
+/// The id a fetched page is cited by before it joins the notebook.
+pub fn web_source_id(url: &str) -> String {
+    let digest = Sha256::digest(url.as_bytes());
+    let hex: String = digest[..6].iter().map(|b| format!("{b:02x}")).collect();
+    format!("web-{hex}")
+}
+
+/// Outline lines for fetched pages, in the notebook outline's wording.
+pub fn web_outline(web: &[WebSource]) -> String {
+    let mut out = String::new();
+    for source in web {
+        let origin = reqwest::Url::parse(&source.url)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned))
+            .map(|host| format!(", from the web at {host}"))
+            .unwrap_or_default();
+        out.push_str(&format!(
+            "{}. {} (Web{origin})\n",
+            source.letter, source.title
+        ));
+    }
+    out
+}
+
+/// Passages and source records for pages a web search fetched, lettered
+/// after the notebook's own sources. A page that yields no readable text
+/// joins `failures` with its reason, so one bad page costs only itself.
+pub fn web_evidence(
+    pages: Vec<(String, web::Page)>,
+    first_letter: usize,
+) -> (Vec<Passage>, Vec<WebSource>, Vec<(String, String)>) {
+    let mut passages = Vec::new();
+    let mut sources = Vec::new();
+    let mut failures = Vec::new();
+    for (url, page) in pages {
+        let extracted = if let Some(video) = &page.transcript {
+            Ok((
+                video.title.clone(),
+                doc::markdown(video.markdown.clone()),
+                true,
+            ))
+        } else if page.is_pdf() {
+            let title = pdf::title(&page.bytes).unwrap_or_else(|| web::file_name(&url));
+            pdf::extract_bytes(&page.bytes).map(|doc| (title, doc, false))
+        } else {
+            page.html()
+                .and_then(|html| web::extract(&html, Some(&url)))
+                .map(|(title, mut doc)| {
+                    // Figures aren't saved for one answer; their marks would
+                    // only reach the model as replacement characters.
+                    doc.take_marks();
+                    (
+                        if title.trim().is_empty() {
+                            url.clone()
+                        } else {
+                            title
+                        },
+                        doc,
+                        true,
+                    )
+                })
+        };
+        let (title, doc, markdown) = match extracted {
+            Ok(extracted) => extracted,
+            Err(e) => {
+                failures.push((url, e.to_string()));
+                continue;
+            }
+        };
+        let chunks = chunk::split(&doc, markdown);
+        if chunks.is_empty() {
+            failures.push((url, "No readable text could be read from this page.".into()));
+            continue;
+        }
+        let letter = letter_for(first_letter + sources.len());
+        let id = web_source_id(&url);
+        for chunk in chunks {
+            passages.push(Passage {
+                label: format!("{letter}{}", chunk.ord),
+                source_id: id.clone(),
+                ord: chunk.ord,
+                page_start: chunk.page_start,
+                page_end: chunk.page_end,
+                section: chunk.section,
+                text: chunk.text,
+            });
+        }
+        sources.push(WebSource {
+            id,
+            letter,
+            title,
+            url,
+        });
+    }
+    (passages, sources, failures)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,6 +238,7 @@ pub fn gather(
     Ok(Context {
         passages: picker.into_passages(nb, chat_excluded),
         hits,
+        web: Vec::new(),
     })
 }
 
@@ -209,6 +329,7 @@ pub fn gather_overview(index: &Index, nb: &Notebook, chat_excluded: &[String]) -
     Ok(Context {
         passages: picker.into_passages(nb, chat_excluded),
         hits: Vec::new(),
+        web: Vec::new(),
     })
 }
 
@@ -369,6 +490,7 @@ pub fn gather_with_sections(
     Ok(Context {
         passages: picker.into_passages(nb, chat_excluded),
         hits,
+        web: Vec::new(),
     })
 }
 

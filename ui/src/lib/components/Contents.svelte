@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { ChatSummary, NoteSummary, Progress, Source, StudyKind, StudySummary } from '#lib/api.ts';
 	import { embeddingNote, readingNote, sourceMeta, transcribingNote } from '#lib/format.ts';
 	import { closeOnBack, popLayer, pushLayer } from '#lib/layers.svelte.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		sources,
@@ -18,6 +20,9 @@
 		writing = [],
 		reports = [],
 		open = $bindable(false),
+		/** Bumped to bring focus to the sources list when the column is already shown. */
+		reveal = 0,
+		oncollapse,
 		onadd,
 		onopen,
 		onexclude,
@@ -53,6 +58,10 @@
 		reports?: string[];
 		/** Below the three-column width, the contents open over the page. */
 		open?: boolean;
+		/** From this width the contents are a column; below it they open over the page. */
+		reveal?: number;
+		/** Collapses the column on wide screens. */
+		oncollapse?: () => void;
 		onadd: () => void;
 		onopen: (source: Source) => void;
 		onexclude: (sources: Source[], excluded: boolean) => void;
@@ -72,47 +81,69 @@
 			? embedding.done / embedding.total
 			: null
 	);
-	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+	const wide = new MediaQuery('min-width: 1240px');
+	const countQuestions = (n: number) =>
+		n === 1 ? t('content.question_one') : t('content.questions', { count: n });
 	function studyMeta(s: StudySummary): string {
 		switch (s.kind) {
 			case 'flashcards':
-				return `${count(s.count, 'card', 'cards')}${s.due ? `, ${s.due} due` : ''}`;
+				return `${s.count === 1 ? t('content.card_one') : t('content.cards', { count: s.count })}${
+					s.due ? `, ${t('content.due', { count: s.due })}` : ''
+				}`;
 			case 'quiz':
-				return `${count(s.count, 'question', 'questions')}${s.best !== null ? `, best score ${s.best} of ${s.count}` : ''}`;
+				return `${countQuestions(s.count)}${
+					s.best !== null ? `, ${t('content.best_score', { best: s.best, total: s.count })}` : ''
+				}`;
 			case 'table':
-				return `Table, ${count(s.count, 'row', 'rows')}`;
+				return t('content.table_meta', {
+					rows: s.count === 1 ? t('content.row_one') : t('content.rows', { count: s.count })
+				});
 			case 'slides':
-				return count(s.count, 'slide', 'slides');
+				return s.count === 1 ? t('content.slide_one') : t('content.slides_count', { count: s.count });
 			case 'mindmap':
-				return 'Mind map';
+				return t('content.mind_map');
 			case 'infographic':
-				return 'Infographic';
+				return t('content.infographic');
 			case 'audio':
-				return s.seconds ? `Audio, ${Math.max(1, Math.round(s.seconds / 60))} min` : 'Audio, recording…';
+				return s.seconds
+					? t('content.audio_minutes', { count: Math.max(1, Math.round(s.seconds / 60)) })
+					: t('content.audio_recording');
 		}
 	}
-	const WRITING = {
-		flashcards: 'Writing flashcards…',
-		quiz: 'Writing a quiz…',
-		mindmap: 'Drawing a mind map…',
-		table: 'Building a table…',
-		slides: 'Making slides…',
-		infographic: 'Laying out an infographic…',
-		audio: 'Writing an audio overview…'
-	};
+	const writingLabel = (kind: StudyKind) => `${t(`studio.writing.${kind}`)}…`;
+	/** Work the notebook is doing right now, from real state only. */
+	const activity = $derived.by(() => {
+		const items: string[] = [];
+		for (const name of pending) items.push(t('content.activity_adding', { name }));
+		for (const source of sources) {
+			if (source.error) items.push(`${source.title}: ${source.error}`);
+			else if (source.transcribing) items.push(`${source.title}: ${transcribingNote(source.transcribing)}`);
+			else if (source.reading) items.push(`${source.title}: ${readingNote(source.reading)}`);
+		}
+		if (embedding) items.push(embeddingNote(embedding));
+		for (const run of writing) {
+			items.push(`${writingLabel(run.kind)}${run.detail ? ` (${run.detail})` : ''}`);
+		}
+		for (const name of reports) items.push(t('content.writing_report', { name }));
+		return items;
+	});
+	function jump(id: string) {
+		document.getElementById(id)?.scrollIntoView({ block: 'start' });
+	}
 
 	let panel = $state<HTMLElement>();
 	let toggle = $state<HTMLButtonElement>();
 	let returnTo: HTMLElement | null = null;
 
 	// Opened over the page, the contents take focus and a history entry, and
-	// give focus back on closing.
+	// give focus back on closing. As a column they are always on the page, so
+	// they need neither.
 	$effect(() => {
-		if (open) {
+		if (open && !wide.current) {
 			returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			toggle?.focus();
 			pushLayer('contents');
-		} else if (returnTo) {
+		} else if ((!open || wide.current) && returnTo) {
 			const target = returnTo;
 			returnTo = null;
 			if (!panel?.contains(document.activeElement) && document.activeElement !== document.body) return;
@@ -120,9 +151,18 @@
 		}
 	});
 
-	closeOnBack('contents', () => open, () => (open = false));
+	// The composer's source count brings focus to the sources list when the
+	// column is already on screen.
+	let seenReveal = 0;
 	$effect(() => {
-		if (!open) popLayer('contents');
+		if (reveal === seenReveal) return;
+		seenReveal = reveal;
+		if (wide.current) panel?.querySelector<HTMLElement>('.sources-part .source')?.focus();
+	});
+
+	closeOnBack('contents', () => open && !wide.current, () => (open = false));
+	$effect(() => {
+		if (!open || wide.current) popLayer('contents');
 	});
 
 	/** Runs an action from the list, closing the contents first, so a sheet the
@@ -131,7 +171,7 @@
 		<A extends unknown[]>(action: (...args: A) => void) =>
 		async (...args: A) => {
 			open = false;
-			await popLayer('contents');
+			if (!wide.current) await popLayer('contents');
 			action(...args);
 		};
 </script>
@@ -145,17 +185,36 @@
 	}}
 />
 
-{#if open}<button class="scrim" aria-label="Close contents" tabindex="-1" onclick={() => (open = false)}></button>{/if}
-<aside class="contents" class:open aria-label="Contents" {inert} bind:this={panel}>
+{#if open}<button class="scrim" aria-label={t('content.close_scrim')} tabindex="-1" onclick={() => (open = false)}></button>{/if}
+<aside class="contents" class:open aria-label={t('content.title')} {inert} bind:this={panel}>
 	{#if ready}
-		<section class="part sources-part">
-			{#if sources.length || pending.length}<h2>Sources</h2>{/if}
+		<div class="panel-tools">
+			<nav class="jump" aria-label={t('content.sections')}>
+				<button onclick={() => jump('contents-sources')}>{t('content.sources')}</button>
+				{#if sources.length}
+					<button onclick={() => jump('contents-study')}>{t('content.study')}</button>
+					<button onclick={() => jump('contents-notes')}>{t('content.notes')}</button>
+				{/if}
+				{#if chats.length}
+					<button onclick={() => jump('contents-conversations')}>{t('content.conversations')}</button>
+				{/if}
+				<button onclick={() => jump('contents-activity')}>{t('content.activity')}</button>
+			</nav>
+			{#if oncollapse}
+				<button class="collapse" onclick={oncollapse}>{t('content.collapse')}</button>
+			{/if}
+		</div>
+		<section class="part sources-part" id="contents-sources">
+			{#if sources.length || pending.length}<h2>{t('content.sources')}</h2>{/if}
 			<ol>
 				{#each sources as source (source.id)}
 					<li class:active={source.id === active} class:fresh={fresh.has(source.id)} class:off={source.excluded}>
 						<button
 							class="source"
-							aria-label="{source.title}, source {source.letter}{source.excluded ? ', switched off' : ''}"
+							aria-label="{t('content.source_label', {
+								title: source.title,
+								letter: source.letter
+							})}{source.excluded ? `, ${t('content.switched_off')}` : ''}"
 							aria-current={source.id === active ? 'true' : undefined}
 							onclick={() => pick(onopen)(source)}
 						>
@@ -173,12 +232,12 @@
 								{/if}
 							</span>
 						</button>
-						<label class="switch" title="Use in answers and study sets">
+						<label class="switch" title={t('content.use_title')}>
 							<input
 								class="check quiet"
 								type="checkbox"
 								checked={!source.excluded}
-								aria-label="Use {source.title} in answers"
+								aria-label={t('content.use_source', { title: source.title })}
 								onchange={(e) => onexclude([source], !e.currentTarget.checked)}
 							/>
 						</label>
@@ -189,7 +248,7 @@
 						<span class="siglum" aria-hidden="true"></span>
 						<span class="info">
 							<span class="title">{name}</span>
-							<span class="meta">Adding…</span>
+							<span class="meta">{t('content.adding')}</span>
 							<span class="progress" aria-hidden="true"></span>
 						</span>
 					</li>
@@ -203,16 +262,20 @@
 			{/if}
 			{#if off.length}
 				<p class="off-note">
-					{off.length === sources.length ? 'All' : off.length} switched off.
-					<button class="link" onclick={() => onexclude(off, false)}>Switch all on</button>
+					{off.length === sources.length
+						? t('content.off_all')
+						: t('content.off_count', { count: off.length })}
+					<button class="link" onclick={() => onexclude(off, false)}>{t('content.switch_on_all')}</button>
 				</p>
 			{/if}
-			<button class="add" onclick={pick(onadd)} aria-label="Add sources"><span aria-hidden="true">+</span> Add a source</button>
+			<button class="add" onclick={pick(onadd)} aria-label={t('add_sources')}
+				><span aria-hidden="true">+</span> {t('content.add_source')}</button
+			>
 		</section>
 
 		{#if sources.length}
-			<section class="part">
-				<h2>Study</h2>
+			<section class="part" id="contents-study">
+				<h2>{t('content.study')}</h2>
 				{#if studies.length || writing.length}
 					<ul>
 						{#each studies as set (set.id)}
@@ -225,7 +288,7 @@
 						{/each}
 						{#each writing as run, i (i)}
 							<li class="pending">
-								<span class="title">{WRITING[run.kind]}</span>
+								<span class="title">{writingLabel(run.kind)}</span>
 								{#if run.detail}<span class="meta">{run.detail}</span>{/if}
 								<span class="progress" aria-hidden="true"></span>
 							</li>
@@ -233,22 +296,32 @@
 					</ul>
 				{/if}
 				<p class="adds">
-					<button class="add" onclick={pick(() => onnewstudy('flashcards'))}><span aria-hidden="true">+</span> Flashcards</button>
-					<button class="add" onclick={pick(() => onnewstudy('quiz'))}><span aria-hidden="true">+</span> Quiz</button>
-					<button class="add" onclick={pick(() => onnewstudy('mindmap'))}><span aria-hidden="true">+</span> Mind map</button>
-					<button class="add" onclick={pick(() => onnewstudy('table'))}><span aria-hidden="true">+</span> Table</button>
-					<button class="add" onclick={pick(() => onnewstudy('slides'))}><span aria-hidden="true">+</span> Slides</button>
+					<button class="add" onclick={pick(() => onnewstudy('flashcards'))}
+						><span aria-hidden="true">+</span> {t('content.flashcards')}</button
+					>
+					<button class="add" onclick={pick(() => onnewstudy('quiz'))}
+						><span aria-hidden="true">+</span> {t('content.quiz')}</button
+					>
+					<button class="add" onclick={pick(() => onnewstudy('mindmap'))}
+						><span aria-hidden="true">+</span> {t('content.mind_map')}</button
+					>
+					<button class="add" onclick={pick(() => onnewstudy('table'))}
+						><span aria-hidden="true">+</span> {t('content.table')}</button
+					>
+					<button class="add" onclick={pick(() => onnewstudy('slides'))}
+						><span aria-hidden="true">+</span> {t('content.slides')}</button
+					>
 					<button class="add" onclick={pick(() => onnewstudy('infographic'))}
-						><span aria-hidden="true">+</span> Infographic</button
+						><span aria-hidden="true">+</span> {t('content.infographic')}</button
 					>
 					<button class="add" onclick={pick(() => onnewstudy('audio'))}
-						><span aria-hidden="true">+</span> Audio overview</button
+						><span aria-hidden="true">+</span> {t('content.audio')}</button
 					>
 				</p>
 			</section>
 
-			<section class="part">
-				<h2>Notes</h2>
+			<section class="part" id="contents-notes">
+				<h2>{t('content.notes')}</h2>
 				{#if notes.length || reports.length}
 					<ul>
 						{#each notes as note (note.id)}
@@ -260,21 +333,23 @@
 						{/each}
 						{#each reports as name, i (i)}
 							<li class="pending">
-								<span class="title">Writing a {name}…</span>
+								<span class="title">{t('content.writing_report', { name })}</span>
 								<span class="progress" aria-hidden="true"></span>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 				<p class="adds">
-					<button class="add" onclick={pick(onnewnote)}><span aria-hidden="true">+</span> New note</button>
-					<button class="add" onclick={pick(onnewreport)}><span aria-hidden="true">+</span> Report</button>
+					<button class="add" onclick={pick(onnewnote)}><span aria-hidden="true">+</span> {t('note.new')}</button>
+					<button class="add" onclick={pick(onnewreport)}
+						><span aria-hidden="true">+</span> {t('content.report')}</button
+					>
 				</p>
 			</section>
 
 			{#if chats.length}
-				<section class="part">
-					<h2>Conversations</h2>
+				<section class="part" id="contents-conversations">
+					<h2>{t('content.conversations')}</h2>
 					<ul>
 						{#each chats as summary (summary.id)}
 							<li class:active={summary.id === chat}>
@@ -284,19 +359,33 @@
 									onclick={() => pick(onchat)(summary.id)}
 								>
 									<span class="title">{summary.title}</span>
-									<span class="meta">{count(summary.turns, 'question', 'questions')}</span>
+									<span class="meta">{countQuestions(summary.turns)}</span>
 								</button>
 							</li>
 						{/each}
 					</ul>
 					{#if chat !== null}
-						<button class="add" onclick={pick(onnewchat)}><span aria-hidden="true">+</span> New conversation</button>
+						<button class="add" onclick={pick(onnewchat)}
+							><span aria-hidden="true">+</span> {t('content.new_conversation')}</button
+						>
 					{/if}
 				</section>
 			{/if}
 		{/if}
+		<section class="part activity-part" id="contents-activity">
+			<h2>{t('content.activity')}</h2>
+			{#if activity.length}
+				<ul class="activity">
+					{#each activity as item, i (i)}
+						<li class="activity-item">{item}</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="meta">{t('content.nothing_running')}</p>
+			{/if}
+		</section>
 		<button class="toggle" bind:this={toggle} aria-expanded={open} onclick={() => (open = !open)}>
-			{open ? 'Close' : 'Contents'}
+			{open ? t('content.close') : t('content.title')}
 		</button>
 	{/if}
 </aside>
@@ -311,6 +400,57 @@
 	}
 	.part + .part {
 		margin-top: 2.25rem;
+	}
+	.panel-tools {
+		display: flex;
+		gap: 0.75rem;
+		align-items: baseline;
+		justify-content: space-between;
+		margin: 0 0 1.5rem;
+	}
+	.jump {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.1rem 0.85rem;
+		min-width: 0;
+	}
+	.jump button,
+	.collapse {
+		padding: 0.25rem 0;
+		border: 0;
+		background: none;
+		color: var(--ink-2);
+		font-size: var(--t-xs);
+		font-style: italic;
+		cursor: pointer;
+	}
+	.jump button:hover,
+	.collapse:hover {
+		color: var(--rubric);
+	}
+	.collapse {
+		display: none;
+		flex: none;
+		white-space: nowrap;
+	}
+	@media (min-width: 1240px) {
+		.collapse {
+			display: inline;
+		}
+	}
+	.activity {
+		margin: 0;
+		padding: 0;
+	}
+	.activity-item {
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+	}
+	.activity-item + .activity-item {
+		margin-top: 0.35rem;
+	}
+	.part[id] {
+		scroll-margin-top: 4rem;
 	}
 	h2 {
 		margin: 0 0 0.75rem;
@@ -565,6 +705,7 @@
 			background: var(--page);
 		}
 		.contents:not(.open) .part:not(.sources-part),
+		.contents:not(.open) .panel-tools,
 		.contents:not(.open) h2,
 		.contents:not(.open) .info,
 		.contents:not(.open) .switch,

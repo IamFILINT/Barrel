@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Citation, Piece, Source } from '#lib/api.ts';
 	import CitedText from './CitedText.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 	import Sheet from './Sheet.svelte';
 
 	let {
@@ -53,7 +54,7 @@
 	}
 </script>
 
-<Sheet label="Writing {title}" mark="¶" {modal} closeLabel="Close the draft" {onclose}>
+<Sheet label={t('draft.writing_label', { title })} mark="¶" {modal} closeLabel={t('draft.close')} {onclose}>
 	{#snippet heading()}
 		<h2>{title}</h2>
 		<p class="meta" role="status">
@@ -61,10 +62,12 @@
 				<span class="problem">{error}</span>
 			{:else if !pieces.length && thinking}
 				<span class="dot" aria-hidden="true"></span>
-				Thinking, {elapsed} s. It's saved to your notes even if you close this.
+				{t('draft.thinking_status', { seconds: elapsed })}
 			{:else}
 				<span class="dot" aria-hidden="true"></span>
-				Writing from the sources{#if since}, {elapsed} s{/if}. It's saved to your notes even if you close this.
+				{since
+					? t('draft.writing_status', { seconds: elapsed })
+					: t('draft.writing_status_plain')}
 			{/if}
 			{#if hasThinkingText}
 				<button
@@ -72,7 +75,7 @@
 					aria-expanded={showThinking}
 					onclick={() => (showThinking = !showThinking)}
 				>
-					{showThinking ? 'Hide thinking' : 'Show thinking'}
+					{showThinking ? t('turn.hide_thinking') : t('turn.show_thinking')}
 				</button>
 			{/if}
 		</p>
@@ -82,7 +85,7 @@
 				class="thinking"
 				tabindex="0"
 				role="region"
-				aria-label="The model's thinking"
+				aria-label={t('turn.thinking_label')}
 				bind:this={thinkingBox}
 				onscroll={scrolledThinking}
 			>

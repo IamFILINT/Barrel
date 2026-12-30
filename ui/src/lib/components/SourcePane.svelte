@@ -17,6 +17,7 @@
 	import { clock, readingNote, sourceMeta, transcribingNote } from '#lib/format.ts';
 	import { markdownBlocks, type Run, type Span } from '#lib/passage.ts';
 	import { quoteRange } from '#lib/quote.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 	import { siteName } from '#lib/webref.ts';
 	import FigureImage from './FigureImage.svelte';
 	import PageView from './PageView.svelte';
@@ -141,7 +142,12 @@
 	function where(passage: Passage | null): string {
 		if (!passage) return '';
 		const { page_start: a, page_end: b } = passage;
-		const pages = a && b && a !== b ? `Pages ${a}–${b}` : a ? `Page ${a}` : '';
+		const pages =
+			a && b && a !== b
+				? t('source.where_pages', { from: a, to: b })
+				: a
+					? t('source.where_page', { page: a })
+					: '';
 		return [pages, passage.section].filter(Boolean).join(', ');
 	}
 
@@ -324,10 +330,10 @@
 {/snippet}
 
 <Sheet
-	label={entries ? `Cited passages from ${source.title}` : source.title}
+	label={entries ? t('source.cited_label', { title: source.title }) : source.title}
 	mark={source.letter}
 	{modal}
-	closeLabel={entries ? 'Close passage' : 'Close source'}
+	closeLabel={entries ? t('source.close_passage') : t('source.close_source')}
 	{onclose}
 	{onback}
 	{backLabel}
@@ -336,7 +342,7 @@
 	{#snippet heading()}
 		{#if renaming}
 			<form class="rename" onsubmit={saveRename}>
-				<label class="visually-hidden" for="source-title">Source name</label>
+				<label class="visually-hidden" for="source-title">{t('source.name_label')}</label>
 				<input
 					id="source-title"
 					bind:value={newTitle}
@@ -349,37 +355,47 @@
 						}
 					}}
 				/>
-				<button class="action" disabled={!newTitle.trim()}>Save</button>
-				<button type="button" class="action quiet" onclick={() => (renaming = false)}>Cancel</button>
+				<button class="action" disabled={!newTitle.trim()}>{t('save')}</button>
+				<button type="button" class="action quiet" onclick={() => (renaming = false)}
+					>{t('cancel')}</button
+				>
 			</form>
 		{:else}
 			<h2>{source.title}</h2>
 		{/if}
 		{#if entries}
-			<p class="where">{single ? where(entries[0].passage) : `${entries.length} passages`}</p>
+			<p class="where">
+				{single ? where(entries[0].passage) : t('source.passages_count', { count: entries.length })}
+			</p>
 			{#if source.url}
 				<p class="where">
-					<a href={source.url} target="_blank" rel="noopener noreferrer">Open {siteName(source.url)} ↗</a>
+					<a href={source.url} target="_blank" rel="noopener noreferrer"
+						>{t('source.open_site', { site: siteName(source.url) })}</a
+					>
 				</p>
 			{/if}
 		{:else}
 			<p class="where">
 				{sourceMeta(source.kind, source.pages)}{#if source.url},
-					<a href={source.url} target="_blank" rel="noopener noreferrer">open {siteName(source.url)}</a>{/if}
+					<a href={source.url} target="_blank" rel="noopener noreferrer"
+						>{t('source.open_site_lower', { site: siteName(source.url) })}</a
+					>{/if}
 			</p>
 			<label class="use">
 				<input class="check" type="checkbox" checked={!source.excluded} onchange={(e) => onexclude(!e.currentTarget.checked)} />
-				Use in answers and study sets
+				{t('content.use_title')}
 			</label>
 			{#if !renaming && !confirming}
 				<p class="actions">
-					<button class="action" onclick={startRename}>Rename</button>
+					<button class="action" onclick={startRename}>{t('notebook.rename')}</button>
 					{#if source.scanned && !source.reading && onreread}
 						<button class="action" disabled={rereading} onclick={reread}>
-							{rereading ? 'Re-reading…' : 'Re-read scan'}
+							{rereading ? t('source.re_reading') : t('source.re_read')}
 						</button>
 					{/if}
-					<button class="action" onclick={() => ((confirming = true), (actionError = null))}>Remove</button>
+					<button class="action" onclick={() => ((confirming = true), (actionError = null))}
+						>{t('remove')}</button
+					>
 				</p>
 			{/if}
 		{/if}
@@ -387,10 +403,10 @@
 	{#snippet top()}
 		{#if confirming}
 			<div class="confirm" role="alert">
-				<p>Remove {source.title} from this notebook? Answers that cite it keep their text.</p>
+				<p>{t('source.remove_confirm', { title: source.title })}</p>
 				<p class="actions">
-					<button class="action danger" onclick={remove}>Remove source</button>
-					<button class="action quiet" onclick={() => (confirming = false)}>Cancel</button>
+					<button class="action danger" onclick={remove}>{t('source.remove_source')}</button>
+					<button class="action quiet" onclick={() => (confirming = false)}>{t('cancel')}</button>
 				</p>
 			</div>
 		{/if}
@@ -407,15 +423,12 @@
 				<section class="entry">
 					{#if !single && entry.passage}<p class="entry-where">{where(entry.passage)}</p>{/if}
 					{#each entry.citations.filter((c) => !c.verified) as citation (citation.quote)}
-						<p class="problem">
-							The answer quoted words that aren't in this passage: “{citation.quote}”. Treat that sentence as
-							unsupported.
-						</p>
+						<p class="problem">{t('source.unverified', { quote: citation.quote })}</p>
 					{/each}
 					{#if entry.error}
 						<p class="problem">{entry.error}</p>
 					{:else if !entry.passage}
-						<p class="status">Loading the passage…</p>
+						<p class="status">{t('source.loading')}</p>
 					{:else}
 						{#if isMarkdown}
 							{#if single && entry.passage.before}{@render markdown(entry.passage.before, [], [])}{/if}
@@ -431,12 +444,16 @@
 						{/if}
 						{@const start = isAudio && audioUrl ? startOf(entry.passage) : null}
 						{#if start !== null}
-							<button class="action" onclick={() => play(start)}>Play from {clock(start)}</button>
+							<button class="action" onclick={() => play(start)}
+								>{t('audio.play_from', { time: clock(start) })}</button
+							>
 						{/if}
 						{@const pageNumber = entry.citations[0].page ?? entry.passage.page_start}
 						{#if isPdf && pageNumber}
 							<button class="action" onclick={() => (pageFor = pageFor === entry.label ? null : entry.label)}>
-								{pageFor === entry.label ? 'Hide the page' : `See page ${pageNumber} as printed`}
+								{pageFor === entry.label
+									? t('source.hide_page')
+									: t('source.see_page', { page: pageNumber })}
 							</button>
 							{#if pageFor === entry.label}
 								<PageView
@@ -451,17 +468,21 @@
 				</section>
 			{/each}
 		{:else if source.transcribing}
-			<p class="status" role="status">{transcribingNote(source.transcribing)}. The transcript appears here when it's done.</p>
+			<p class="status" role="status">
+				{t('source.transcribing_done', { note: transcribingNote(source.transcribing) })}
+			</p>
 		{:else if source.reading}
-			<p class="status" role="status">{readingNote(source.reading)}. The text appears here when it's done.</p>
+			<p class="status" role="status">
+				{t('source.reading_done', { note: readingNote(source.reading) })}
+			</p>
 		{:else if source.error}
-			<p class="problem">Barrel couldn't read this source. {source.error}</p>
+			<p class="problem">{t('source.couldnt_read', { error: source.error })}</p>
 		{:else if source.chunks === 0}
-			<p class="status">This source has no text Barrel can read.</p>
+			<p class="status">{t('source.no_text')}</p>
 		{:else}
 			{#if outline && outline.length > 1}
 				<details class="contents" bind:open={contentsOpen}>
-					<summary>Contents</summary>
+					<summary>{t('content.title')}</summary>
 					<ol>
 						{#each outline as heading, i (i)}
 							<li style:--depth={heading.depth}>
@@ -480,7 +501,7 @@
 			{#if problem}
 				<p class="problem">{problem}</p>
 			{:else if !passage}
-				<p class="status">Loading the passage…</p>
+				<p class="status">{t('source.loading')}</p>
 			{:else}
 				<p class="entry-where">{where(passage)}</p>
 				{#if isMarkdown}
@@ -495,11 +516,15 @@
 				{/if}
 				{@const start = isAudio && audioUrl ? startOf(passage) : null}
 				{#if start !== null}
-					<button class="action" onclick={() => play(start)}>Play from {clock(start)}</button>
+					<button class="action" onclick={() => play(start)}
+						>{t('audio.play_from', { time: clock(start) })}</button
+					>
 				{/if}
 				{#if isPdf && passage.page_start}
 					<button class="action" onclick={() => (pageFor = pageFor === 'source' ? null : 'source')}>
-						{pageFor === 'source' ? 'Hide the page' : `See page ${passage.page_start} as printed`}
+						{pageFor === 'source'
+							? t('source.hide_page')
+							: t('source.see_page', { page: passage.page_start })}
 					</button>
 					{#if pageFor === 'source'}
 						{#key passage.page_start}
@@ -508,10 +533,14 @@
 					{/if}
 				{/if}
 			{/if}
-			<nav class="pager" aria-label="Passages">
-				<button class="action" disabled={ord === 0} onclick={() => read(ord - 1)}>Previous</button>
-				<span>Passage {ord + 1} of {source.chunks}</span>
-				<button class="action" disabled={ord + 1 >= source.chunks} onclick={() => read(ord + 1)}>Next</button>
+			<nav class="pager" aria-label={t('library.results.passages')}>
+				<button class="action" disabled={ord === 0} onclick={() => read(ord - 1)}
+					>{t('source.previous')}</button
+				>
+				<span>{t('source.passage_of', { ord: ord + 1, total: source.chunks })}</span>
+				<button class="action" disabled={ord + 1 >= source.chunks} onclick={() => read(ord + 1)}
+					>{t('source.next')}</button
+				>
 			</nav>
 		{/if}
 	</div>

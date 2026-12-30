@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { api, describe, type Citation, type Source, type StudySet } from '#lib/api.ts';
 	import { clip } from '#lib/components/Mark.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	const slug = $derived(page.params.slug ?? '');
 	const id = $derived(page.params.id ?? '');
@@ -90,13 +91,15 @@
 
 <div class="page">
 	<nav class="head">
-		<a class="back" href="/n/{encodeURIComponent(slug)}">{notebookTitle || 'Notebook'}</a>
+		<a class="back" href="/n/{encodeURIComponent(slug)}">{notebookTitle || t('page.notebook')}</a>
 		{#if deck}
 			<span class="tools">
-				<button class="action" onclick={() => (notes = !notes)}>{notes ? 'Hide notes' : 'Speaker notes'}</button>
-				<button class="action" onclick={() => stage?.requestFullscreen()}>Present</button>
-				<button class="action" onclick={() => print()}>Print or save as PDF</button>
-				<button class="action" onclick={exportPptx}>Download PowerPoint</button>
+				<button class="action" onclick={() => (notes = !notes)}
+					>{notes ? t('page.hide_notes') : t('page.speaker_notes')}</button
+				>
+				<button class="action" onclick={() => stage?.requestFullscreen()}>{t('page.present')}</button>
+				<button class="action" onclick={() => print()}>{t('page.print_pdf')}</button>
+				<button class="action" onclick={exportPptx}>{t('page.download_pptx')}</button>
 			</span>
 		{/if}
 	</nav>
@@ -107,21 +110,29 @@
 	{#if error}
 		<p class="problem">{error}</p>
 	{:else if !deck}
-		<p class="lede">Opening the slides…</p>
+		<p class="lede">{t('page.opening_slides')}</p>
 	{:else if slide}
 		<h1>{deck.title}</h1>
-		<div class="stage" bind:this={stage} role="region" aria-label="Slide {at + 1} of {slides.length}" aria-live="polite">
+		<div
+			class="stage"
+			bind:this={stage}
+			role="region"
+			aria-label={t('page.slide_of', { at: at + 1, total: slides.length })}
+			aria-live="polite"
+		>
 			{@render face(slide, at + 1)}
 		</div>
 		<div class="controls">
-			<button class="action" disabled={at === 0} onclick={() => go(at - 1)}>Previous</button>
-			<span class="count">Slide {at + 1} of {slides.length}</span>
-			<button class="action" disabled={at === slides.length - 1} onclick={() => go(at + 1)}>Next</button>
+			<button class="action" disabled={at === 0} onclick={() => go(at - 1)}>{t('source.previous')}</button>
+			<span class="count">{t('page.slide_of', { at: at + 1, total: slides.length })}</span>
+			<button class="action" disabled={at === slides.length - 1} onclick={() => go(at + 1)}
+				>{t('source.next')}</button
+			>
 		</div>
 		{#if notes && slide.notes}
-			<section class="notes" aria-label="Speaker notes"><p>{slide.notes}</p></section>
+			<section class="notes" aria-label={t('page.speaker_notes')}><p>{slide.notes}</p></section>
 		{/if}
-		<p class="hint">Arrow keys move between slides.</p>
+		<p class="hint">{t('page.arrow_keys')}</p>
 		<!-- Every slide, one per printed page. -->
 		<div class="printed" aria-hidden="true">
 			{#each slides as s, i (i)}{@render face(s, i + 1)}{/each}

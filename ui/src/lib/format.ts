@@ -1,6 +1,7 @@
 import type { Progress } from '#lib/api.ts';
+import { lang, t, type Lang } from '#lib/i18n.svelte.ts';
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const relativeFor = (l: Lang) => new Intl.RelativeTimeFormat(l === 'fa' ? 'fa-IR' : 'en', { numeric: 'auto' });
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
 	['year', 31_536_000],
 	['month', 2_592_000],
@@ -13,10 +14,11 @@ const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
 /** "2 hours ago", "yesterday", "just now". */
 export function ago(unixSeconds: number, now = Date.now() / 1000): string {
 	const diff = unixSeconds - now;
+	const relative = relativeFor(lang.value);
 	for (const [unit, seconds] of STEPS) {
 		if (Math.abs(diff) >= seconds) return relative.format(Math.round(diff / seconds), unit);
 	}
-	return 'just now';
+	return t('format.just_now');
 }
 
 export function seconds(ms: number): string {
@@ -36,7 +38,9 @@ const KIND_NAMES = {
 } as const;
 
 export function sourceMeta(kind: keyof typeof KIND_NAMES, pages: number | null): string {
-	return pages ? `${KIND_NAMES[kind]}, ${pages} ${pages === 1 ? 'page' : 'pages'}` : KIND_NAMES[kind];
+	const name = t(`format.kind.${kind}`);
+	if (!pages) return name;
+	return `${name}, ${pages === 1 ? t('format.pages_one') : t('format.pages', { count: pages })}`;
 }
 
 /** "1:02:03" or "2:45". */
@@ -49,23 +53,31 @@ export function clock(seconds: number): string {
 /** Where a recording's transcription is, for a source's meta line. */
 export function transcribingNote(p: Progress): string {
 	const mb = (bytes: number) => Math.round(bytes / 1_000_000);
-	if (p.stage === 'failed') return `${p.problem} Barrel tries again the next time it starts.`;
+	if (p.stage === 'failed') return `${p.problem} ${t('format.tries_again')}`;
 	if (p.stage === 'downloading')
-		return p.total ? `Downloading the transcriber, ${mb(p.done)} of ${mb(p.total)} MB` : 'Downloading the transcriber';
+		return p.total
+			? t('format.dl_transcriber_mb', { done: mb(p.done), total: mb(p.total) })
+			: t('format.dl_transcriber');
 	if (p.stage === 'listening' && p.done)
-		return `Transcribing, ${clock(p.done)}${p.total ? ` of ${clock(p.total)}` : ''}`;
-	if (p.stage === 'listening') return 'Transcribing';
-	return 'Waiting to be transcribed';
+		return t('format.transcribing_time', {
+			time: p.total
+				? `${clock(p.done)} ${t('format.time_of', { total: clock(p.total) })}`
+				: clock(p.done)
+		});
+	if (p.stage === 'listening') return t('format.transcribing');
+	return t('format.transcribing_waiting');
 }
 
 /** Where the OCR of a scanned PDF is, for a source's meta line. */
 export function readingNote(p: Progress): string {
 	const mb = (bytes: number) => Math.round(bytes / 1_000_000);
-	if (p.stage === 'failed') return `${p.problem} Barrel tries again the next time it starts.`;
+	if (p.stage === 'failed') return `${p.problem} ${t('format.tries_again')}`;
 	if (p.stage === 'downloading')
-		return p.total ? `Downloading the text reader, ${mb(p.done)} of ${mb(p.total)} MB` : 'Downloading the text reader';
-	if (p.stage === 'reading') return `Reading scanned pages, ${p.done} of ${p.total}`;
-	return 'Waiting to read the scanned pages';
+		return p.total
+			? t('format.dl_reader_mb', { done: mb(p.done), total: mb(p.total) })
+			: t('format.dl_reader');
+	if (p.stage === 'reading') return t('format.reading', { done: p.done, total: p.total });
+	return t('format.reading_waiting');
 }
 
 /** Where the embedding of a notebook's passages is, under the source list. */
@@ -73,10 +85,10 @@ export function embeddingNote(p: Progress): string {
 	const mb = (bytes: number) => Math.round(bytes / 1_000_000);
 	if (p.stage === 'downloading')
 		return p.total
-			? `Downloading the search model, ${mb(p.done)} of ${mb(p.total)} MB`
-			: 'Downloading the search model';
-	if (p.stage === 'failed') return `Search by meaning is off: ${p.problem} Keyword search still works.`;
+			? t('format.embedding_dl_mb', { done: mb(p.done), total: mb(p.total) })
+			: t('format.embedding_dl');
+	if (p.stage === 'failed') return t('format.embedding_off', { problem: p.problem });
 	if (p.stage === 'embedding' && p.total)
-		return `Indexing by meaning, ${Math.floor((p.done / p.total) * 100)}%. Keyword search works meanwhile.`;
-	return 'Waiting to index by meaning';
+		return t('format.embedding', { percent: Math.floor((p.done / p.total) * 100) });
+	return t('format.embedding_waiting');
 }

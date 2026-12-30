@@ -16,11 +16,12 @@ const PEACE =
 
 // Every test starts from the same settings. The stand-in takes the built-in
 // endpoint's place before the server starts, so nothing here can reach a real
-// provider, whatever keys this machine has.
+// provider, whatever keys this machine has. Web-specific cases use fixtures;
+// ordinary notebook questions should not depend on DuckDuckGo uptime.
 test.beforeEach(async ({ request }) => {
 	const saved = await request.put('/api/settings', {
 		headers: auth,
-		data: { thinking: 'default', search: { backend: 'duckduckgo' } }
+		data: { thinking: 'default', search: { backend: 'duckduckgo', auto_web_search: false } }
 	});
 	expect(saved.ok()).toBeTruthy();
 	await request.delete(`${MODEL_SERVER}/asked`);
@@ -47,6 +48,290 @@ async function ask(page: Page, question: string) {
 	await expect(page.locator('.mark:not(.unverified)').first()).toBeVisible();
 	await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
 }
+
+test('a read tool proposal shows its result in the chat', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Tool card'));
+	await ask(page, 'list my study sets');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('list_study_sets');
+	await expect(card.locator('.result')).toBeVisible();
+});
+
+test('a read list sources tool shows the notebook sources', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool list sources');
+	await open(page, slug);
+	await ask(page, 'list my sources');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('list_notebook_sources');
+	await expect(card.locator('.result')).toContainText('source(s) found');
+});
+
+test('a read list notes tool shows the notebook notes', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool list notes');
+	await request.post(`/api/notebooks/${slug}/notes`, {
+		headers: auth,
+		data: { title: 'Westphalia note', body: 'The Peace of Westphalia was signed in 1648.' }
+	});
+	await open(page, slug);
+	await ask(page, 'list my notes');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('list_notes');
+	await expect(card.locator('.result')).toContainText('note(s) found');
+});
+
+test('a read source search tool shows its result in the chat', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Tool source search'));
+	await ask(page, 'find passages about ultramarine');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('search_notebook_sources');
+	await expect(card.locator('.result')).toContainText('passage(s) found');
+});
+
+test('a read notes search tool finds a saved note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool notes search');
+	await request.post(`/api/notebooks/${slug}/notes`, {
+		headers: auth,
+		data: { title: 'Westphalia note', body: 'The Peace of Westphalia was signed in 1648.' }
+	});
+	await open(page, slug);
+	await ask(page, 'search notes for Westphalia');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('search_notes');
+	await expect(card.locator('.result')).toContainText('note(s) matched');
+});
+
+test('a read conversation search tool finds an earlier turn', async ({ page, request }) => {
+	await open(page, await notebook(request, 'Tool chats search'));
+	await ask(page, 'what do bowerbirds collect?');
+	await ask(page, 'search conversations for bowerbirds');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('search_conversations');
+	await expect(card.locator('.result')).toContainText('conversation(s) matched');
+});
+
+test('a read get source tool loads a saved source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool get source');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `get source ${source.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('get_notebook_source');
+	await expect(card.locator('.result')).toContainText('loaded source');
+});
+
+test('a read get note tool loads a saved note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool get note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body.' }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `get note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('get_note');
+	await expect(card.locator('.result')).toContainText('loaded note');
+});
+
+test('a read get study set tool loads a saved set', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool get set');
+	const made = await (
+		await request.post(`/api/notebooks/${slug}/studio`, {
+			headers: auth,
+			data: { kind: 'quiz', count: 3 }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `get study set ${made.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('get_study_set');
+	await expect(card.locator('.result')).toContainText('loaded study set');
+});
+
+test('a confirmed study-set tool creates a quiz in the notebook', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool quiz');
+	await open(page, slug);
+	await ask(page, 'make a quiz');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('create_study_set');
+	await expect(card.locator('.result')).toContainText('requires confirmation');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('created study set', { timeout: 30_000 });
+	const sets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(sets.some((set: { kind: string; count: number }) => set.kind === 'quiz' && set.count === 3)).toBeTruthy();
+});
+
+test('a confirmed audio tool saves an audio overview in the notebook', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool audio');
+	await open(page, slug);
+	await ask(page, 'make an audio overview');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('create_study_set');
+	await expect(card.locator('.result')).toContainText('requires confirmation');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('created study set', { timeout: 30_000 });
+	const sets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(sets.some((set: { kind: string; count: number }) => set.kind === 'audio' && set.count === 3)).toBeTruthy();
+});
+
+test('a confirmed note tool creates a note in the notebook', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool note');
+	await open(page, slug);
+	await ask(page, 'write a note about bowerbirds');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('create_note');
+	await expect(card.locator('.result')).toContainText('requires confirmation');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('created', { timeout: 30_000 });
+	const notes = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(notes.some((note: { title: string }) => note.title === 'Bowerbird note')).toBeTruthy();
+});
+
+test('a confirmed convert note tool adds the note as a source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool convert note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body for conversion.' }
+		})
+	).json();
+	const before = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	await open(page, slug);
+	await ask(page, `convert note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('convert_note_to_source');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('added as source', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(after.sources.length).toBeGreaterThan(before.sources.length);
+});
+
+test('a confirmed update note tool changes the note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool update note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body.' }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `update note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('update_note');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('updated', { timeout: 30_000 });
+	const note = await (
+		await request.get(`/api/notebooks/${slug}/notes/${seeded.id}`, { headers: auth })
+	).json();
+	expect(note.title).toBe('Updated note');
+});
+
+test('a confirmed delete note tool removes the note', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool delete note');
+	const seeded = await (
+		await request.post(`/api/notebooks/${slug}/notes`, {
+			headers: auth,
+			data: { title: 'Seed note', body: 'Seed body.' }
+		})
+	).json();
+	await open(page, slug);
+	await ask(page, `delete note ${seeded.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('delete_note');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('deleted', { timeout: 30_000 });
+	const notes = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(notes.some((note: { id: string }) => note.id === seeded.id)).toBeFalsy();
+	await card.getByRole('button', { name: 'Undo' }).click();
+	await expect(card.locator('.result')).toContainText('Restored', { timeout: 30_000 });
+	const restored = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(restored.some((note: { id: string }) => note.id === seeded.id)).toBeTruthy();
+});
+
+test('a confirmed delete study set tool removes the study set', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool delete set');
+	const made = await (
+		await request.post(`/api/notebooks/${slug}/studio`, {
+			headers: auth,
+			data: { kind: 'quiz', count: 3 }
+		})
+	).json();
+	expect(made.id).toBeTruthy();
+	await open(page, slug);
+	await ask(page, `delete study set ${made.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('delete_study_set');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('deleted study set', { timeout: 30_000 });
+	const sets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(sets.some((set: { id: string }) => set.id === made.id)).toBeFalsy();
+	await card.getByRole('button', { name: 'Undo' }).click();
+	await expect(card.locator('.result')).toContainText('Restored', { timeout: 30_000 });
+	const restoredSets = await (await request.get(`/api/notebooks/${slug}/studio`, { headers: auth })).json();
+	expect(restoredSets.some((set: { id: string }) => set.id === made.id)).toBeTruthy();
+});
+
+test('a confirmed rename source tool renames the source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool rename');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `rename source ${source.id} to Renamed source`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('rename_source');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('renamed to Renamed source', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(
+		after.sources.some((s: { id: string; title: string }) => s.id === source.id && s.title === 'Renamed source')
+	).toBeTruthy();
+});
+
+test('a confirmed set source included tool excludes a source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool source included');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `exclude source ${source.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('set_source_included');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('excluded', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(after.sources.find((s: { id: string }) => s.id === source.id).excluded).toBeTruthy();
+});
+
+test('a confirmed delete source tool removes the source', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool delete source');
+	const book = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	const source = book.sources[0];
+	await open(page, slug);
+	await ask(page, `delete source ${source.id}`);
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('delete_source');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('deleted', { timeout: 30_000 });
+	const after = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(after.sources.some((s: { id: string }) => s.id === source.id)).toBeFalsy();
+	await card.getByRole('button', { name: 'Undo' }).click();
+	await expect(card.locator('.result')).toContainText('Restored', { timeout: 30_000 });
+	const restored = await (await request.get(`/api/notebooks/${slug}`, { headers: auth })).json();
+	expect(restored.sources.some((s: { id: string }) => s.id === source.id)).toBeTruthy();
+});
+
+test('a confirmed report tool saves a briefing note in the notebook', async ({ page, request }) => {
+	const slug = await notebook(request, 'Tool report');
+	await open(page, slug);
+	await ask(page, 'write a report');
+	const card = page.locator('.tool-card').first();
+	await expect(card).toContainText('create_report');
+	await card.getByRole('button', { name: 'Confirm' }).click();
+	await expect(card.locator('.result')).toContainText('created report note', { timeout: 30_000 });
+	const notes = await (await request.get(`/api/notebooks/${slug}/notes`, { headers: auth })).json();
+	expect(notes.some((note: { title: string }) => note.title.startsWith('Briefing:'))).toBeTruthy();
+});
 
 test('search in a notebook finds a word, opens its passage with the word marked, and comes back', async ({ page, request }) => {
 	await open(page, await notebook(request, 'Search'));
@@ -229,8 +514,8 @@ test('model, provider and server choices are ignored, and no API keys are accept
 	});
 	expect(saved.ok()).toBeTruthy();
 	const view = await saved.json();
-	expect(view.chat_model).toBe('freeauto');
-	expect(view.default_model).toBe('freeauto');
+	expect(view.chat_model).toBe('combo/auto-general');
+	expect(view.default_model).toBe('combo/auto-general');
 	expect(view.helper_model).toBeNull();
 	expect(view.model_server).toBeNull();
 	expect(view.profiles).toEqual([]);
@@ -248,11 +533,47 @@ test('model, provider and server choices are ignored, and no API keys are accept
 
 	await page.goto(`/settings#token=${TOKEN}`);
 	await page.getByRole('button', { name: 'Model' }).click();
-	await expect(page.getByText('There is no model, provider, or API key to configure.')).toBeVisible();
+	await expect(page.getByText('The application operator configures the model.', { exact: false })).toBeVisible();
 	await expect(page.getByLabel('Model for answers')).toHaveCount(0);
 	await expect(page.getByLabel('Brave')).toHaveCount(0);
 	await expect(page.getByLabel('Tavily')).toHaveCount(0);
 	await expect(page.getByLabel('Exa')).toHaveCount(0);
+});
+
+test('settings tests the operator model without sending notebook content', async ({ page, request }) => {
+	await page.goto(`/settings#token=${TOKEN}`);
+	await page.getByRole('button', { name: 'Model', exact: true }).click();
+	await page.getByRole('button', { name: 'Test model connection' }).click();
+	await expect(page.getByRole('status')).toContainText('The model answered successfully.');
+	const calls = await (await request.get(`${MODEL_SERVER}/asked`)).json();
+	expect(calls).toHaveLength(1);
+	expect(calls[0].model).toBe('stand-in-writer:1b');
+	expect(calls[0].messages).toEqual([{ role: 'user', content: 'Reply with the word OK.' }]);
+
+	await page.route('**/api/settings/test', route => route.fulfill({
+		status: 504, json: { error: 'The model server did not respond within 12 seconds.' }
+	}));
+	await page.getByRole('button', { name: 'Test model connection' }).click();
+	await expect(page.getByRole('alert')).toContainText('The model server did not respond');
+	await expect(page.getByText('The model answered successfully.')).toHaveCount(0);
+});
+
+test('Persian mobile menu opens from the right and returns keyboard focus', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.addInitScript(() => localStorage.setItem('barrel.lang', 'fa'));
+	await page.goto(`/#token=${TOKEN}`);
+	await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+	const trigger = page.getByRole('button', { name: 'باز کردن منو' });
+	await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+	await trigger.click();
+	await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+	const close = page.getByRole('button', { name: 'بستن نوار کناری' });
+	await expect(close).toBeFocused();
+	await expect(page.getByRole('button', { name: 'جستجوی جدید' })).toBeVisible();
+	await expect.poll(async () => Math.round((await page.locator('#sidebar').boundingBox())!.x)).toBe(110);
+	await page.keyboard.press('Escape');
+	await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+	await expect(trigger).toBeFocused();
 });
 
 test('links pasted together are all added even if the dialog closes first', async ({ page, request }) => {

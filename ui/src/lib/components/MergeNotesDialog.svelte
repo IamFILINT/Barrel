@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, describe, type Note, type NoteSummary } from '#lib/api.ts';
 	import Dialog from './Dialog.svelte';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		slug,
@@ -19,7 +20,7 @@
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
 
-	const intoTitle = $derived(notes.find((n) => n.id === into)?.title || 'Untitled note');
+	const intoTitle = $derived(notes.find((n) => n.id === into)?.title || t('search.untitled_note'));
 	const others = $derived(notes.filter((n) => n.id !== into));
 
 	export function show(noteId: string) {
@@ -45,24 +46,24 @@
 	}
 </script>
 
-<Dialog bind:this={dialog} title="Merge notes">
+<Dialog bind:this={dialog} title={t('merge.title')}>
 	{#if others.length === 0}
-		<p class="hint">This is the only note here. Save another answer or start a second note first.</p>
+		<p class="hint">{t('merge.only_note')}</p>
 	{:else}
 		<form class="form" onsubmit={submit}>
 			<fieldset>
-				<legend class="visually-hidden">Notes to merge into {intoTitle}</legend>
+				<legend class="visually-hidden">{t('merge.legend', { title: intoTitle })}</legend>
 				{#each others as note (note.id)}
 					<label class="choice">
 						<input type="checkbox" value={note.id} bind:group={chosen} />
-						<span class="title">{note.title || 'Untitled note'}</span>
+						<span class="title">{note.title || t('search.untitled_note')}</span>
 					</label>
 				{/each}
 			</fieldset>
-			<p class="hint">
-				Each note you pick is added to the end of “{intoTitle}”, under its own title, and then removed. This can't be undone.
-			</p>
-			<button class="submit" disabled={busy || chosen.length === 0}>{busy ? 'Merging…' : 'Merge notes'}</button>
+			<p class="hint">{t('merge.hint', { title: intoTitle })}</p>
+			<button class="submit" disabled={busy || chosen.length === 0}
+				>{busy ? t('merge.merging') : t('note.merge')}</button
+			>
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 		</form>
 	{/if}

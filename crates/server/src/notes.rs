@@ -181,8 +181,22 @@ pub(crate) async fn delete_note(
     blocking(move || {
         let lock = state.lock_for(&slug);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        open_notebook(&state, &slug)?.delete_item("notes", &id, "md")?;
+        open_notebook(&state, &slug)?.trash_item("notes", &id, "md")?;
         Ok(StatusCode::NO_CONTENT)
+    })
+    .await
+}
+
+pub(crate) async fn restore_note(
+    State(state): State<AppState>,
+    UrlPath((slug, id)): UrlPath<(String, String)>,
+) -> ApiResult<Json<NoteView>> {
+    blocking(move || {
+        let lock = state.lock_for(&slug);
+        let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let nb = open_notebook(&state, &slug)?;
+        nb.restore_item("notes", &id, "md")?;
+        note_view(&nb, id).map(Json)
     })
     .await
 }

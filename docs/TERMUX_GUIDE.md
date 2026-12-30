@@ -149,19 +149,17 @@ Barrel/
 
 ## AI Endpoint
 
-The app ships with a built-in OpenAI-compatible endpoint and shared key, so a
-fresh install answers without configuration. The constants live in
-`crates/core/src/settings.rs`:
+The app has no embedded credential. The local API alias stays `freeauto`, and
+the operator sets the real model route on the server process. See
+`docs/OPERATOR_MODEL.md` for the full setup:
 
-- `BUILTIN_ENDPOINT` — `https://llm.leoguard.ir/v1`
-- `BUILTIN_ENDPOINT_KEY` — the shared key embedded for every install
-- `BUILTIN_MODEL` — `freeauto`
+- `BOWERBIRD_BUILTIN_ENDPOINT` — base API URL (HTTPS, or HTTP on loopback)
+- `BOWERBIRD_BUILTIN_MODEL` — model ID at that destination; default `freeauto`
+- `BOWERBIRD_BUILTIN_API_KEY` — operator key; required for remote endpoints,
+  optional for a local loopback model
 
-Users cannot change the endpoint, key, or model: Settings, the API and per-notebook
-styles are all ignored for those. The model is fixed to `freeauto`. An operator may
-set `BOWERBIRD_BUILTIN_ENDPOINT` to send the built-in model through a proxy (the
-browser test harness uses this to reach its stand-in server); it is not a user
-setting.
+Users cannot change the endpoint, key, or model in the web UI. Settings, the
+API and per-notebook styles are all ignored for those.
 
 ---
 
@@ -216,7 +214,7 @@ grep -rn "functionName" ui/src/ --include="*.ts" --include="*.svelte"
 ## Important Rules
 
 1. **Never run local Rust builds/tests** — they will fail or produce invalid artifacts
-2. **Never commit personal secrets** — keystore passwords and private tokens stay in GitHub secrets. The built-in endpoint's shared key is intentionally embedded in `crates/core/src/settings.rs`; do not replace it with a private key
+2. **Never commit personal secrets** — keystore passwords and private tokens stay in GitHub secrets. The model route and key come from operator environment variables (`docs/OPERATOR_MODEL.md`); never embed a credential in source
 3. **Never bypass CI** — all validation must pass in Actions
 4. **Conventional commits** — `feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`, `chore:`
 5. **Commit identity** — `Barrell Thomas <132721716+IamFILINT@users.noreply.github.com>` (already set in repo)
@@ -229,7 +227,7 @@ grep -rn "functionName" ui/src/ --include="*.ts" --include="*.svelte"
 - ✅ Android debug APK built/uploaded every push (run `48263825246`)
 - ✅ Source-scoped research reports implemented (`NewReport.sources`)
 - ✅ Concurrent Chat, Document Studio, notes, JSONL persistence
-- ✅ Built-in OpenAI-compatible endpoint + shared key; no user setup
+- ✅ Operator-configured OpenAI-compatible model route; no credential in source or web UI
 - ✅ Endpoint routes and auth covered by mock-server tests in CI
 - ✅ HTTPS/public-IP enforcement + token log redaction covered by CI unit tests
 - ✅ Production signing secrets configured; local keystore material gitignored

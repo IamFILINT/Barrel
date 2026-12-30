@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { describe } from '#lib/api.ts';
+	import { t } from '#lib/i18n.svelte.ts';
 
 	let {
 		slug,
@@ -27,22 +28,25 @@
 			await tick();
 			holder.querySelector('mark')?.scrollIntoView({ block: 'center' });
 		} catch (e) {
-			problem = e instanceof Error && !('status' in e) ? `Couldn't draw page ${page}: ${e.message}` : describe(e);
+			problem =
+				e instanceof Error && !('status' in e)
+					? t('page.draw_error', { page, message: e.message })
+					: describe(e);
 		}
 	});
 </script>
 
-<figure class="page-view" aria-label="Page {page} as printed">
+<figure class="page-view" aria-label={t('page.printed_label', { page })}>
 	<div class="page" bind:this={holder}></div>
 	<figcaption>
 		{#if problem}
 			<span class="problem">{problem}</span>
 		{:else if status === 'loading'}
-			Drawing page {page}…
+			{t('page.drawing', { page })}
 		{:else if status === 'missed'}
-			Page {page}. The quoted words couldn't be placed on the printed page; the passage above shows them.
+			{t('page.missed', { page })}
 		{:else}
-			Page {page}{quotes.length ? ', with the quoted words marked' : ''}.
+			{quotes.length ? t('page.caption_marked', { page }) : t('page.caption_one', { page })}
 		{/if}
 	</figcaption>
 </figure>
